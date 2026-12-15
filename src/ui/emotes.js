@@ -614,6 +614,8 @@ export function lockerModel({
   let saving = Promise.resolve();
   let wantFav = null; // the newest favorites not yet saved
   let stopped = false;
+  // counts this page's saves and purchases: a background answer asked before one is old
+  let mineFrom = 0;
   const listeners = new Set();
   const changed = () => {
     if (stopped) return;
@@ -633,6 +635,7 @@ export function lockerModel({
     // show the free eight for it, so taking the last off would quietly bring them back
     if (!next.fav.length) return say(T.favLast);
     said = "";
+    mineFrom++;
     wantFav = next.fav;
     mine = { ...mine, fav: wantFav };
     changed();
@@ -662,6 +665,7 @@ export function lockerModel({
   async function buy(e) {
     if (!mine || !e) return { ok: false, said: T.failed };
     try {
+      mineFrom++;
       const r = await api.buy(e.id);
       // the favorites stay this page's (only a favorites save changes them), so an
       // answer that left before a save finished cannot undo it
@@ -685,7 +689,20 @@ export function lockerModel({
   // the player owns it (the free eight always)
   const owns = (id) => !!cat && !!mine && mineOf(cat, mine).owned.has(id);
 
-  Promise.all([catalog.load(), api.mine()])
+  // the kept answer at once (src/net/read-cache.js); a newer one redraws, unless a
+  // save or a purchase on this page has answered since
+  const firstAsk = ++mineFrom;
+  Promise.all([
+    catalog.load(),
+    api.mine({
+      cached: true,
+      onFresh: (m) => {
+        if (!m || stopped || mineFrom !== firstAsk || wantFav) return;
+        mine = m;
+        changed();
+      },
+    }),
+  ])
     .then(([c, m]) => {
       cat = c;
       mine = m;

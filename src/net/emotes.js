@@ -25,6 +25,7 @@
 //   replayEmoteDelayMs(d, x)   an emote's wait in a replay at speed x
 //   topUsed(list, cat)         Most used: at most three { emote, count }
 import { apiCall, ApiError } from "./api.js";
+import { reads } from "./read-cache.js";
 import { socialOn } from "./social.js";
 import { chipsApi } from "./chips.js";
 import { prefs } from "../game/prefs.js";
@@ -442,13 +443,17 @@ export function emotesApi({ base, fetch = globalThis.fetch }) {
     });
   return {
     // { catalogRevision, owned, fav, prices, balance, used }, or null signed out
-    async mine() {
-      try {
-        return await call("account/emotes");
-      } catch (err) {
-        if (err instanceof ApiError && err.code === "signed-out") return null;
-        throw err;
-      }
+    // { cached: true, onFresh }: the kept answer at once (src/net/read-cache.js)
+    async mine({ cached = false, onFresh = null, cache = reads() } = {}) {
+      const ask = async () => {
+        try {
+          return await call("account/emotes");
+        } catch (err) {
+          if (err instanceof ApiError && err.code === "signed-out") return null;
+          throw err;
+        }
+      };
+      return cache.read("account/emotes", ask, { onFresh, wait: !cached });
     },
     // { bought, ...mine }; rejects chips (409), chips-off (403), bad-emote (400)
     buy: (id) => call("account/emotes/buy", { method: "POST", body: { id } }),

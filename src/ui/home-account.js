@@ -64,7 +64,15 @@ export async function mountHomeAccount({
     },
   };
   try {
-    account = (await api.me()) ?? null;
+    // the account this page last heard at once, asked again behind it
+    account =
+      (await api.me({
+        cached: true,
+        onFresh: (a) => {
+          account = a ?? null;
+          tell();
+        },
+      })) ?? null;
   } catch {
     // no answer: say nothing rather than something wrong
     return acct;

@@ -19,6 +19,7 @@
 // 'computer'"); the rest of the game says "computer" until the rename lands everywhere.
 import { apiCall, ApiError } from "./api.js";
 import { readTag, tagApi } from "./tags.js";
+import { reads } from "./read-cache.js";
 
 export const HOUSE_LEVELS = Object.freeze(["beginner", "club", "pro"]);
 export const LEVEL_WORD = Object.freeze({
@@ -391,11 +392,15 @@ export function findingApi({ base, fetch = globalThis.fetch }) {
     // GET account/pitches (3.0): the pitches the player made, plays on and follows,
     // the most recent game first, at most 50, each with `mine`, `played`, `followed` and
     // `plays` (their own games there)
-    async myPitches() {
-      const r = await call("account/pitches");
-      return Array.isArray(r.pitches)
-        ? r.pitches.filter((p) => CODE.test(p?.code ?? ""))
-        : [];
+    // { cached: true, onFresh }: the kept answer at once (src/net/read-cache.js)
+    async myPitches({ cached = false, onFresh = null, cache = reads() } = {}) {
+      const ask = async () => {
+        const r = await call("account/pitches");
+        return Array.isArray(r.pitches)
+          ? r.pitches.filter((p) => CODE.test(p?.code ?? ""))
+          : [];
+      };
+      return cache.read("account/pitches", ask, { onFresh, wait: !cached });
     },
     // PUT pitch/<code>/scene (3.0): the owner changes the pitch's scene -> the pitch
     // as its owner reads it

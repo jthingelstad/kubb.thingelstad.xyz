@@ -24,6 +24,7 @@
 // (Together, Rhythm and range) are the api's alone: they show from the next list load.
 // The server's count wins wherever they differ, and a level once shown never goes.
 import { apiCall, ApiError } from "./api.js";
+import { reads } from "./read-cache.js";
 
 export const LEVEL_NAMES = {
   beginner: "Beginner",
@@ -46,13 +47,18 @@ export function badgesApi({ base, fetch = globalThis.fetch }) {
   const call = (call, opts = {}) =>
     apiCall({ base, call, fetch, credentials: "same-origin", ...opts });
   return {
-    async mine() {
-      try {
-        return await call("account/badges");
-      } catch (err) {
-        if (err instanceof ApiError && err.code === "signed-out") return null;
-        throw err;
-      }
+    // { cached: true, onFresh }: the kept answer at once (src/net/read-cache.js);
+    // the badge moment never asks for it, its "before" is the api's own
+    async mine({ cached = false, onFresh = null, cache = reads() } = {}) {
+      const ask = async () => {
+        try {
+          return await call("account/badges");
+        } catch (err) {
+          if (err instanceof ApiError && err.code === "signed-out") return null;
+          throw err;
+        }
+      };
+      return cache.read("account/badges", ask, { onFresh, wait: !cached });
     },
     claim({ pitch, n, proof, forAccount }) {
       return call("account/claim", { body: { pitch, n, proof, forAccount } });

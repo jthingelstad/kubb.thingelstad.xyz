@@ -23,6 +23,7 @@ import { h, button } from "./dom.js";
 import { lockIcon } from "./pin.js";
 import { fillScenePicture, scenePicture } from "./scene-picture.js";
 import { apiCall } from "../net/api.js";
+import { reads } from "../net/read-cache.js";
 import { locate as locateHere } from "../net/where.js";
 import { tagCode } from "../net/tags.js";
 import { seatNames, lineupOf } from "../game/backyard.js";
@@ -91,6 +92,8 @@ export function mountPickPitch(
     locate = locateHere,
     online = () => globalThis.navigator?.onLine !== false,
     everyMs = LIST_EVERY_MS,
+    // the kept first pages (src/net/read-cache.js); null keeps none
+    cache = reads(),
   } = {},
 ) {
   const list = root.querySelector("[data-pick-list]");
@@ -368,6 +371,18 @@ export function mountPickPitch(
       draw();
       return;
     }
+    const query = listQuery({ filter, q, scene, level, point, cursor });
+    // a filter's first page as it was last heard, shown at once and asked for again
+    // behind it (no search and no place: those are asked each time)
+    const key =
+      cache && !cursor && !query.q && !query.lat
+        ? `pitches/list?${new URLSearchParams(query)}`
+        : null;
+    const had = key ? cache.peek(key) : undefined;
+    if (had && !quiet) {
+      show(had, null);
+      quiet = true;
+    }
     if (!quiet && !cursor) {
       state = "loading";
       draw();
@@ -377,7 +392,7 @@ export function mountPickPitch(
       answer = await apiCall({
         base,
         call: "pitches/list",
-        query: listQuery({ filter, q, scene, level, point, cursor }),
+        query,
         credentials: "same-origin",
         fetch,
       });
@@ -394,6 +409,12 @@ export function mountPickPitch(
       return;
     }
     if (n !== asking) return;
+    if (key) cache.put(key, answer);
+    show(answer, cursor);
+    if (!cursor) schedule();
+  }
+
+  function show(answer, cursor) {
     const a = readList(answer);
     rows = appendRows(cursor ? rows : [], a.pitches);
     next = a.next;
@@ -401,7 +422,6 @@ export function mountPickPitch(
     fallback = a.fallback;
     state = "ready";
     draw();
-    if (!cursor) schedule();
   }
 
   // ---- the controls ----

@@ -710,8 +710,16 @@ async function bootHome() {
         });
       },
       badges: async (host, { onClose }) => {
+        let tab = null;
+        let list = null;
         const [mine, eng] = await Promise.all([
-          badgesApi({ base: apiUrl() }).mine(),
+          // the kept badges at once; a newer answer redraws the tab
+          badgesApi({ base: apiUrl() }).mine({
+            cached: true,
+            onFresh: (m) => {
+              if (m && list) tab?.update(m);
+            },
+          }),
           engineReady,
           loadBadgeList(),
         ]);
@@ -722,9 +730,10 @@ async function bootHome() {
         } catch {
           defs = null;
         }
-        const list = badgeList(defs);
+        list = badgeList(defs);
         if (!mine || !list) return null;
-        return openBadgesTab(host, { list, mine, onClose });
+        tab = openBadgesTab(host, { list, mine, onClose });
+        return tab;
       },
       locker: async (host, { onClose }) => {
         const eng = await engineReady.catch(() => null);
@@ -791,7 +800,16 @@ async function bootHome() {
       return;
     }
     try {
-      const answer = await chipsApi({ base: apiUrl() }).mine();
+      // the kept chips at once, asked again behind them (src/net/read-cache.js)
+      const answer = await chipsApi({ base: apiUrl() }).mine({
+        cached: true,
+        onFresh: (fresh) => {
+          if (asked !== chipsAsked) return;
+          earned = fresh ?? null;
+          showWho();
+          locker?.update({ chips: earned });
+        },
+      });
       if (asked === chipsAsked) earned = answer ?? null;
     } catch {
       /* no answer: the bars show no chips */
@@ -825,6 +843,31 @@ async function bootHome() {
       showWho();
       loadChips();
       knowAccount();
+      if (account) prefetchTabs();
+    };
+    // The You and Badges tabs' answers, asked once the home has drawn and the
+    // browser is idle, one after another, so a tab opens on them at once
+    // (src/net/read-cache.js: an answer kept and fresh is not asked again).
+    let prefetched = null;
+    const prefetchTabs = () => {
+      if (prefetched === account?.id) return;
+      prefetched = account?.id;
+      const idle = (fn) =>
+        typeof requestIdleCallback === "function"
+          ? requestIdleCallback(fn, { timeout: 3000 })
+          : setTimeout(fn, 1500);
+      idle(async () => {
+        const base = apiUrl();
+        if (!base || !account) return;
+        try {
+          if (socialOn("badges"))
+            await badgesApi({ base }).mine({ cached: true });
+          if (socialOn("pitches"))
+            await findingApi({ base }).myPitches({ cached: true });
+        } catch {
+          /* the tab asks again when it opens */
+        }
+      });
     };
     mountHomeAccount({
       api: accountApi({ base: apiUrl() }),

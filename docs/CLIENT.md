@@ -1717,6 +1717,35 @@ sent with the cookie (`sendGame`), carries the browser's time zone as
 `x-throwing-wood-tz`. `tests/ui/chips.test.mjs` holds it; the api's side is
 `tests/api/chips.test.mjs`.
 
+## Kept answers
+
+Web 3.1.7 (the owner, 2026-12-14: "there is noticable lag from when I open a page before
+the API responses fill in… seems slower than it should be and also seems like no
+caching"): the read calls a tab opens on are kept (`src/net/read-cache.js`, one cache a
+page, `reads()`), so the home, You, Badges and the Locker draw what they last heard at
+once and ask again behind it (stale while revalidate). Kept: the account (`account`),
+chips, badges, the account's pitches, its emotes and the first page of each Pick a pitch
+filter (not a search or Near me). An answer is fresh for 20 seconds (asked again after;
+one kept from an earlier page is asked again once whatever its age, since another tab may
+have signed in), shown at most a day old, kept in memory and in `localStorage`
+(`tw.read:<call>`) under the account's id (`tw.read.scope`), each entry a
+`@preact/signals` signal.
+
+- A caller opts in with `{ cached: true, onFresh }` (`accountApi.me`, `chipsApi.mine`,
+  `badgesApi.mine`, `findingApi.myPitches`, `emotesApi.mine`); without it a call waits
+  for the api as before and only refreshes what is kept (the badge moment, a pitch's
+  own emotes). `onFresh` hears an answer that differs from the one shown, and the tab
+  redraws with it.
+- Every write the page sends to its `/api` with the cookie (`onWrite` in
+  `src/net/api.js`) forgets the kept answers but the account's (which a write that
+  answers with the account replaces): chips after a purchase or a match sent, a pitch
+  after it is followed or made, are asked for afresh. SIGN OUT and Delete account forget
+  everything; so does a 401, and an account answer naming someone else (or nobody).
+- The home asks for the You and Badges tabs' answers once it has drawn and the browser
+  is idle, one after the other, so those tabs open full.
+
+`tests/net/read-cache.test.mjs` holds it.
+
 ## Emotes
 
 Emotes (3.0; Jamie, 2026-12-14; the design and contract are docs/EMOTES.md) replace the

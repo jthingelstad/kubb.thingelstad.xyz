@@ -35,6 +35,22 @@ export function zoneHeaders(intl = globalThis.Intl) {
   return z ? { [ZONE_HEADER]: z } : {};
 }
 
+// Hears every write (any call but GET) the page sends with its sign-in cookie, once
+// answered: { call, method, answer } (src/net/read-cache.js forgets its kept answers).
+const writes = new Set();
+export function onWrite(fn) {
+  writes.add(fn);
+  return () => writes.delete(fn);
+}
+function wrote(call, method, answer) {
+  for (const fn of [...writes])
+    try {
+      fn({ call, method, answer });
+    } catch {
+      /* a listener's own trouble is not the call's */
+    }
+}
+
 export class ApiError extends Error {
   // body: the refusal's other fields, as the api sent them ({} when none), such as a
   // typed name's `why`, `suggestions` and `picker` (backend/api/API.md "Typed names")
@@ -113,8 +129,10 @@ export async function apiCall({
       : new ApiError("closed", "Could not reach the server.");
   }
   // 204, no body (the account's sign out and delete): an empty answer
+  const signedWrite = verb !== "GET" && credentials === "same-origin";
   if (res.status === 204) {
     clearTimeout(timer);
+    if (signedWrite) wrote(call, verb, {});
     return {};
   }
   let data = null;
@@ -125,6 +143,9 @@ export async function apiCall({
   } finally {
     clearTimeout(timer);
   }
+  // a write the api refused may still have changed something (a purchase that ran
+  // out of chips has not, but a signed-out one has ended the session): heard either way
+  if (signedWrite) wrote(call, verb, res.ok ? data : null);
   if (res.ok && data && typeof data === "object") return data;
   const code =
     typeof data?.error === "string"

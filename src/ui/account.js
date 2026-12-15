@@ -833,8 +833,13 @@ export function accountModel({
     const ask = ++pitchesFor;
     listed = null;
     if (!acc || !pitches) return;
+    const fresh = (list) => {
+      if (ask !== pitchesFor) return;
+      listed = list;
+      if (account) changed();
+    };
     pitches
-      .myPitches()
+      .myPitches({ cached: true, onFresh: fresh })
       .then((list) => {
         if (ask !== pitchesFor) return;
         listed = list;
@@ -855,7 +860,15 @@ export function accountModel({
       return;
     }
     chips
-      .mine()
+      .mine({
+        cached: true,
+        onFresh: (answer) => {
+          if (ask !== chipsFor) return;
+          earned = answer;
+          notePreview(answer);
+          if (account) changed();
+        },
+      })
       .then((answer) => {
         if (ask !== chipsFor) return;
         earned = answer;
@@ -884,24 +897,38 @@ export function accountModel({
     }
   }
 
+  // the kept answers at once (src/net/read-cache.js), each asked again behind them;
+  // a different account in the fresh answer starts over with it
+  const heardAccount = (acc) => {
+    loadPitches(acc);
+    set(acc);
+    if (acc && badges) {
+      const fresh = (b) => {
+        if (account?.id !== acc.id) return;
+        mine = b;
+        changed();
+      };
+      badges
+        .mine({ cached: true, onFresh: fresh })
+        .then((b) => {
+          mine = b;
+          if (account) changed();
+        })
+        .catch(() => {});
+      loadBadgeList().then((l) => {
+        if (l && mine && account) changed();
+      });
+    }
+  };
   api
-    .me()
-    .then((acc) => {
-      loadPitches(acc);
-      set(acc);
-      if (acc && badges) {
-        badges
-          .mine()
-          .then((b) => {
-            mine = b;
-            if (account) changed();
-          })
-          .catch(() => {});
-        loadBadgeList().then((l) => {
-          if (l && mine && account) changed();
-        });
-      }
+    .me({
+      cached: true,
+      onFresh: (acc) => {
+        if ((acc?.id ?? null) !== (account?.id ?? null)) heardAccount(acc);
+        else set(acc);
+      },
     })
+    .then(heardAccount)
     .catch((err) => {
       set(null, accountWords(err));
     });
