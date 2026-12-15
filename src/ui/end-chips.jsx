@@ -1,4 +1,4 @@
-// The end card's chips row (web 3.1.6; the MEnd board) as a Preact component
+// The end card's chips row (web 3.1.8; the MEnd board) as a Preact component
 // (docs/CLIENT.md "Preact"): the chip's picture, what this match paid and the balance
 // after. src/ui/end-card.js puts it in the h()-built card through the bridge's
 // element() and renders it again when the api's answer comes (setChips):

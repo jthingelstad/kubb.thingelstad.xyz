@@ -1,6 +1,6 @@
 // src/game/layout.js and the pure parts of src/game/sound.js and
 // src/game/scenes.js: the match screens' parts (the strip, the minimap, the throw tray
-// upright, the rail wide; web 3.1.6), the tall-canvas framing (its un-projection must
+// upright, the rail wide; web 3.1.8), the tall-canvas framing (its un-projection must
 // match its projection), and the knock take choice.
 import { test } from "node:test";
 import assert from "node:assert/strict";
