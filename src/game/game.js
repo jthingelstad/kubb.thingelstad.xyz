@@ -1850,10 +1850,12 @@ export class Game {
     const team = this.need?.teams?.[X] ?? `Team ${X}`;
     const mine = this.mySide();
     const many = this.sideNames()?.[team];
-    const cpu =
-      this.mode === "match" && !!this.seat?.cpu && !!mine && X !== mine;
-    // the bot by its level in the match's lineup (end-sides.js soloSides)
-    const bot = cpu ? this.lineupBot(X) : null;
+    // a bot's side by the match's lineup (end-sides.js soloSides), never by this
+    // seat's leave to run the computer's turns, which every host has (Codex on web PR
+    // #473); the bot by its level there
+    const bot =
+      this.mode === "match" && !!mine && X !== mine ? this.lineupBot(X) : null;
+    const cpu = !!bot;
     const face = cpu
       ? { bot: bot?.bot ?? "club" }
       : X === mine && profileSignedIn()
@@ -1866,7 +1868,7 @@ export class Game {
           : "Them"
         : many
       : cpu
-        ? (bot?.name ?? botName("club"))
+        ? bot.name || botName(bot.bot ?? "club")
         : (X === mine && profileName()) || team;
     return { face, name };
   }
