@@ -32,7 +32,13 @@ import {
   reduced,
 } from "../emotes.js";
 import { EmoteSounds } from "../../game/emote-sound.js";
-import { chipsSection } from "../chips.js";
+import {
+  KUBBS_FALL,
+  chipsSection,
+  kubbsSeen,
+  kubbsToFall,
+  seeKubbs,
+} from "../chips.js";
 import { collectionOrder, emoteTune, marketOrder } from "../../net/emotes.js";
 import { BigButton } from "./parts.jsx";
 import { CountUp } from "./count-up.jsx";
@@ -240,6 +246,30 @@ export function Locker({
   const preview = usePreview(model, sound, sounds, reducedMotion);
   useCardFocus(root, open, opener);
   const ready = model.cat && model.mine;
+  // today's kubbs paid down since this device last showed them fall, once (chips.js
+  // kubbsToFall): worked out when the day's count first shows here, which is then kept;
+  // a newer answer with the same count (the kept answer, then the fresh one) changes
+  // nothing, and once they are down they stay down when the section is drawn again
+  const falls = useRef({ key: null, fall: [] });
+  const today = chips?.today ?? null;
+  const dayKey = today ? `${today.until}:${today.paid}` : null;
+  if (dayKey !== falls.current.key)
+    falls.current = { key: dayKey, fall: kubbsToFall(today, kubbsSeen()) };
+  const fall = falls.current.fall;
+  useEffect(() => {
+    if (!today) return undefined;
+    seeKubbs(today);
+    if (!fall.length) return undefined;
+    const done = setTimeout(
+      () => {
+        if (falls.current.fall === fall) falls.current.fall = [];
+      },
+      KUBBS_FALL.wait + fall.length * KUBBS_FALL.each + KUBBS_FALL.ms,
+    );
+    return () => clearTimeout(done);
+  }, [dayKey]);
+  // the day's chips drawn again only when what they say changes
+  const chipsKey = chips ? JSON.stringify(chips) : "";
   const shown = ready && open ? model.cat.byId.get(open) : null;
   // a tap is the gesture that lets the browser start the card's sound; the sound
   // setting is read again first (turned off, what plays stops)
@@ -329,9 +359,10 @@ export function Locker({
                   chipsSection(chips, {
                     badgeName,
                     emoteName: (id) => model.cat?.byId.get(id)?.name,
+                    fall,
                   })
                 }
-                keys={[chips, model.cat]}
+                keys={[chipsKey, model.cat, fall]}
               />
             ) : null}
             <BigButton

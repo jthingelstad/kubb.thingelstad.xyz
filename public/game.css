@@ -460,6 +460,59 @@ body.game {
   line-height: 1.05;
   letter-spacing: 0.02em;
 }
+/* the king toppled (web 3.1.29, src/game/king-moment.js): KING! over the pitch for a
+   second, a flag in the display face but larger; it pops in and fades out at the end.
+   Reduce Motion (.still, and the media query): it simply shows */
+.king-word {
+  position: absolute;
+  top: 38%;
+  left: 50%;
+  z-index: 5;
+  padding: 6px 26px 10px;
+  border: 4px solid var(--ink);
+  border-radius: 8px;
+  background: var(--ink);
+  color: var(--paper);
+  box-shadow: 6px 6px 0 rgba(22, 19, 15, 0.45);
+  font-family: var(--display);
+  font-weight: 900;
+  font-size: clamp(56px, 13vw, 112px);
+  line-height: 1;
+  letter-spacing: 0.03em;
+  pointer-events: none;
+  transform: translate(-50%, -50%) rotate(-3deg);
+  animation: king-word 1000ms linear both;
+}
+.king-word.still {
+  animation: none;
+}
+@keyframes king-word {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(0.5) rotate(-6deg);
+    animation-timing-function: cubic-bezier(0.3, 1.6, 0.5, 1);
+  }
+  14% {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1.12) rotate(-3deg);
+  }
+  24% {
+    transform: translate(-50%, -50%) scale(1) rotate(-3deg);
+  }
+  80% {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1) rotate(-3deg);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(1.04) rotate(-3deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .king-word {
+    animation: none;
+  }
+}
 .verdicts {
   display: flex;
   flex-wrap: wrap;
@@ -7176,6 +7229,47 @@ button.you-row {
   height: 10px;
   border-color: var(--muted);
   background: none;
+}
+/* the kubb a match just paid falls as the five are shown (web 3.1.29, chips.js
+   kubbsToFall): it stands (turned up on its corner), rocks back, tips over to the right,
+   bounces once and lies down; its delay is set inline. Reduce Motion: simply down */
+.chips-kubb.falling {
+  transform-origin: 0 100%;
+  animation: kubb-fall 650ms linear both;
+}
+.chips-kubbs.waiting .chips-kubb.falling {
+  animation-play-state: paused;
+}
+@keyframes kubb-fall {
+  0% {
+    transform: translateX(10px) rotate(-90deg);
+    border-color: var(--ink);
+    background-color: var(--knob-face);
+  }
+  12% {
+    transform: translateX(10px) rotate(-97deg);
+    animation-timing-function: cubic-bezier(0.55, 0, 1, 0.45);
+  }
+  70% {
+    transform: translateX(2px) rotate(0deg);
+    border-color: var(--ink);
+    background-color: var(--knob-face);
+    animation-timing-function: ease-out;
+  }
+  82% {
+    transform: translateX(0) rotate(-9deg);
+    animation-timing-function: ease-in;
+  }
+  100% {
+    transform: translateX(0) rotate(0deg);
+    border-color: var(--muted);
+    background-color: transparent;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .chips-kubb.falling {
+    animation: none;
+  }
 }
 .chips-plus {
   flex: none;

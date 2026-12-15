@@ -13,8 +13,12 @@ import {
 } from "../../src/net/chips.js";
 import {
   CHIPS_TEXT,
+  KUBBS_FALL,
   chipsPartsLine,
   chipsSection,
+  kubbsSeen,
+  kubbsToFall,
+  seeKubbs,
 } from "../../src/ui/chips.js";
 
 fakeDom();
@@ -150,4 +154,100 @@ test("the zone goes with account/chips, and a signed-out answer is null", async 
       new Response(JSON.stringify({ error: "signed-out" }), { status: 401 }),
   }).mine();
   assert.equal(out, null);
+});
+
+// Today's kubbs fall as they are shown (web 3.1.29): each match paid since the device
+// last showed the five, once, in the order they were paid
+test("the kubbs a match paid fall once, as the five are next shown", () => {
+  const day = 1_765_900_000_000;
+  const today = (paid) => ({ paid, of: 5, until: day });
+  // nothing kept: every match paid today falls, the first paid first
+  assert.deepEqual(kubbsToFall(today(2), null), [4, 3]);
+  assert.deepEqual(kubbsToFall(today(0), null), []);
+  // one more paid since the device showed 2
+  assert.deepEqual(kubbsToFall(today(3), { until: day, paid: 2 }), [2]);
+  // already shown: nothing falls again
+  assert.deepEqual(kubbsToFall(today(3), { until: day, paid: 3 }), []);
+  // a new day counts from none
+  assert.deepEqual(
+    kubbsToFall(today(1), { until: day - 86_400_000, paid: 5 }),
+    [4],
+  );
+  // all five down
+  assert.deepEqual(kubbsToFall(today(5), { until: day, paid: 4 }), [0]);
+  // an answer without the day's end: nothing falls
+  assert.deepEqual(kubbsToFall({ paid: 2, of: 5 }, null), []);
+});
+
+test("the count shown is kept on the device", () => {
+  const kept = new Map();
+  const store = {
+    get: (k, f) => (kept.has(k) ? kept.get(k) : f),
+    set: (k, v) => kept.set(k, v),
+  };
+  assert.equal(kubbsSeen(store), null);
+  seeKubbs({ paid: 2, of: 5, until: 77 }, store);
+  assert.deepEqual(kubbsSeen(store), { until: 77, paid: 2 });
+  assert.deepEqual(
+    kubbsToFall({ paid: 2, of: 5, until: 77 }, kubbsSeen(store)),
+    [],
+  );
+});
+
+test("a falling kubb is drawn down, with its delay; Reduce Motion: simply down", () => {
+  const answer = {
+    balance: 0,
+    today: { paid: 2, of: 5, until: 1 },
+    streak: 0,
+    recent: [],
+  };
+  let el = chipsSection(answer, { fall: [4, 3] });
+  assert.deepEqual(kubbs(el), ["|", "|", "|", "_", "_"]);
+  const falling = allByTest(el, "chips-kubb-falling");
+  assert.equal(falling.length, 2);
+  assert.ok(falling.every((k) => k.classList.contains("falling")));
+  const kids = byTest(el, "chips-kubbs").children;
+  assert.equal(kids[4].style.animationDelay, `${KUBBS_FALL.wait}ms`);
+  assert.equal(
+    kids[3].style.animationDelay,
+    `${KUBBS_FALL.wait + KUBBS_FALL.each}ms`,
+  );
+  const before = globalThis.matchMedia;
+  globalThis.matchMedia = () => ({ matches: true });
+  try {
+    el = chipsSection(answer, { fall: [4, 3] });
+    assert.deepEqual(kubbs(el), ["|", "|", "|", "_", "_"]);
+    assert.equal(allByTest(el, "chips-kubb-falling").length, 0);
+  } finally {
+    globalThis.matchMedia = before;
+  }
+});
+
+test("the fall waits until the five are on the screen", () => {
+  let seen = null;
+  const before = globalThis.IntersectionObserver;
+  globalThis.IntersectionObserver = class {
+    constructor(fn) {
+      seen = fn;
+    }
+    observe() {}
+    disconnect() {
+      seen = null;
+    }
+  };
+  try {
+    const el = chipsSection(
+      { balance: 0, today: { paid: 1, of: 5, until: 1 }, recent: [] },
+      { fall: [4] },
+    );
+    const row = byTest(el, "chips-kubbs");
+    assert.ok(row.classList.contains("waiting"));
+    seen([{ isIntersecting: false }]);
+    assert.ok(row.classList.contains("waiting"));
+    seen([{ isIntersecting: true }]);
+    assert.equal(row.classList.contains("waiting"), false);
+    assert.equal(seen, null, "it stops watching");
+  } finally {
+    globalThis.IntersectionObserver = before;
+  }
 });
