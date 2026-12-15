@@ -134,7 +134,12 @@ export class Lobby {
         close();
         hk.team?.(null);
       },
-      share: () => hk.share?.(),
+      // the share card takes this card's place, or the card's Escape would close it
+      // first (Codex on #474)
+      share: () => {
+        close();
+        hk.share?.();
+      },
       addBot: (side, level) => {
         this.botPick = level;
         close();

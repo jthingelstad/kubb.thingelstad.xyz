@@ -82,6 +82,7 @@ export const LOBBY_TEXT = {
   pinOn: "ON",
   shuffle: "Shuffle teams",
   shuffled: "Teams shuffled.",
+  noShuffle: "Could not shuffle. Try again.",
   shuffleGo: "SHUFFLE",
   lastGame: "Last game",
   replayLine: "Watch the replay",

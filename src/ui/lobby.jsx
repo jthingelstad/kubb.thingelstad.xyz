@@ -8,7 +8,7 @@
 //   one says "Tap to fill"); "This game: ..." and "Watching: ..." at the box's foot; the
 //   one note and PLAY (READY for everyone but the host) at the bottom. A tap on anything
 //   opens its card (src/ui/look/parts.jsx Card), one at a time.
-import { useEffect, useMemo } from "preact/hooks";
+import { useEffect, useMemo, useRef } from "preact/hooks";
 import {
   BigButton,
   Card,
@@ -958,15 +958,38 @@ function WatchersCard({ v, act }) {
 }
 
 // The segmented bar (src/ui/seg.js) as a component: the same markup, so the rows read
-// and test as every other bar does.
+// and test as every other bar does, and the same keyboard: one Tab stop, the chosen
+// part; the arrow keys, Home and End move the choice and pick as they go, skipping a
+// part that is off.
+const NEXT = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 };
 export function Seg({ k, choices, value, onPick, labelledBy, off = [] }) {
   const cur = choices.some(([x]) => x === value) ? value : choices[0]?.[0];
+  const bar = useRef(null);
+  function onKey(e) {
+    const on = choices.map(([x]) => x).filter((x) => !off.includes(x));
+    if (!on.length) return;
+    const i = on.indexOf(cur);
+    let j = null;
+    if (e.key in NEXT) {
+      j = i < 0 ? 0 : (i + NEXT[e.key] + on.length) % on.length;
+    } else if (e.key === "Home") j = 0;
+    else if (e.key === "End") j = on.length - 1;
+    if (j === null) return;
+    e.preventDefault();
+    const v = on[j];
+    bar.current
+      ?.querySelector(`[data-value="${CSS.escape(String(v))}"]`)
+      ?.focus();
+    if (v !== cur) onPick?.(v);
+  }
   return (
     <div
+      ref={bar}
       class="seg"
       role="radiogroup"
       data-key={k}
       aria-labelledby={labelledBy}
+      onKeyDown={onKey}
     >
       {choices.map(([x, w]) => (
         <button
