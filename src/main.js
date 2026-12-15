@@ -28,6 +28,7 @@ import { readConfig, pitchCode, homeOf } from "./site/config.js";
 import { Engine } from "./engine/index.js";
 import { makeRegistry, majorMinor } from "./engine/registry.js";
 import { Game } from "./game/game.js";
+import { timedTune } from "./game/timed.js";
 import { LocalEmotes } from "./game/local-emotes.js";
 import { Sound } from "./game/sound.js";
 import { prefs } from "./game/prefs.js";
@@ -1077,6 +1078,9 @@ async function boot() {
       config,
       pitch: null,
       watchTune,
+      // the throw's timings: a browser test slows the descent so its scripted swipe
+      // and POWER tap fit inside it (tests/game/browser.mjs swing)
+      timedTune,
       // a shared pitch's timings (the host's absence, an observer's step back)
       pitchTune,
       report,
