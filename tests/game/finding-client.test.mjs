@@ -17,6 +17,11 @@ import {
   VIEWPORTS,
   played,
   socialOff,
+  sit,
+  lobbyOptions,
+  lobbyMenu,
+  addBot,
+  youCard,
 } from "./browser.mjs";
 import { startPitchServer } from "../../tools/pitch-dev.mjs";
 import { FAKE_PLACES } from "../../backend/api/accounts-services.mjs";
@@ -204,10 +209,8 @@ browserTest("switch off: a pitch joins with revision 2", async () => {
     await openPitch(page, code, "");
     assert.equal(await page.evaluate(() => window.__kubb.pitch.room.rev), 2);
     assert.equal(await page.$("[data-test=seat-bot]"), null);
-    assert.equal(
-      await page.$eval("[data-test=lobby-finding]", (e) => e.hidden),
-      true,
-    );
+    // the pitch's place and FOLLOW are on its card, never in the lobby (web 3.1.2)
+    assert.equal(await page.$("[data-test=lobby-finding]"), null);
     assert.deepEqual(page.errors, []);
   } finally {
     await close(page);
@@ -253,13 +256,14 @@ browserTest(
       );
       assert.equal(await page.evaluate(() => window.__kubb.pitch.room.rev), 3);
       // the bots at the house's level, marked as bots once a seat is added
-      await page.click("[data-test=join-A]");
-      await page.click("[data-test=add-computer-B]");
-      await page.click("[data-test=add-bot] .lobby-row-btn[data-value=club]");
+      await sit(page, "A");
+      await addBot(page, "B", "club");
       // the seat is named by its level (engine 3.0.3), so it carries no bot mark
       await page.waitForSelector("[data-seat]");
-      assert.match(await page.textContent("[data-seat]"), /Club Bot/);
-      assert.equal(await page.$("[data-test=seat-bot]"), null);
+      assert.equal(
+        await page.textContent("[data-seat] [data-test=player-name]"),
+        "Club Bot",
+      );
       assert.deepEqual(page.errors, []);
     } finally {
       await close(page);
@@ -281,24 +285,25 @@ browserTest(
       );
       // the card shows on a team's roster as the avatar before the name, and in full in
       // the player's sheet (the LobbySheets board)
-      await maker.click("[data-test=join-A]");
+      await sit(maker, "A");
       await openPitch(guest, code, "pitches");
-      const face = "[data-test=team-A] li [data-test=member-face]";
+      const face = "[data-test=team-A] [data-member] [data-test=seat-face]";
       await guest.waitForSelector(face, { timeout: 15000 });
       await guest.waitForFunction(
         (f) => !document.querySelector(f).classList.contains("guest-face"),
         face,
       );
-      assert.equal(
-        await guest.textContent("[data-test=team-A] li .member-name"),
-        "Mighty Maple",
+      const seat = "[data-test=team-A] [data-member] [data-test=player-name]";
+      assert.equal(await guest.textContent(seat), "Mighty Maple");
+      await guest.click(seat);
+      await guest.waitForSelector("[data-test=lobby-person]");
+      await guest.waitForFunction(() =>
+        /United States/.test(
+          document.querySelector("[data-test=lobby-card-line]")?.textContent,
+        ),
       );
-      await guest.click("[data-test=team-A] li [data-test=player-name]");
-      await guest.waitForSelector("[data-test=player-sheet]");
-      const line = await guest.textContent("[data-test=player-line]");
-      assert.ok(line.includes("United States"), line);
-      assert.ok(await guest.$("[data-test=player-view]"));
-      await guest.click("[data-test=player-close]");
+      assert.ok(await guest.$("[data-test=lobby-view-profile]"));
+      await guest.click("[data-test=lobby-person-close]");
       // no FOLLOW in the lobby (3.0 polish): it is the pitch's card's
       assert.equal(await guest.$("[data-test=pitch-watch]"), null);
       assert.equal(await maker.$("[data-test=pitch-watch]"), null);
@@ -864,12 +869,13 @@ browserTest(
         // the head says it (the Lobby board): the scene, Nearby, the lock and PIN
         await page.waitForFunction(
           (h) =>
-            document.querySelector("[data-test=lobby-head-line]")
-              ?.textContent === h,
+            document
+              .querySelector("[data-test=lobby-head-line]")
+              ?.textContent.startsWith(h),
           head,
         );
         assert.equal(
-          await page.getAttribute("[data-test=lobby-pic]", "data-scene"),
+          await page.getAttribute("[data-test=lobby]", "data-scene"),
           scene,
         );
         // nothing to change them with (the owner's CHANGE SCENE aside)
@@ -891,7 +897,9 @@ browserTest(
       // the owner's CHANGE SCENE (the Pickers board's Change scene): a tile, DONE, and
       // the pitch is in it for everyone
       // the game's options are still the host's
+      await lobbyOptions(maker);
       assert.ok(await maker.$("[data-test=lobby-opt-wind] .seg"));
+      await maker.click("[data-test=lobby-options-done]");
       await next.goto(`${env.base}/p/${code}?${over("pitches,accounts")}`);
       await next.waitForSelector("[data-test=pin-gate]", { timeout: 30000 });
       await next.keyboard.type("2468");
@@ -944,18 +952,19 @@ browserTest(
       // the head reads the record's mode (the local pitch server reads no record, so
       // its pitch stays in Park)
       for (const p of [maker, guest])
-        await p.waitForFunction(
-          () =>
-            document.querySelector("[data-test=lobby-head-line]")
-              ?.textContent === "Park · Invite",
+        await p.waitForFunction(() =>
+          document
+            .querySelector("[data-test=lobby-head-line]")
+            ?.textContent.startsWith("Park · Invite only"),
         );
-      // the owner's, under the head line; nobody else's
-      await maker.waitForSelector("[data-test=lobby-scene-change]");
+      // the owner's, in the pitch menu; nobody else's
+      await lobbyMenu(guest, "lobby-options-open");
       assert.equal(
-        await guest.locator("[data-test=lobby-scene-change]").isVisible(),
-        false,
+        await guest.locator("[data-test=lobby-scene-change]").count(),
+        0,
       );
-      await maker.click("[data-test=lobby-scene-change]");
+      await guest.keyboard.press("Escape");
+      await lobbyMenu(maker, "lobby-scene-change");
       await maker.waitForSelector("[data-test=lobby-scene-picker]");
       // CANCEL by Escape puts it back
       await maker.click("[data-test=lobby-scene-picker] [data-value=beach]");
@@ -964,11 +973,11 @@ browserTest(
         state: "detached",
       });
       assert.equal(
-        await maker.getAttribute("[data-test=lobby-pic]", "data-scene"),
+        await maker.getAttribute("[data-test=lobby]", "data-scene"),
         "day",
       );
       // a tile, its line, DONE: PUT pitch/<code>/scene, kept in the record
-      await maker.click("[data-test=lobby-scene-change]");
+      await lobbyMenu(maker, "lobby-scene-change");
       await maker.click("[data-test=lobby-scene-picker] [data-value=beach]");
       assert.match(
         await maker.textContent("[data-test=lobby-scene-picker-tile-line]"),
@@ -985,9 +994,9 @@ browserTest(
         code,
         { timeout: 10000, polling: 200 },
       );
-      // the head's picture opens the pitch's card, one of the lobby's sheets: it goes
-      // when the lobby does (a match starting), never left over the pitch
-      await maker.click("[data-test=lobby-pic]");
+      // the menu's This pitch opens the pitch's card, one of the lobby's sheets: it
+      // goes when the lobby does (a match starting), never left over the pitch
+      await lobbyMenu(maker, "lobby-pic");
       await maker.waitForSelector("[data-test=pitch-card]");
       await maker.evaluate(() => window.__kubb.pitch.lobby.hide());
       await maker.waitForSelector("[data-test=pitch-card]", {
@@ -1010,14 +1019,13 @@ browserTest(
     try {
       await signIn(maker, testAddress("player-sheet"), "Mighty Maple");
       await openPitch(maker, code, "pitches,accounts");
-      await maker.click("[data-test=join-A]");
-      await maker.click("[data-test=add-computer-B]");
-      await maker.click("[data-test=add-bot] .lobby-row-btn[data-value=club]");
+      await sit(maker, "A");
+      await addBot(maker, "B", "club");
       await openPitch(guest, code, "pitches");
-      await guest.click("[data-test=join-B]");
+      await sit(guest, "B");
       // the maker's line shows their face once the pitch has their card
       await guest.waitForSelector(
-        "[data-member] [data-test=member-face]:not(.guest-face)",
+        "[data-member] [data-test=seat-face]:not(.guest-face)",
         { timeout: 15000 },
       );
       // the maker's name, from the guest's lobby: their sheet
@@ -1026,9 +1034,9 @@ browserTest(
           hasText: "Mighty Maple",
         })
         .click();
-      await guest.waitForSelector("[data-test=player-sheet][data-kind=player]");
+      await guest.waitForSelector("[data-test=lobby-person]");
       assert.match(
-        await guest.textContent("[data-test=player-line]"),
+        await guest.textContent("[data-test=lobby-card-line]"),
         /king.*United States/,
       );
       // the lobby under it is inert while it is up
@@ -1039,12 +1047,12 @@ browserTest(
       // never KICK on the sheet
       assert.equal(
         await guest
-          .locator("[data-test=player-sheet] [data-test^=kick]")
+          .locator("[data-test=lobby-person] [data-test=member-kick]")
           .count(),
         0,
       );
       // VIEW PROFILE: their Player page, from their tag (face, name, badges, pitches)
-      await guest.click("[data-test=player-view]");
+      await guest.click("[data-test=lobby-view-profile]");
       await guest.waitForSelector("[data-test=player-page-top-name]");
       assert.equal(
         (await guest.textContent("[data-test=player-page-top-name]")).trim(),
@@ -1056,7 +1064,7 @@ browserTest(
       await guest.waitForSelector("[data-test=player-page-pitches]");
       await guest.click("[data-test=player-done]");
       assert.equal(await guest.locator("[data-test=player-page]").count(), 0);
-      assert.equal(await guest.locator("[data-test=player-sheet]").count(), 0);
+      assert.equal(await guest.locator("[data-test=lobby-person]").count(), 0);
       assert.equal(
         await guest.$eval("[data-test=lobby]", (e) => !!e.closest("[inert]")),
         false,
@@ -1067,24 +1075,29 @@ browserTest(
           hasText: "Bold Birch",
         })
         .click();
-      await maker.waitForSelector("[data-test=player-sheet][data-kind=guest]");
+      await maker.waitForSelector("[data-test=lobby-person]");
       assert.match(
-        await maker.textContent("[data-test=player-sheet]"),
-        /Bold Birch · guest\s*No profile yet\./,
+        await maker.textContent("[data-test=lobby-card-line]"),
+        /^guest · /,
       );
-      await maker.click("[data-test=player-close]");
+      assert.equal(
+        await maker.textContent("[data-test=lobby-no-profile]"),
+        "No profile yet.",
+      );
+      assert.equal(await maker.$("[data-test=lobby-view-profile]"), null);
+      await maker.click("[data-test=lobby-person-close]");
       // the bot's seat: its level
       await maker
         .locator("[data-seat] [data-test=player-name]")
         .first()
         .click();
-      await maker.waitForSelector("[data-test=player-sheet][data-kind=bot]");
+      await maker.waitForSelector("[data-test=lobby-bot]");
       assert.match(
-        await maker.textContent("[data-test=player-sheet]"),
+        await maker.textContent("[data-test=lobby-bot]"),
         /Club Bot.*Hits its share/,
       );
       await maker.keyboard.press("Escape");
-      assert.equal(await maker.locator("[data-test=player-sheet]").count(), 0);
+      assert.equal(await maker.locator("[data-test=lobby-bot]").count(), 0);
       // Emotes are on (/versions.json's social.emotes, web 3.0.25) and replace the
       // Holler (docs/EMOTES.md "No more Holler"): no hollers between games, and no
       // MUTE HOLLERS on a person's sheet
@@ -1098,10 +1111,11 @@ browserTest(
           hasText: "Bold Birch",
         })
         .click();
-      await maker.waitForSelector("[data-test=player-sheet][data-kind=guest]");
+      await maker.waitForSelector("[data-test=lobby-person]");
       assert.equal(await maker.locator("[data-test=player-mute]").count(), 0);
-      await maker.click("[data-test=player-close]");
+      await maker.click("[data-test=lobby-person-close]");
       // a member on no side (SIT OUT): the others read them under Watching, by name
+      await youCard(guest);
       await guest.click("[data-test=sit-out]");
       await maker.waitForFunction(() =>
         /Bold Birch/.test(
@@ -1113,7 +1127,7 @@ browserTest(
         .locator("[data-seat] [data-test=player-name]")
         .first()
         .click();
-      await maker.waitForSelector("[data-test=player-sheet][data-kind=bot]");
+      await maker.waitForSelector("[data-test=lobby-bot]");
       assert.equal(await maker.locator("[data-test=player-mute]").count(), 0);
       await maker.keyboard.press("Escape");
       assert.deepEqual(maker.errors, []);
@@ -1145,7 +1159,7 @@ browserTest(
       );
       // the PIN is asked when the pitch is made (2.1.2), four numbers or none
       await makePitch(host, code, "pitches,accounts", { pin: "4071" });
-      await host.click("[data-test=join-A]");
+      await sit(host, "A");
       await host.waitForFunction(() => window.__kubb.pitch.room.pinOn === true);
       // the lobby's head says it has one, a lock before PIN (the Lobby board); no
       // digits and no way to change it in the lobby
@@ -1281,7 +1295,7 @@ browserTest(
     try {
       await signIn(host, testAddress("pin-link"), "Mighty Maple");
       await makePitch(host, code, "pitches,accounts", { pin: "5302" });
-      await host.click("[data-test=join-A]");
+      await sit(host, "A");
       await host.waitForFunction(() => window.__kubb.pitch.room.pinOn === true);
       await host.click("[data-test=share]");
       await host.waitForSelector("[data-test=share-pitch]");

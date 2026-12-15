@@ -19,6 +19,7 @@ import {
   swing,
   sweep,
   signedOutAsk,
+  sit,
 } from "./browser.mjs";
 import { startPitchServer } from "../../tools/pitch-dev.mjs";
 import { makePitchCode } from "../../src/net/pitch-client.js";
@@ -356,7 +357,7 @@ browserTest(
       );
       const guest = await join(code, "Lucky Larch");
       pages.push(guest);
-      await host.click("[data-test=join-A]");
+      await sit(host, "A");
       await sceneShown(guest, "Camping");
       // no CHANGE for anyone: the scene is the pitch's (Jamie, 2026-12-10)
       for (const p of [host, guest])
@@ -364,9 +365,9 @@ browserTest(
           await p.locator("[data-test=lobby-scene-change]").isVisible(),
           false,
         );
-      // the head's picture is the scene's
+      // the lobby is drawn in the scene's colours
       assert.equal(
-        await guest.getAttribute("[data-test=lobby-pic]", "data-scene"),
+        await guest.getAttribute("[data-test=lobby]", "data-scene"),
         "night",
       );
       await host.waitForFunction(

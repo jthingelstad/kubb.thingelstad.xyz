@@ -9,7 +9,7 @@ import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import { chromium } from "playwright";
-import { drawnPicture, serve, VIEWPORTS } from "./browser.mjs";
+import { drawnPicture, serve, VIEWPORTS, sit, youCard } from "./browser.mjs";
 import { startPitchServer } from "../../tools/pitch-dev.mjs";
 import { makePitchCode } from "../../src/net/pitch-client.js";
 import { WELCOME_WORDS } from "../../src/ui/welcome.js";
@@ -142,12 +142,16 @@ browserTest(
       await guest.click("[data-test=welcome-join]");
       await guest.waitForSelector("[data-test=lobby]");
       assert.equal(await visible(guest, "welcome"), false);
+      await youCard(guest);
       assert.equal(await text(guest, "lobby-you-name"), picked);
-      await guest.click("[data-test=join-B]");
+      await guest.keyboard.press("Escape");
+      await sit(guest, "B");
       await host.waitForFunction(
         (n) =>
           [
-            ...document.querySelectorAll("[data-test=team-B] .member-name"),
+            ...document.querySelectorAll(
+              "[data-test=team-B] [data-test=player-name]",
+            ),
           ].some((e) => e.textContent === n),
         picked,
         { timeout: 10000 },

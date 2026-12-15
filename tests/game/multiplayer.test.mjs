@@ -15,6 +15,9 @@ import {
   played,
   signedOutAsk,
   skipBadgeMoment,
+  sit,
+  lobbyMenu,
+  lobbyOptions,
 } from "./browser.mjs";
 import { startPitchServer } from "../../tools/pitch-dev.mjs";
 import { makePitchCode } from "../../src/net/pitch-client.js";
@@ -194,8 +197,8 @@ browserTest("two browsers on opposite teams play the same throws", async () => {
   const code = makePitchCode();
   const host = await join(code, "Happy Hazel");
   const guest = await join(code, "Gentle Ginkgo");
-  await host.click("[data-test=join-A]");
-  await guest.click("[data-test=join-B]");
+  await sit(host, "A");
+  await sit(guest, "B");
   await waitFor(host, () =>
     document
       .querySelector("[data-test=team-B]")
@@ -211,11 +214,16 @@ browserTest("two browsers on opposite teams play the same throws", async () => {
     await guest.locator("[data-test=lobby-start]").isVisible(),
     false,
   );
+  // the options card (the pitch menu's OPTIONS): the host's bars, the guest reads
+  await lobbyOptions(guest);
   assert.ok(await guest.locator(".lobby-options .opt-value").count());
+  await lobbyOptions(host);
   await host.click(".lobby-options [data-key=wind] [data-value=light]");
   await waitFor(guest, () =>
     document.querySelector(".lobby-options")?.textContent.includes("Light"),
   );
+  await host.click("[data-test=lobby-options-done]");
+  await guest.click("[data-test=lobby-options-done]");
   await shot(host, "lobby-host-1280");
   await shot(guest, "lobby-guest-1280");
 
@@ -447,8 +455,8 @@ browserTest(
     const host = await join(code, "Mighty Maple");
     const guest = await join(code, "Plucky Pine");
     const both = [host, guest];
-    await host.click("[data-test=join-A]");
-    await guest.click("[data-test=join-B]");
+    await sit(host, "A");
+    await sit(guest, "B");
     // what a 2.0 host's lobby writes (the web has no Games row since 2.1.2)
     await host.evaluate(async () => {
       await window.__kubb.pitch.setOption("togo", "off");
@@ -484,13 +492,8 @@ browserTest(
     await host.click("[data-test=winner-lobby]");
     for (const p of both)
       await waitFor(p, () => !!document.querySelector("[data-test=lobby]"));
-    await waitFor(
-      guest,
-      () => !document.querySelector("[data-test=pitch-games]")?.hidden,
-      null,
-      30000,
-    );
-    await guest.click("[data-test=pitch-games-open]");
+    await waitFor(guest, () => window.__kubb.pitch.lobby.gamesOn, null, 30000);
+    await lobbyMenu(guest, "lobby-games");
     await guest.waitForSelector("[data-test=pitch-games-sheet]");
     await host.click("[data-test=lobby-start]");
     for (const p of both) await matchN(p, 3);
@@ -508,11 +511,11 @@ browserTest(
 browserTest("one person against the computer through the room", async () => {
   const code = makePitchCode();
   const solo = await join(code, "Agreeable Ash", "portrait");
-  await solo.click("[data-test=join-B]");
+  await sit(solo, "B");
   await waitFor(solo, () =>
     document
-      .querySelector(".team-a")
-      ?.textContent.includes("A bot plays this side"),
+      .querySelector("[data-test=lobby-hint]")
+      ?.textContent.startsWith("Them: "),
   );
   await shot(solo, "lobby-host-390");
   await solo.click("[data-test=lobby-start]");
@@ -553,11 +556,11 @@ browserTest("one person against the computer through the room", async () => {
 browserTest("a finished pitch plays its match again", async () => {
   const code = makePitchCode();
   const solo = await join(code, "Agreeable Ash");
-  await solo.click("[data-test=join-B]");
+  await sit(solo, "B");
   await waitFor(solo, () =>
     document
-      .querySelector(".team-a")
-      ?.textContent.includes("A bot plays this side"),
+      .querySelector("[data-test=lobby-hint]")
+      ?.textContent.startsWith("Them: "),
   );
   await solo.click("[data-test=lobby-start]");
   await waitFor(solo, () => window.__kubb.pitch.state().mode === "match");
@@ -707,11 +710,11 @@ browserTest("a finished pitch plays its match again", async () => {
   // match
   await solo.click("[data-test=winner-lobby]");
   await waitFor(solo, () => !!document.querySelector("[data-test=lobby]"));
-  await solo.waitForSelector("[data-test=pitch-games-open]");
+  await waitFor(solo, () => window.__kubb.pitch.lobby.gamesOn);
 
   // a phone: the bar fits, no sideways scroll
   const phone = await join(code, "Kind Oak", "portrait", { lobby: false });
-  await phone.click("[data-test=pitch-games-open]");
+  await lobbyMenu(phone, "lobby-games");
   await phone.click("[data-test=pitch-game-watch]");
   await phone.waitForSelector("[data-test=replay-bar]");
   const fits = await phone.evaluate(() => {
@@ -743,11 +746,11 @@ browserTest(
   async () => {
     const code = makePitchCode();
     const solo = await join(code, "Agreeable Ash");
-    await solo.click("[data-test=join-B]");
+    await sit(solo, "B");
     await waitFor(solo, () =>
       document
-        .querySelector(".team-a")
-        ?.textContent.includes("A bot plays this side"),
+        .querySelector("[data-test=lobby-hint]")
+        ?.textContent.startsWith("Them: "),
     );
     for (const n of [1, 2]) {
       if (n === 1) await solo.click("[data-test=lobby-start]");
@@ -801,11 +804,11 @@ browserTest(
   async () => {
     const code = makePitchCode();
     const solo = await join(code, "Agreeable Ash");
-    await solo.click("[data-test=join-B]");
+    await sit(solo, "B");
     await waitFor(solo, () =>
       document
-        .querySelector(".team-a")
-        ?.textContent.includes("A bot plays this side"),
+        .querySelector("[data-test=lobby-hint]")
+        ?.textContent.startsWith("Them: "),
     );
     for (const n of [1, 2]) {
       await solo.click("[data-test=lobby-start]");
@@ -828,15 +831,12 @@ browserTest(
       await waitFor(solo, () => !!document.querySelector("[data-test=lobby]"));
     }
     // THIS PITCH'S GAMES, in place of WATCH THE LAST MATCH, opens both games
-    await waitFor(
-      solo,
-      () => !document.querySelector("[data-test=pitch-games]").hidden,
-    );
+    await waitFor(solo, () => window.__kubb.pitch.lobby.gamesOn);
     assert.equal(
       await solo.locator("[data-test=lobby-replay]").isHidden(),
       true,
     );
-    await solo.click("[data-test=pitch-games-open]");
+    await lobbyMenu(solo, "lobby-games");
     await waitFor(
       solo,
       () => document.querySelectorAll("[data-test=pitch-game]").length === 2,
@@ -936,11 +936,11 @@ browserTest(
   async () => {
     const code = makePitchCode();
     const solo = await join(code, "Agreeable Ash");
-    await solo.click("[data-test=join-B]");
+    await sit(solo, "B");
     await waitFor(solo, () =>
       document
-        .querySelector(".team-a")
-        ?.textContent.includes("A bot plays this side"),
+        .querySelector("[data-test=lobby-hint]")
+        ?.textContent.startsWith("Them: "),
     );
     await solo.click("[data-test=lobby-start]");
     await waitFor(solo, () => window.__kubb.pitch.state().mode === "match");
@@ -995,9 +995,9 @@ browserTest(
 browserTest("the lobby on a phone, as a guest", async () => {
   const code = makePitchCode();
   const host = await join(code, "Happy Hazel");
-  await host.click("[data-test=join-A]");
+  await sit(host, "A");
   const guest = await join(code, "Gentle Ginkgo", "portrait");
-  await guest.click("[data-test=join-B]");
+  await sit(guest, "B");
   await waitFor(guest, () =>
     document
       .querySelector("[data-test=team-A]")
@@ -1011,24 +1011,25 @@ browserTest("the lobby on a phone, as a guest", async () => {
   const land = await join(code, "Delightful Pine", "landscape");
   await shot(land, "lobby-guest-landscape");
   assert.ok(await land.locator("[data-test=waiting]").isVisible());
-  // a phone: one column, the board's order (the games and the match under the teams)
+  // a phone: the two sides side by side in one box, PLAY or the wait under it; a
+  // wide screen (the LTablet board) the same, wider (src/ui/lobby.jsx)
   const cols = (p) =>
     p.evaluate(() => {
       const box = (s) => document.querySelector(s).getBoundingClientRect();
-      const teams = box(".lobby .teams");
-      const match = box("[data-test=lobby-options]");
-      const start = box(".start-row");
+      const a = box("[data-test=team-A]");
+      const b = box("[data-test=team-B]");
+      const seats = box("[data-test=lobby-seats]");
+      const foot = box(".lb-foot");
       return {
-        beside: match.left >= teams.right,
-        startBelow: start.top >= teams.bottom,
+        // your side (Us) at the left, whichever it is
+        beside:
+          Math.min(a.right, b.right) <= Math.max(a.left, b.left) + 1 &&
+          Math.abs(b.top - a.top) < 2,
+        footBelow: foot.top >= seats.bottom - 1,
       };
     });
-  assert.equal((await cols(guest)).beside, false, "a phone: one column");
-  // a wide screen (the Desktop board): the match and About this pitch beside the teams,
-  // START across the foot
-  const c = await cols(host);
-  assert.equal(c.beside, true, "a desktop: two columns");
-  assert.equal(c.startBelow, true);
+  for (const p of [guest, host])
+    assert.deepEqual(await cols(p), { beside: true, footBelow: true });
   for (const p of [host, guest, land]) await p.context().close();
 });
 
@@ -1040,16 +1041,16 @@ browserTest(
       query: "&open=1",
     });
     // Who can find it, read only in the lobby's head line (2.1.2: chosen when the
-    // pitch is made; "Park · Open", the 3.0 Lobby board)
+    // pitch is made; "Park · Open pitch", the LWait board)
     const access = () =>
-      host.evaluate(() =>
-        document
-          .querySelector("[data-test=lobby-head-line]")
-          ?.textContent.split(" · ")
-          .at(-1),
+      host.evaluate(
+        () =>
+          document
+            .querySelector("[data-test=lobby-head-line]")
+            ?.textContent.split(" · ")[1],
       );
     await waitFor(host, () => window.__kubb.pitch.state().open === true);
-    assert.equal(await access(), "Open");
+    assert.equal(await access(), "Open pitch");
 
     // the landing page, where the web game's page now is, as someone passing by
     const ctx = await env.browser.newContext(VIEWPORTS.portrait);
@@ -1100,7 +1101,7 @@ browserTest(
     await waitFor(home, () => window.__kubb.pitch?.state().status === "open");
     assert.match(
       await home.textContent("[data-test=lobby-head-line]"),
-      / · Open$/,
+      / · Open pitch\b/,
     );
     await waitFor(host, () => window.__kubb.pitch.state().members === 2);
     const guestPage = home;
@@ -1148,7 +1149,7 @@ browserTest(
       window.__kubb.pitch.room.update((d) => ({ ...d, open: false })),
     );
     await waitFor(host, () => window.__kubb.pitch.state().open === false);
-    assert.equal(await access(), "Invite");
+    assert.equal(await access(), "Invite only");
     for (let i = 0; i < 20; i++) {
       if (i) await passer.waitForTimeout(250);
       rows = await lookAgain();
@@ -1156,7 +1157,7 @@ browserTest(
     }
     assert.ok(!rows.some((h) => h.startsWith(`/p/${code}`)));
     await waitFor(guestPage, () =>
-      / · Invite$/.test(
+      / · Invite only\b/.test(
         document.querySelector("[data-test=lobby-head-line]")?.textContent,
       ),
     );
@@ -1229,8 +1230,8 @@ browserTest(
     const host = await join(code, "Happy Hazel");
     const guest = await join(code, "Gentle Ginkgo");
     try {
-      await host.click("[data-test=join-A]");
-      await guest.click("[data-test=join-B]");
+      await sit(host, "A");
+      await sit(guest, "B");
       await waitFor(host, () =>
         document
           .querySelector("[data-test=team-B]")

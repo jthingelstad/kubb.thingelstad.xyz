@@ -12,6 +12,7 @@ import {
   sweep,
   waitPhase,
   joinPitch,
+  sit,
 } from "./browser.mjs";
 import { startPitchServer } from "../../tools/pitch-dev.mjs";
 import { makePitchCode } from "../../src/net/pitch-client.js";
@@ -223,8 +224,8 @@ browserTest(
     const host = await joinPitch(env, rooms, code);
     const guest = await joinPitch(env, rooms, code);
     try {
-      await host.click("[data-test=join-A]");
-      await guest.click("[data-test=join-B]");
+      await sit(host, "A");
+      await sit(guest, "B");
       await host.waitForFunction(
         () => window.__kubb.pitch.room.doc?.teams.B.length === 1,
       );

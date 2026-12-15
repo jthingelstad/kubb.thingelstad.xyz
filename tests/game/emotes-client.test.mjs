@@ -20,6 +20,7 @@ import {
   signedOutAsk,
   sweep,
   swing,
+  sit,
 } from "./browser.mjs";
 import { startPitchServer } from "../../tools/pitch-dev.mjs";
 import { makePitchCode } from "../../src/net/pitch-client.js";
@@ -228,9 +229,9 @@ browserTest(
       ]);
       await openPitch(a, code);
       await a.waitForSelector("[data-test=lobby]");
-      await a.click("[data-test=join-A]");
+      await sit(a, "A");
       await openPitch(b, code);
-      await b.click("[data-test=join-B]");
+      await sit(b, "B");
       await a.waitForSelector("[data-test=lobby-start]:not([disabled])");
       await a.click("[data-test=lobby-start]");
       await Promise.all([inMatch(a), inMatch(b)]);

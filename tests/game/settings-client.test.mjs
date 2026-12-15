@@ -20,6 +20,8 @@ import {
   SOCIAL_OFF,
   socialOff,
   pickScene,
+  sit,
+  youCard,
 } from "./browser.mjs";
 import { startPitchServer } from "../../tools/pitch-dev.mjs";
 import { makePitchCode } from "../../src/net/pitch-client.js";
@@ -497,9 +499,11 @@ browserTest(
       prefs: { name: "Brave Birch", howtoSeen: true },
     });
     try {
-      await page.waitForSelector(
-        "[data-test=lobby-you] [data-test=lobby-you-name]",
+      // with no seat, your row under Watching opens your card (the LGuest board)
+      await page.waitForFunction(
+        () => window.__kubb.pitch?.state().status === "open",
       );
+      await youCard(page);
       assert.equal(await text(page, "lobby-you-name"), "Brave Birch");
       assert.equal(await page.locator("[data-test=lobby] input").count(), 0);
       await page.waitForFunction(
@@ -515,12 +519,15 @@ browserTest(
       );
       const shuffled = await text(page, "lobby-you-name");
       assert.equal(await pref(page, "name"), shuffled);
-      await page.click("[data-test=join-A]");
-      await page.waitForSelector("[data-test=team-A] .member-name");
+      await page.keyboard.press("Escape");
+      await sit(page, "A");
+      await page.waitForSelector("[data-test=team-A] [data-test=player-name]");
       assert.equal(
-        await page.textContent("[data-test=team-A] .member-name"),
+        await page.textContent("[data-test=team-A] [data-test=player-name]"),
         shuffled,
       );
+      // seated: your card has no NEW NAME
+      await youCard(page);
       assert.equal(await visible(page, "lobby-name-shuffle"), false);
       // a new name from Settings (the device's name) reaches the row and the room
       const now = "Plucky Pine";
@@ -531,9 +538,10 @@ browserTest(
           n,
         now,
       );
+      await page.keyboard.press("Escape");
       await page.waitForFunction(
         (n) =>
-          document.querySelector("[data-test=team-A] .member-name")
+          document.querySelector("[data-test=team-A] [data-test=player-name]")
             ?.textContent === n,
         now,
         { timeout: 10000 },

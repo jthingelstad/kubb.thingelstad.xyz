@@ -8,7 +8,7 @@ import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import { chromium } from "playwright";
-import { serve, played } from "./browser.mjs";
+import { serve, played, lobbyMenu } from "./browser.mjs";
 import { startPitchServer } from "../../tools/pitch-dev.mjs";
 import { injectPreview, pitchState } from "../../backend/pages/pitch.mjs";
 import {
@@ -222,7 +222,7 @@ browserTest(
   async () => {
     const { page, ctx } = await open(`/p/${CODES.older}?${rq()}&nohowto=1`);
     await page.waitForSelector("[data-test=lobby]");
-    await page.click("[data-test=pitch-games-open]");
+    await lobbyMenu(page, "lobby-games");
     await page.click("[data-test=pitch-game-watch]");
     await page.waitForSelector("[data-test=replay-refused]");
     assert.equal(
@@ -242,7 +242,7 @@ browserTest(
   "a pitch's last match on the newest engine still plays",
   async () => {
     const { page, ctx } = await open(`/p/${CODES.current}?${rq()}&nohowto=1`);
-    await page.click("[data-test=pitch-games-open]");
+    await lobbyMenu(page, "lobby-games");
     await page.click("[data-test=pitch-game-watch]");
     await page.waitForSelector("[data-test=replay-bar]");
     assert.equal(await page.evaluate(() => window.__kubb.pitch.mode), "replay");
@@ -276,7 +276,7 @@ browserTest(
   "a pitch's kept replay whose snapshot was forged: REPLAY from the games list says so",
   async () => {
     const { page, ctx } = await open(`/p/${CODES.forged}?${rq()}&nohowto=1`);
-    await page.click("[data-test=pitch-games-open]");
+    await lobbyMenu(page, "lobby-games");
     await page.click("[data-test=pitch-game-watch]");
     await page.waitForSelector("[data-test=replay-refused]");
     assert.equal(
@@ -319,10 +319,16 @@ browserTest(
   async () => {
     const { page, ctx } = await open(`/p/${CODES.lapsed}?${rq()}&nohowto=1`);
     await page.waitForSelector("[data-test=lobby]");
-    await page.waitForSelector("[data-test=lobby-last]:not([hidden])", {
-      timeout: 30000,
-    });
-    const text = await page.textContent("[data-test=lobby-last]");
+    // the pitch menu's Last game row (the LMenu board)
+    await page.waitForFunction(
+      () => !!window.__kubb.pitch.lobby.lastText,
+      null,
+      {
+        timeout: 30000,
+      },
+    );
+    await lobbyMenu(page, "lobby-last");
+    const text = await page.textContent("[data-test=lobby-last] .lb-row-line");
     assert.equal(text, EXPIRED_LAST);
     assert.equal(
       await page.locator("[data-test=lobby-replay]:not([hidden])").count(),

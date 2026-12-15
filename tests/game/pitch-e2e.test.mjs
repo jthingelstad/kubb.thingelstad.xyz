@@ -19,6 +19,7 @@ import {
   played,
   assertLocal,
   signedOutAsk,
+  sit,
 } from "./browser.mjs";
 import { startPitchServer } from "../../tools/pitch-dev.mjs";
 import { makePitchCode } from "../../src/net/pitch-client.js";
@@ -193,8 +194,8 @@ browserTest(
     const code = makePitchCode();
     const host = await open(code, "Happy Hazel");
     const guest = await open(code, "Gentle Ginkgo");
-    await host.click("[data-test=join-A]");
-    await guest.click("[data-test=join-B]");
+    await sit(host, "A");
+    await sit(guest, "B");
     await waitFor(host, () =>
       document
         .querySelector("[data-test=team-B]")

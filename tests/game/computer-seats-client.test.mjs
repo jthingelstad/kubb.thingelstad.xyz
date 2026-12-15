@@ -22,6 +22,9 @@ import {
   VIEWPORTS,
   played,
   socialOff,
+  sit,
+  addBot,
+  lobbyOptions,
 } from "./browser.mjs";
 import { startPitchServer } from "../../tools/pitch-dev.mjs";
 import { makePitchCode } from "../../src/net/pitch-client.js";
@@ -155,12 +158,11 @@ async function startMatch(host, seed) {
   await host.click("[data-test=lobby-start]");
 }
 
-// The host adds a bot to `side` at `level` (ADD BOT, then its row in Add a bot: the
-// Pickers board); returns its seat id.
+// The host adds a bot to `side` at `level` (an open seat, then its level in Fill this
+// seat: the LSeatOpen board); returns its seat id.
 async function addSeat(host, side, level = "club") {
   const before = new Set(await seatsOf(host, side));
-  await host.click(`[data-test=add-computer-${side}]`);
-  await host.click(`[data-test=add-bot] .lobby-row-btn[data-value=${level}]`);
+  await addBot(host, side, level);
   let id = null;
   for (let i = 0; i < 100 && !id; i++) {
     id = (await seatsOf(host, side)).find((s) => !before.has(s)) ?? null;
@@ -171,15 +173,16 @@ async function addSeat(host, side, level = "club") {
   return id;
 }
 
-// Level on a bot's line: the same rows under its name
+// A bot's level: its seat opens its card (the LSeatBot board), the LEVEL bar, DONE
 async function setLevel(host, id, level) {
-  await host.click(`[data-seat="${id}"] [data-test=seat-level]`);
-  await host.click(`[data-test=bot-level] .lobby-row-btn[data-value=${level}]`);
+  await host.click(`[data-seat="${id}"]`);
+  await host.click(`[data-test=bot-level] .seg-btn[data-value=${level}]`);
   await waitFor(
     host,
     ([s, l]) => window.__kubb.pitch.room.doc?.computers?.[s]?.level === l,
     [id, level],
   );
+  await host.click("[data-test=bot-done]");
 }
 
 // short: drawn back to half the power band's foot, so the throw falls well short of
@@ -420,11 +423,11 @@ browserTest(
     const guest = await join(code, "Lucky Larch");
     await memberOf(host);
     await memberOf(guest);
-    await host.click("[data-test=join-A]");
+    await sit(host, "A");
     // the computer opens Team B's order (seated before the guest joins): its turn's
     // hand-off names it
     const b = await addSeat(host, "B", "pro");
-    await guest.click("[data-test=join-B]");
+    await sit(guest, "B");
     await waitFor(host, () =>
       document
         .querySelector("[data-test=team-B]")
@@ -444,16 +447,16 @@ browserTest(
       b,
     );
     const row = await guest.locator(`[data-seat="${b}"]`);
-    assert.match(await row.textContent(), /Pro Bot$/);
+    assert.equal(
+      await row.locator("[data-test=player-name]").textContent(),
+      "Pro Bot",
+    );
     assert.doesNotMatch(await row.textContent(), /· bot|BOT/);
     assert.match(
       await row.getAttribute("aria-label"),
       /^Pro Bot, Pro, 1 of 2 in Team B$/,
     );
-    assert.equal(
-      await guest.locator("[data-test=add-computer-A]").isVisible(),
-      false,
-    );
+    assert.equal(await guest.locator("[data-test=add-computer-A]").count(), 0);
     assert.equal(await guest.locator(`[data-seat="${b}"] .seg`).count(), 0);
     // raising by hand (the default), so a person raises
     assert.equal((await docOf(host)).options?.raising ?? "hand", "hand");
@@ -551,7 +554,7 @@ browserTest(
     const phone = await join(code, "Plucky Plum", "portrait");
     for (const p of [host, two, three]) {
       await memberOf(p);
-      await p.click("[data-test=join-A]");
+      await sit(p, "A");
     }
     await waitFor(
       host,
@@ -572,7 +575,9 @@ browserTest(
     );
     await shot(phone, "lobby-guest-390x844");
     assert.match(
-      await phone.textContent(`[data-seat="${seats[2]}"]`),
+      await phone.textContent(
+        `[data-seat="${seats[2]}"] [data-test=player-name]`,
+      ),
       /(Club|Pro) Bot( 2)?$/,
     );
     // the open listing counts seats
@@ -615,16 +620,14 @@ browserTest(
       off: true,
     });
     await memberOf(host);
-    // START with no person: the host watches, computers on both sides
+    // PLAY with no person: held, and the note says to take a seat
     const s1 = await addSeat(host, "A", "club");
     const s2 = await addSeat(host, "B", "pro");
-    await host.click("[data-test=lobby-start]");
-    await waitFor(
-      host,
-      () => !document.querySelector("[data-test=lobby-note]").hidden,
+    assert.equal(await host.isDisabled("[data-test=lobby-start]"), true);
+    assert.equal(
+      await host.textContent("[data-test=lobby-hint]"),
+      "Tap a seat to play",
     );
-    const note = await host.textContent("[data-test=lobby-note]");
-    assert.ok(note.length > 10, note);
     assert.equal(await pst(host).then((s) => s.mode), "lobby");
     await shot(host, "start-refused-no-person");
 
@@ -639,22 +642,21 @@ browserTest(
       guest,
       (s) =>
         document
-          .querySelector(`[data-seat="${s}"]`)
-          ?.textContent.trim()
-          .endsWith("Beginner Bot"),
+          .querySelector(`[data-seat="${s}"] [data-test=player-name]`)
+          ?.textContent.trim() === "Beginner Bot",
       s1,
     );
     await shot(host, "level-changed-390x844");
-    // the bot's sheet (its name): the host's LEVEL bar, then REMOVE BOT
-    await host.click(`[data-seat="${s1}"] [data-test=player-name]`);
-    await host.click("[data-test=player-sheet] .seg-btn[data-value=club]");
+    // the bot's card (its seat): the host's LEVEL bar, then REMOVE BOT
+    await host.click(`[data-seat="${s1}"]`);
+    await host.click("[data-test=lobby-bot] .seg-btn[data-value=club]");
     await waitFor(
       host,
       (s) => window.__kubb.pitch.room.doc.computers[s].level === "club",
       s1,
     );
     assert.equal(
-      await host.textContent("[data-test=bot-line]"),
+      await host.textContent("[data-test=lobby-card-line]"),
       "Hits its share and drops its kubbs in loose groups.",
     );
     await host.click("[data-test=seat-remove]");
@@ -670,23 +672,21 @@ browserTest(
     );
 
     // six a team: the host and five computers fill A
-    await host.click("[data-test=join-A]");
+    await sit(host, "A");
     for (let i = 0; i < 5; i++) await addSeat(host, "A");
-    // a full team: ADD BOT goes (the Lobby board)
+    // a full team: no open seat on it, for the host or anyone else
     await waitFor(
       host,
-      () => document.querySelector("[data-test=add-computer-A]").hidden,
+      () => !document.querySelector("[data-test=seat-open-A]"),
     );
     await waitFor(
       guest,
       () =>
-        document.querySelector("[data-test=join-A]").disabled &&
-        /TEAM A IS FULL/i.test(
-          document.querySelector("[data-test=join-A]").textContent,
-        ),
+        document.querySelectorAll("[data-test=team-A] .lb-seat-taken")
+          .length === 6 && !document.querySelector("[data-test=seat-open-A]"),
     );
     // the lobby fits a phone upright with two full teams: it scrolls, nothing is cut
-    await host.click(`[data-seat="${s2}"] [data-test=player-name]`);
+    await host.click(`[data-seat="${s2}"]`);
     await host.click("[data-test=seat-remove]");
     await waitFor(
       host,
@@ -698,14 +698,14 @@ browserTest(
     const fit = await host.evaluate(() => {
       const card = document.querySelector("[data-test=lobby]");
       const over = [
-        ...card.querySelectorAll("button, .seg, .member-name"),
+        ...card.querySelectorAll("button, .seg, [data-test=player-name]"),
       ].filter(
         (el) =>
           el.offsetParent &&
           el.getBoundingClientRect().right >
             card.getBoundingClientRect().right + 1,
       ).length;
-      const small = [...card.querySelectorAll(".seat button")].filter((el) => {
+      const small = [...card.querySelectorAll(".lb-seat")].filter((el) => {
         const r = el.getBoundingClientRect();
         return r.height < 44 || r.width < 44;
       }).length;
@@ -775,8 +775,7 @@ browserTest(
     );
     await shot(host, "kid-pitch-with-seats-390x844");
     // the game's options: under OPTIONS on a phone (the Pickers board's Game options)
-    await host.click("[data-test=lobby-options-open]");
-    await host.waitForSelector("[data-test=lobby-options-sheet]");
+    await lobbyOptions(host);
     await host.click("[data-key=computer-kid] .seg-btn[data-value=off]");
     await waitFor(host, () =>
       [...document.querySelectorAll("[data-seat]")].every(
