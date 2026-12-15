@@ -5,7 +5,8 @@
 // payments with what each was for.
 //
 //   chipsSection(answer, { badgeName })   the section, from account/chips's answer
-//   chipsPartsLine(parts)                 "10 played + 10 win + 6 standing + 5 streak"
+//   chipsPartsLine(parts)                 "10 played + 10 win + 6 standing + 5 streak",
+//                                         "+ 7 beta bonus" for a TestFlight build's match
 import { h } from "./dom.js";
 import { LEVEL_NAMES } from "../net/badges.js";
 
@@ -51,6 +52,8 @@ export function chipsPartsLine(parts) {
   if (parts.won) bits.push(`${parts.won} win`);
   if (parts.standing) bits.push(`${parts.standing} standing`);
   if (parts.streak) bits.push(`${parts.streak} streak`);
+  // a match played on a TestFlight build (backend/api/API.md "Chips")
+  if (parts.beta) bits.push(`${parts.beta} beta bonus`);
   return bits.join(" + ");
 }
 

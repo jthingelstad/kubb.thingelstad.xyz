@@ -677,7 +677,10 @@ unavailable`. Each call makes a new token; a client keeps one until it has under
 minutes left. A card changed with `account/card` reaches the pitch with the next token.
 With badges on ("Badges") the payload also carries `adorn` (the king's adornment step, 0
 to 3) and `b`, the badges with a count: `{ "<badge id>": [count, level] }`, level 0 for
-none to 3 for Pro, at most 40 (`CARD.badgesMax`). A token is at most 1600 characters
+none to 3 for Pro, at most 40 (`CARD.badgesMax`). From pitch server 37 a card made for a call from a TestFlight app
+(`x-throwing-wood-channel: testflight` and no `Origin`, as the Tester badge reads it)
+carries `ch: "testflight"`; the pitch never shows it, and says in its `keep` push which
+seats played from one (`beta`) for the beta bonus ("Chips"). A token is at most 1600 characters
 (`CARD.maxChars`, raised from 1024 for these: the pitch server must take the larger cards
 before the api's `Badges` is turned on). The pitch shows others `adorn` and `badges`
 beside the name, king and country; a 2.0 app never reads either.
@@ -846,7 +849,9 @@ carries each person seat's commitment (`seats`, PROTOCOL.md "Pushes"):
 The api keeps the commitments with the match (`badge` on its `half`, `replay` and `game`
 rows) and compares the proof's hash with them in constant time. A proof is one match's
 (its number is in it), and a seat is kept once: the claim row
-(`pitch#<code>` / `claim#<made>#<n>#<side><seat>`) is written only if absent.
+(`pitch#<code>` / `claim#<made>#<n>#<side><seat>`) is written only if absent. A claim
+sent from a TestFlight app marks the row `beta: true`, so a seat with no build of its own
+earns the beta bonus when it is kept ("Chips").
 
 - `200 { claimed: true, pending: false, badges, levels, adornment }`: kept and counted.
 - `202 { claimed: true, pending: true }`: the seat is the account's, but the match is not
@@ -878,6 +883,19 @@ every badge level an account holds is, those reached before it too (Jamie, 2026-
   less those the other side knocked down) at 1, 2 or 4 by the same opponents; and each win
   in a row after the first adds 5, at most 25. Example: a third win in a row against a Club
   Bot with three baseline kubbs standing is 10 + 10 + 6 + 10 = 36.
+- **The beta bonus** (Jamie, 2026-12-14: "I would like to give a 20% "bonus" chips for
+  games that players play on the test flight or beta builds."). A match played on a
+  TestFlight build of an app pays `betaPercent` (20) of its whole payment more, rounded up
+  to a whole chip, as its own part, `parts.beta` (the example above from TestFlight is
+  36 + 8 = 44). The build is the app's own word, `x-throwing-wood-channel: testflight`
+  with no `Origin` (as the Tester badge reads it; a browser is never a test build), and
+  a match is the build's that played it: a device match by the `POST /api/game` call
+  that sends it; a pitch match by the `keep` push's `beta` (pitch server 37), from the
+  card each seat's app was given (`ch`, "The card token"); a claimed seat by its own
+  `beta` if the push says so, else by the app that claims it. A push from an older pitch
+  server says nothing and pays none. It counts within the five a day (a match past them
+  pays nothing, bonus included), never on badges, and nothing paid before it is paid
+  again.
 - **Five a day.** The first five matches a day that earn are paid (`perDay`); the rest of
   the day's matches still keep the run of wins going but pay nothing. The day is the
   player's: it runs from when its first paid match was kept to the next midnight in the
@@ -897,7 +915,7 @@ every badge level an account holds is, those reached before it too (Jamie, 2026-
 preview }`: `today.paid` matches paid in the running day of `of`, `until` when it ends (ms,
   `null` with no day running), `streak` the wins in a row, `zone` the day's zone,
   `recent` the newest 20 payments (`{ at, kind: "match", amount, parts: { played, won,
-standing, streak }, opponent, won, standing }`, `{ at, kind: "badge", amount, badge,
+standing, streak, beta? }, opponent, won, standing }`, `{ at, kind: "badge", amount, badge,
 level }` or a spend, `{ at, kind: "emote", amount, emote }` with `amount` negative, `at`
   in ms), and `preview` true when the account's tag is one of the file's
   `preview` tags: that account sees chips on the web before the switch is on.
@@ -1606,7 +1624,7 @@ without `exp` never expires. Hashes are sha256, hex, of a kind and the value
 | `acct#<id>`           | `emote-use`                                            | `{ "<emote>": count }`: the emotes the player sent, for all time ("Emotes")                                                                                                                                                                                             |
 | `acct#<id>`           | `season#<yyyy-mm>`                                     | a month's counts, added once a match (kept for the seasons to come)                                                                                                                                                                                                     |
 | `pitch#<code>`        | `facts#<made>#<n>`                                     | `{ seats, ... }`: a verified match's seat records, waiting for a claim; eight days                                                                                                                                                                                      |
-| `pitch#<code>`        | `claim#<made>#<n>#<side><seat>`                        | `{ acct, at }`: a claimed seat; eight days                                                                                                                                                                                                                              |
+| `pitch#<code>`        | `claim#<made>#<n>#<side><seat>`                        | `{ acct, at, beta? }`: a claimed seat; eight days                                                                                                                                                                                                                       |
 | `pitch#<code>`        | `pair#<made>#<n>#<hash>`                               | `{ exp }`: two accounts made friends by a claimed seat in that game (a hash of the pair, never an id), so claims at once count the pair once; eight days                                                                                                                |
 | `device#<hash>`       | `acct`                                                 | `{ id }`: which account a push token is with                                                                                                                                                                                                                            |
 | `pitch#<code>`        | `place`                                                | `{ name, scene, town, point, area, listed, maker, games, last, regulars, changed }` (`town` null since points; older rows keep theirs); the 3.0 record adds `made`, `mode`, `quick`, `pin`, `pinSalt`, `pinHash`, `faded`, `opened` (a Quick Pitch's first opening)     |

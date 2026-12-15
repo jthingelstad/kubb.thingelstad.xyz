@@ -29,6 +29,11 @@ too, with no switch on the Worker: a connection asks for them with `emotes: 1` o
 join (section 5 "emote"), a card may carry the emotes its player owns (section 3b, `e`),
 and a connection that did not ask is sent every frame exactly as before.
 
+**The card's build** (server 37, 2026-12-14): a card may say it was made for a TestFlight
+app (section 3b, `ch`), and the `keep` push then says which seats played from one
+(`beta`, section 10 "Pushes"), for the api's beta bonus on chips. Nothing a client sends or
+is sent changes.
+
 The pitch knows no Kubb. It keeps who is on the pitch, the host, one lobby document,
 the current match's head and its action log, and relays casts. It never runs the
 engine: clients run it and cross-check hashes, as they do today. The one thing it reads
@@ -303,6 +308,10 @@ another player.
   that is not this shape is left off and the card stands; the member then owns only the
   free eight. `e` is never shown in a member view: the pitch reads it for `emote` alone
   (section 5).
+- **The build on the card** (server 37). A card token may carry `ch: "testflight"`: the
+  api made it for a call from a TestFlight app (backend/api/API.md "The card token").
+  Any other value is left off and the card stands. `ch` is never shown in a member view
+  or any frame: the pitch reads it at a match's start for the `keep` push's `beta` alone.
 - **What a kept match tells the api for badges.** The `keep` push adds `host` (the
   starter's account, when signed in), `series` (`{ of, games }`, when the match is one of
   a series) and `seats`: per side, each seat's commitment to its member key,
@@ -1555,13 +1564,13 @@ is `[id, key]` of members who left or gave up their place.
 
 ### Pushes
 
-| `topic` | `body`                                                                                                                   | When                                 |
-| ------- | ------------------------------------------------------------------------------------------------------------------------ | ------------------------------------ |
-| `start` | `{ pitch, n, m, ts, v, doc, meta, h0, snap, accounts? }`                                                                 | each start                           |
-| `act`   | `{ pitch, n, id, seq, m, a, h, s, ts, over, c?, snap }`                                                                  | each stored action                   |
-| `keep`  | `{ pitch, n, at, started, meta, h0, log: [{ a, h, ts }], accounts?, watched?, host?, series?, seats?, emotes?, tally? }` | the action with `over`               |
-| `open`  | `{ pitch, host, by }`, sent as `{ pitch, host, maker }`                                                                  | the pitch is made                    |
-| `tally` | `{ pitch, tally }`                                                                                                       | the tally is due (section 5 "emote") |
+| `topic` | `body`                                                                                                                          | When                                 |
+| ------- | ------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------ |
+| `start` | `{ pitch, n, m, ts, v, doc, meta, h0, snap, accounts? }`                                                                        | each start                           |
+| `act`   | `{ pitch, n, id, seq, m, a, h, s, ts, over, c?, snap }`                                                                         | each stored action                   |
+| `keep`  | `{ pitch, n, at, started, meta, h0, log: [{ a, h, ts }], accounts?, watched?, host?, series?, seats?, beta?, emotes?, tally? }` | the action with `over`               |
+| `open`  | `{ pitch, host, by }`, sent as `{ pitch, host, maker }`                                                                         | the pitch is made                    |
+| `tally` | `{ pitch, tally }`                                                                                                              | the tally is due (section 5 "emote") |
 
 A `keep`'s `emotes` and `tally` (server 36, section 5 "emote") are the emotes kept with
 the match, `[{ s, d, by, seat?, id, acct }]` in the order they came, and the tally of
@@ -1572,6 +1581,12 @@ accounts: the api keeps them for counting and never serves an `acct`. A `tally` 
 the tally alone, when it is due before any `keep`. The AWS function must take the
 `tally` topic, and a `keep`'s `emotes` and `tally`, before this pitch server is deployed:
 a push it refuses is given up, and its counts with it.
+
+A `keep`'s `beta` (server 37) says which seats played from a TestFlight build, as their
+cards said when the match started (section 3b, `ch`): `{ A: [bool], B: [bool] }`, each side
+in the match header's order, false for a computer seat, a guest or any other build. It is
+left out when no seat did, so such a keep is what it was. The api pays those seats' chips
+a beta bonus (backend/api/API.md "Chips"); an api from before it ignores the field.
 
 A `keep`'s `watched` (server 33) lists the accounts of the signed-in observers on the
 pitch as the match ends, at most 50 (their cards' `acct`, section 3b), for their game
