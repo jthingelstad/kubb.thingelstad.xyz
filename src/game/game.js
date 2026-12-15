@@ -2642,6 +2642,14 @@ export class Game {
     return this.timedHidden;
   }
 
+  // Whether a point (canvas px) is on the controls' own ground: the bar under a tall
+  // pitch, or the rail beside a wide one (layout.js layoutFor), not the pitch.
+  onControlsGround(x, y) {
+    const { bar, rail } = this.L ?? {};
+    if (bar && y >= bar.y) return true;
+    return !!rail && x >= rail.x && x < rail.x + rail.width;
+  }
+
   // Where the throw's bar is drawn: its home (since web 3.1.15 nothing summons it
   // elsewhere; the THROW button starts the throw, docs/CLIENT.md "The throw").
   meterRect() {
@@ -3827,8 +3835,12 @@ export class Game {
       // tap places the circle, a drag nudges it). THROW is the button since web
       // 3.1.15 (Jamie, 2026-12-14: "I do not like the swipe down to start a throw at
       // all. I think the throw button should do it"): hud.js, throwButton.
+      // A press on the controls' own ground (the tray's bar under a tall pitch, the
+      // rail beside a wide one) that misses THROW, ARC and TILT/SPIN is no aim: a near
+      // miss of THROW never moves the circle (web 3.1.18).
       if (this.hiddenOn()) {
         if (pull) kind = "tap";
+        if (kind === "tap" && this.onControlsGround(x, y)) return;
       } else if (pull || (touch && kind === "tap" && y >= this.H * 0.6)) {
         // the bar at its home (a mouse, or a touchscreen with it shown): a press on
         // the bar, beside it, or low on a touchscreen (where there is nothing to aim

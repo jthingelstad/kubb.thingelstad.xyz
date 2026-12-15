@@ -1,6 +1,15 @@
 [
   {
     "part": "web",
+    "version": "3.1.18",
+    "date": "2026-12-15",
+    "engine": "3.1.1",
+    "notes": [
+      "On a phone, a tap that just misses THROW no longer moves your target."
+    ]
+  },
+  {
+    "part": "web",
     "version": "3.1.17",
     "date": "2026-12-14",
     "engine": "3.1.1",

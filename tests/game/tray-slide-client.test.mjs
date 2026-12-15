@@ -268,3 +268,56 @@ browserTest(
     }
   },
 );
+
+// A tap on the controls' own ground (the bar under a tall pitch, the rail beside a
+// wide one) that misses THROW, ARC and TILT never moves the aim (web 3.1.18): a near
+// miss of THROW used to put the circle somewhere new. A tap on the pitch still aims.
+for (const kind of ["portrait", "landscape"]) {
+  browserTest(`a tap beside THROW does not aim: ${kind}`, async () => {
+    const page = await open(env, "/practice/?nohowto=1", kind);
+    try {
+      await waitPhase(page, "aim", 10000);
+      await centre(page, "arc");
+      const s0 = await state(page);
+      // an empty spot of the controls' ground: the canvas itself is on top there
+      const spot = await page.evaluate(() => {
+        const g = window.__kubb.game;
+        const c = g.canvas.getBoundingClientRect();
+        const box = g.L.bar ?? g.L.rail;
+        for (let fy = 0.1; fy < 1; fy += 0.1)
+          for (let fx = 0.05; fx < 1; fx += 0.05) {
+            const x = c.left + box.x + box.width * fx;
+            const y = c.top + box.y + box.height * fy;
+            if (y >= innerHeight - 2 || x >= innerWidth - 2) continue;
+            if (document.elementFromPoint(x, y) === g.canvas) return [x, y];
+          }
+        return null;
+      });
+      assert.ok(spot, "an empty spot on the controls' ground");
+      await page.touchscreen.tap(spot[0], spot[1]);
+      await nextFrame(page);
+      await nextFrame(page);
+      const s1 = await state(page);
+      assert.equal(s1.phase, "aim", "no throw");
+      assert.deepEqual(s1.marker, s0.marker, "no aim");
+      // the pitch, above or beside the controls: a tap there still aims
+      const pitch = await page.evaluate(() => {
+        const g = window.__kubb.game;
+        const c = g.canvas.getBoundingClientRect();
+        const p = g.L.pitch;
+        return [c.left + (p.x0 + p.x1) / 2 + 30, c.top + p.y1 * 0.45];
+      });
+      await page.touchscreen.tap(pitch[0], pitch[1]);
+      await page.waitForFunction(
+        (m) =>
+          JSON.stringify(window.__kubb.game.out.aim.marker) !==
+          JSON.stringify(m),
+        s0.marker,
+        { timeout: 3000 },
+      );
+      assert.deepEqual(page.errors, []);
+    } finally {
+      await page.context().close();
+    }
+  });
+}

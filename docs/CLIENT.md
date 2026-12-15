@@ -401,7 +401,9 @@ rail above the button on its side), so the finger on the button never covers the
 the bands; a tap anywhere on the pitch is still POWER and RELEASE too. The swipe down
 that was THROW on touch is gone, and with it the bar summoned beside the finger: every
 press on the pitch aims, a tap places the circle and a drag nudges it, the target's ring
-included. With a mouse the button is one more way beside the bar (and its throw zone)
+included. A press on the controls' own ground (the bar under a tall pitch, the rail beside
+a wide one) that misses THROW, ARC and TILT/SPIN does nothing (`Game.onControlsGround`,
+web 3.1.18), so a near miss of THROW never moves the circle. With a mouse the button is one more way beside the bar (and its throw zone)
 and Space. On touch the idle ghost's three taps press the button in (`nudgeShown.press`, its
 `ghost-press` class) and draw no fingertip (`drawThrowGhost`'s `finger: false`), since the
 button stands over the canvas.

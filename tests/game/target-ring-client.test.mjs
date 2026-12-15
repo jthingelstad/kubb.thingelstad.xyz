@@ -114,6 +114,7 @@ for (const side of ["right", "left"])
             maxX: Math.max(...xs),
             maxY: Math.max(...ys),
             knob: { x: g.linearG().cx, y: g.linearG().y0 },
+            pitchY1: g.L.pitch.y1,
           };
         });
         assert.equal(at.meter, "linear");
@@ -145,11 +146,18 @@ for (const side of ["right", "left"])
         assert.equal(drag.kind, "target");
         assert.equal(drag.moved, true, "the circle moved");
         assert.equal(drag.playing, false);
-        // off the ring, anywhere on the pitch, low on either half or by the bar's
-        // home, a press aims (web 3.1.15: the swipe that was THROW is gone)
-        const low = at.H - 6;
+        // off the ring, anywhere on the pitch, low on either half or over the bar's
+        // home, a press aims (web 3.1.15: the swipe that was THROW is gone); on the
+        // tray's own ground under the pitch it does nothing (web 3.1.18)
+        const low = at.pitchY1 - 6;
         for (const x of [at.W * 0.1, at.W * 0.5, at.W * 0.9, at.knob.x])
           assert.equal((await press(page, x, low)).kind, "tap", `(${x}, low)`);
+        for (const x of [at.W * 0.1, at.W * 0.9]) {
+          const r = await press(page, x, at.H - 6);
+          assert.equal(r.kind, null, `(${x}, the tray)`);
+          assert.equal(r.moved, false, "the tray never aims");
+          assert.equal(r.swinging, false, "nor throws");
+        }
         // a pull down, from the ring or from anywhere, aims and never throws
         for (const [x, y] of [
           [at.c.x, at.c.y],
