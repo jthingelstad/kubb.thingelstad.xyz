@@ -692,12 +692,15 @@ export function lockerModel({
   // the kept answer at once (src/net/read-cache.js); a newer one redraws, unless a
   // save or a purchase on this page has answered since
   const firstAsk = ++mineFrom;
+  // a newer answer heard before the catalog is in is the one the Locker opens with
+  let latest = null;
   Promise.all([
     catalog.load(),
     api.mine({
       cached: true,
       onFresh: (m) => {
         if (!m || stopped || mineFrom !== firstAsk || wantFav) return;
+        latest = m;
         mine = m;
         changed();
       },
@@ -705,7 +708,8 @@ export function lockerModel({
   ])
     .then(([c, m]) => {
       cat = c;
-      mine = m;
+      // a save or purchase since then has set mine itself
+      if (mineFrom === firstAsk) mine = latest ?? m;
       changed();
     })
     .catch(() => {
