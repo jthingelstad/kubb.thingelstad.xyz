@@ -2003,6 +2003,14 @@ Each reserves five concurrent executions. `throwing-wood-api` is `API_ROUTES` `p
 2026-12-02, only pushes and a scanner's refused tries): it answers the Worker's pushes
 alone, and its role lost the browser games, reports and edge key grants.
 
+Both run with 1024 MB (web 3.1.7; 256 MB before): Lambda gives CPU in step with
+memory, and at 256 MB a cold start (about half a second of start and a second more for
+its first call, the TLS handshakes and the keys' first reads) and the signed-in calls'
+many small DynamoDB requests were slow. At this volume the cost stays well under a dollar
+a month. The site function reads its two keys (the origin gate's and the card key) side
+by side as it starts, and a signed-in call reads its session, the account's active
+sessions, its closed flag and the account together.
+
 How the move was made:
 
 Apply the merged templates from Otto with the repository's deployment profile.
