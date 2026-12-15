@@ -7969,6 +7969,49 @@ dialog.opening {
 .lk-shell:not(.lk-wide) .lk-gamebar-ink {
   pointer-events: auto;
 }
+/* under the bar's rounded top corners, the paper of the page above, not the sky
+   behind the shell (web 3.1.20); the room PLAY stands up in stays clear */
+.lk-shell:not(.lk-wide):not([data-shown="play"]) .lk-bottom {
+  background: linear-gradient(transparent 18px, var(--paper) 18px);
+}
+/* a card open in a tab dims the bars with the page (web 3.1.20): the card's dim
+   stays inside the middle, so the top bar takes the same dim over it and the game
+   bar the same darkening, and neither takes a tap until the card closes */
+.lk-shell:has(
+    .lk-host
+      > :not([hidden])
+      :is(.lk-scrim, .scrim, .pick-more-scrim):not([hidden])
+  )
+  .lk-top::after {
+  content: "";
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  background: rgba(22, 19, 15, 0.45);
+}
+.lk-shell:has(
+    .lk-host
+      > :not([hidden])
+      :is(.lk-scrim, .scrim, .pick-more-scrim):not([hidden])
+  )
+  .lk-bottom {
+  filter: brightness(0.59);
+}
+.lk-shell:has(
+    .lk-host
+      > :not([hidden])
+      :is(.lk-scrim, .scrim, .pick-more-scrim):not([hidden])
+  )
+  .lk-gamebar-ink {
+  pointer-events: none;
+}
+/* a card over the whole game (the profile, signing in) keeps clear of the phone's
+   two bars, as a tab's own cards do: below the top bar's buttons (60 px) and above
+   the game bar's ink (92 px) with room for the card's shadow */
+body.home #ui:has(> .lk-shell:not(.lk-wide)) > .account-scrim {
+  padding-top: calc(var(--safe-top) + 60px);
+  padding-bottom: calc(var(--safe-bottom) + 94px);
+}
 .lk-gamebar-ink {
   display: grid;
   grid-template-columns: repeat(var(--lk-tabs, 5), 1fr);
@@ -8071,6 +8114,15 @@ dialog.opening {
   gap: 14px;
   padding: 10px calc(var(--safe-right) + 20px) 10px
     calc(var(--safe-left) + 20px);
+}
+.lk-wide-side {
+  display: flex;
+  flex: 1 1 0;
+  align-items: center;
+  gap: 14px;
+}
+.lk-wide-end {
+  justify-content: flex-end;
 }
 .lk-pill {
   display: flex;

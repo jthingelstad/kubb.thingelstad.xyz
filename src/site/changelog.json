@@ -1,6 +1,15 @@
 [
   {
     "part": "web",
+    "version": "3.1.20",
+    "date": "2026-12-15",
+    "engine": "3.1.1",
+    "notes": [
+      "On a phone, the corners of the tab bar no longer show a slice of sky. A card you open now dims the top bar and the tab bar too, and your profile card stays clear of the tab bar. On a computer the tabs sit in the middle of the top bar."
+    ]
+  },
+  {
+    "part": "web",
     "version": "3.1.19",
     "date": "2026-12-15",
     "engine": "3.1.1",

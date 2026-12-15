@@ -253,8 +253,11 @@ export function WideBar({
   tabs ??= tabsFor(state);
   return (
     <header class="lk-widebar" data-test="look-widebar">
-      <Logo wide />
-      <span class="lk-grow" />
+      {/* the two sides share what the pill leaves, so the pill stands in the
+          middle of the bar whatever each side holds */}
+      <span class="lk-wide-side">
+        <Logo wide />
+      </span>
       <nav class="lk-pill" aria-label={BAR_TEXT.main}>
         {tabs.map((id) => {
           const on = id === active;
@@ -288,12 +291,13 @@ export function WideBar({
           );
         })}
       </nav>
-      <span class="lk-grow" />
-      {(state === "in" || state === "no-card") && chips != null ? (
-        <ChipsPill chips={chips} onChips={onChips} wide />
-      ) : null}
-      {state === "out" ? <SignIn onSignIn={onSignIn} /> : null}
-      <Gear onSettings={onSettings} wide />
+      <span class="lk-wide-side lk-wide-end">
+        {(state === "in" || state === "no-card") && chips != null ? (
+          <ChipsPill chips={chips} onChips={onChips} wide />
+        ) : null}
+        {state === "out" ? <SignIn onSignIn={onSignIn} /> : null}
+        <Gear onSettings={onSettings} wide />
+      </span>
     </header>
   );
 }
