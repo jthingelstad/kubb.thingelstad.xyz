@@ -774,9 +774,10 @@ GTray). `layout.js` `layoutFor` has every place, `hud.js` draws the parts, `game
 - **Moments** (web 3.1.25, `src/ui/motion.js`; Jamie, 2026-12-15: "add some animation and
   impact to certain game events"): a chips balance counts to its new value
   (`src/ui/look/count-up.jsx` `CountUp`: the end card from before the match to after, the
-  top bar, the Locker and the Shop); the end card's chips row and badge levels pop in, the
+  top bar and the Locker); the end card's chips row and badge levels pop in, the
   levels one after another; a purchase in the Shop flies chips off the price while the
-  balance counts down, says Yours!, then flies the emote to the way back to the Locker,
+  top bar's balance counts down (the one balance on the page: the Shop's head has none
+  since web 3.1.26), says Yours!, then flies the emote to the way back to the Locker,
   where it is marked NEW. Under Reduce Motion the numbers are simply the new ones and
   nothing moves.
 

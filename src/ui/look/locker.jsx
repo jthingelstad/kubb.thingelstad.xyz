@@ -295,14 +295,6 @@ export function Locker({
             onClick: () => setShop(false),
             test: "locker-back",
           }}
-          action={
-            ready ? (
-              <span class="lk-shop-balance">
-                <img src={CHIP_ICON} alt="" width="20" height="20" />
-                <CountUp value={model.mine.balance ?? 0} format={count} />
-              </span>
-            ) : null
-          }
         >
           {said}
           {ready ? (
