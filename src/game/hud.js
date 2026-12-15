@@ -770,7 +770,7 @@ export class Hud {
         : "",
       meter: st.watching
         ? "Throw meter, shown for watching only."
-        : "Throw meter. Pull back into the stripes, let go to swing, and tap as the knob crosses the solid mark.",
+        : "Throw meter. Press THROW and the ring drops. Press again in the stripes for power, then on the solid mark to release.",
       map: mapSummary(
         { ...st, sides: this.actions.sideNames?.() ?? null },
         m.distance ? spokenMetres(m.distance) : null,
