@@ -1709,7 +1709,7 @@ browserTest("a press on the knob starts the ring down on its own", async () => {
     });
     assert.equal(
       await page.evaluate(() => window.__kubb.game.timedLast?.words),
-      "TAP IN THE STRIPES",
+      "TOO LATE",
     );
     assert.equal(await page.evaluate(() => window.__kubb.game.phase), "aim");
     assert.deepEqual(page.errors, []);

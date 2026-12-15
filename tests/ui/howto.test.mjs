@@ -160,12 +160,12 @@ test("the words: every input, short, in the game's own words", () => {
   // scene (Black & White draws it light, not yellow)
   for (const k of ["touch", "mouse", "oneKey"]) {
     const [title] = STEPS[1][k];
-    assert.equal(title.toUpperCase() + "!", GHOST_WORDS.power, k);
+    assert.equal(title.toUpperCase(), GHOST_WORDS.power, k);
   }
   for (const k of ["touch", "mouse", "oneKey"]) {
     const [title, text] = STEPS[2][k];
-    assert.equal(title, "Tap on the solid mark", k);
-    assert.equal(title.toUpperCase() + "!", GHOST_WORDS.tap, k);
+    assert.equal(title, "Release", k);
+    assert.equal(title.toUpperCase(), GHOST_WORDS.tap, k);
     assert.match(text, /\bthe solid mark\b/, k);
   }
   for (const s of STEPS)

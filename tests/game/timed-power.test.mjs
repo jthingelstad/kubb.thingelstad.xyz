@@ -43,7 +43,7 @@ test("the ring drops quickly to slowFrom, then steadily through the stripes", ()
   near(descentBack(s, 2 + descentTime()), maxBack, "bottom");
   // every distance's stripes are in the steady part (the web's power bars start near 90)
   assert.ok(slowFrom <= 80);
-  assert.equal(timedPrompt(s), "TAP IN THE STRIPES!");
+  assert.equal(timedPrompt(s), "POWER");
   // one speed at every throw level: Easy and Hard are the engine's bars
   near(
     timedArm(beginDescent(0, "easy"), 1),
@@ -58,7 +58,7 @@ test("the power tap is the depth; the forward swing starts from it at the releas
   const r = powerTap(s, at);
   near(r.back, 120, "back");
   assert.equal(s.phase, "swing");
-  assert.equal(timedPrompt(s), "TAP ON THE SOLID MARK!");
+  assert.equal(timedPrompt(s), "RELEASE");
   near(timedArm(s, at), -120, "turns at the tap");
   near(timedArm(s, at + 0.4), -120 + 400 * 0.4, "sweeps at 400");
   const rel = timedRelease(s, at + 0.4);
@@ -75,7 +75,7 @@ test("too soon lets the throw down; untapped, the bottom lets it down", () => {
   assert.equal(timedLate(s, bottom - 0.01), false);
   assert.equal(timedLate(s, bottom), true);
   assert.equal(timedLateWhy(s), "deep");
-  assert.equal(timedWords({ why: "deep" }), "TAP IN THE STRIPES");
+  assert.equal(timedWords({ why: "deep" }), "TOO LATE");
   // a tap at the very bottom is the deepest backswing a pull reaches
   assert.ok(maxBack - powerTap(beginDescent(0), bottom - 1e-9).back < 1e-6);
   // the release's own late is unchanged

@@ -24,48 +24,27 @@ import { nextControl } from "./cards.js";
 
 export const STEPS = [
   {
-    touch: [
-      "Swipe down to throw",
-      "Swipe down on the pitch. A light bar pops up beside your finger, and the ring starts down it by itself.",
-    ],
+    touch: ["Throw", "Swipe down with a finger. The ring drops on its own."],
     mouse: [
-      "Click to throw",
-      "Click the bar, or press Space. The ring starts down the bar by itself.",
+      "Throw",
+      "Click the bar or press Space. The ring drops on its own.",
     ],
-    oneKey: [
-      "Press to throw",
-      "Press Space. The ring starts down the bar by itself.",
-    ],
+    oneKey: ["Throw", "Press Space. The ring drops on its own."],
     part: "throw",
   },
   {
-    touch: [
-      "Tap in the stripes",
-      "Tap anywhere as the ring passes the stripes. Lower in the stripes throws farther and harder.",
-    ],
+    touch: ["Power", "Tap in the stripes. Lower throws farther."],
     mouse: [
-      "Tap in the stripes",
-      "Click anywhere, or press Space, as the ring passes the stripes. Lower throws farther and harder.",
+      "Power",
+      "Click or press Space in the stripes. Lower throws farther.",
     ],
-    oneKey: [
-      "Tap in the stripes",
-      "Press Space again as the ring passes the stripes. Lower throws farther and harder.",
-    ],
+    oneKey: ["Power", "Press Space in the stripes. Lower throws farther."],
     part: "power",
   },
   {
-    touch: [
-      "Tap on the solid mark",
-      "The ring swings up by itself. Tap anywhere as it crosses the solid mark. Too early throws low. Too late throws high.",
-    ],
-    mouse: [
-      "Tap on the solid mark",
-      "The ring swings up by itself. Click anywhere, or press Space, as it crosses the solid mark. Too early throws low. Too late throws high.",
-    ],
-    oneKey: [
-      "Tap on the solid mark",
-      "The ring swings up by itself. Press Space one more time as it crosses the solid mark. Too early throws low. Too late throws high.",
-    ],
+    touch: ["Release", "Tap on the solid mark."],
+    mouse: ["Release", "Click or press Space on the solid mark."],
+    oneKey: ["Release", "Press Space on the solid mark."],
     part: "tap",
   },
   {

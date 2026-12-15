@@ -318,9 +318,9 @@ export function ghostAt(t, st, sweep, { reduced = false } = {}) {
 
 // The words the ghost shows at each step: the game's own labels (timed.js timedPrompt).
 export const GHOST_WORDS = {
-  throw: "TAP TO THROW",
-  power: "TAP IN THE STRIPES!",
-  tap: "TAP ON THE SOLID MARK!",
+  throw: "THROW",
+  power: "POWER",
+  tap: "RELEASE",
   done: null,
 };
 

@@ -343,13 +343,13 @@ swipe down on the pitch (touch, which also summons the hidden bar; a plain tap s
 or Space. The ring then drops on its own (`timed.js beginDescent`, `descentBack`): quickly
 (`rush` 360°/s) to `slowFrom` 60° back, above every distance's stripes, then steadily at
 `descent` 90°/s through them to `maxBack` 175°, about 1.4 s after THROW, where an untapped
-swing is let down ("TAP IN THE STRIPES"). The next tap is POWER (`powerTap`): its depth is
+swing is let down ("TOO LATE"). The next tap is POWER (`powerTap`): its depth is
 the backswing, exactly what a pull to that depth was, and the forward swing starts from it
 at the throw's tempo (400°/s), so the release tap and everything after it (`timedRelease`,
 `timedSamples`) is the pull's, byte for byte: the engine and the live check are unchanged
 and no golden hash moves (`tests/game/timed-power.test.mjs`). A tap above `minBack` is too
-early and lets the throw down. Space is pressed three times. The words on the bar are TAP
-TO THROW, TAP IN THE STRIPES! and TAP ON THE SOLID MARK!; HOW TO THROW and the nudge's
+early and lets the throw down. Space is pressed three times. The words on the bar are one each (Jamie, 2026-12-14: labels of one or two words, no
+instruction sentences): THROW, POWER, RELEASE, and TOO EARLY or TOO LATE; HOW TO THROW and the nudge's
 ghost show the same three taps (`ghostAt`: throw, power, tap). Settings, One key no longer
 changes anything (every throw is three presses). The pull's functions (`beginTimed`,
 `trackTimed`, `startTimed`) stay in `timed.js` for the shared fixture the Apple and
