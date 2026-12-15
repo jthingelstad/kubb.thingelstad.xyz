@@ -1,4 +1,4 @@
-// The match screens' steps and hint (src/game/look-parts.jsx, web 3.1.3) and the end
+// The match screens' strip, steps and hint (src/game/look-parts.jsx, web 3.1.3) and the end
 // card's chips row (src/ui/end-chips.jsx), Preact components drawn into the small stand-in DOM (tests/ui/fake-dom.mjs) through the
 // bridge's element(), as src/game/hud.js uses them: the step now and the ones done,
 // two rows in the rail, the hint's words and gold, hidden when they say nothing.
@@ -8,7 +8,7 @@ import { fakeDom } from "../ui/fake-dom.mjs";
 
 fakeDom();
 const { element } = await import("../../src/ui/preact/bridge.js");
-const { LookSteps, LookHint, STEPS } =
+const { LookSteps, LookHint, LookStrip, STEPS } =
   await import("../../src/game/look-parts.jsx");
 const { EndChips, CHIP_ART } = await import("../../src/ui/end-chips.jsx");
 
@@ -64,5 +64,63 @@ test("the end card's chips: hidden until a payment, then what it paid and the ba
   // nothing paid: no row
   v.update({ paid: { amount: 0, balance: 1240 } });
   assert.equal(el.hidden, true);
+  v.unmount();
+});
+
+test("the strip: your side's face, name and pips, vs, theirs; practice alone", () => {
+  const v = element(LookStrip, {
+    us: { face: {}, name: "Ole", team: "B", pips: 3 },
+    them: { face: { bot: "club" }, name: "Club Bot", team: "A", pips: 6 },
+    score: { A: 6, B: 3, label: "Kubbs standing: A 6, B 3" },
+  });
+  const el = v.el;
+  assert.equal(el.dataset.test, "strip");
+  const kids = el.childNodes.filter((n) => n.tagName);
+  assert.deepEqual(
+    kids.map((n) => n.className),
+    [
+      "strip-face us",
+      "strip-side us",
+      "strip-vs",
+      "strip-side them",
+      "strip-face them",
+      "rail-score",
+    ],
+  );
+  const [uf, us, vs, them, tf, score] = kids;
+  assert.equal(us.dataset.team, "B");
+  assert.equal(uf.dataset.team, "B");
+  assert.equal(them.dataset.team, "A");
+  const pips = (side) =>
+    side.childNodes[1].childNodes
+      .filter((n) => n.tagName)
+      .map((n) => n.className);
+  assert.equal(us.childNodes[0].textContent, "Ole");
+  assert.deepEqual(pips(us), ["pip on", "pip on", "pip on", "pip", "pip"]);
+  assert.equal(pips(them).length, 6);
+  assert.match(them.childNodes[1].className, /\bmany\b/);
+  // the guest's mark and the bot's face
+  const img = (f) => f.childNodes.find((n) => n.tagName);
+  assert.match(img(uf).className, /guest-face/);
+  assert.match(img(tf).className, /bot-face/);
+  assert.equal(vs.hidden, false);
+  assert.equal(score.getAttribute("aria-label"), "Kubbs standing: A 6, B 3");
+  assert.deepEqual(
+    score.childNodes.filter((n) => n.tagName).map((n) => n.textContent),
+    ["6", "3"],
+  );
+  // practice: your side alone, no pips, no count; the same element
+  v.update({
+    us: { face: {}, name: "Practice", team: "A", pips: null },
+    them: null,
+    score: null,
+  });
+  assert.equal(v.el, el);
+  assert.equal(us.childNodes[0].textContent, "Practice");
+  assert.equal(us.childNodes[1].hidden, true);
+  assert.equal(vs.hidden, true);
+  assert.equal(them.hidden, true);
+  assert.equal(tf.hidden, true);
+  assert.equal(score.hidden, true);
   v.unmount();
 });

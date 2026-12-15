@@ -12,6 +12,7 @@
 //   botImg(level, cssPx)            a bot's avatar at its level (beginner, club, pro)
 //   faceImg(who, cssPx)             the picture beside a name where a player acts: a
 //                                   card's avatar, a bot's, or the grey guest mark
+//   faceAttrs(who, cssPx)           the same picture as attributes, for a component
 import { h } from "./dom.js";
 import LIST from "./art-list.json" with { type: "json" };
 
@@ -40,11 +41,12 @@ export function avatarId(king) {
 const sizeFor = (px) => SIZES.find((s) => s >= px) ?? SIZES[SIZES.length - 1];
 const file = (group, id, size) => `/art/${group}/${id}-${size}.png`;
 
-function picture(group, id, cssPx, cls, alt) {
+// A picture's attributes, for an <img> built here or in a component (pictureAttrs).
+function pictureAttrs(group, id, cssPx, alt) {
   const srcset = [1, 2, 3]
     .map((d) => `${file(group, id, sizeFor(cssPx * d))} ${d}x`)
     .join(", ");
-  return h(`img.${cls}`, {
+  return {
     src: file(group, id, sizeFor(cssPx)),
     srcset,
     width: cssPx,
@@ -53,7 +55,11 @@ function picture(group, id, cssPx, cls, alt) {
     decoding: "async",
     draggable: "false",
     "data-art": id,
-  });
+  };
+}
+
+function picture(group, id, cssPx, cls, alt) {
+  return h(`img.${cls}`, pictureAttrs(group, id, cssPx, alt));
 }
 
 // The avatar alone: no adornment is drawn over it (Jamie, 2026-12-09: "Approved: drop
@@ -72,6 +78,25 @@ export function botImg(level, cssPx, { alt = null } = {}) {
 // header, hollers, the crowd, the moment row, the watching list, the welcome card, the
 // winner card): { card } a signed-in player's avatar, { bot: level } a bot's, anything
 // else a guest's grey mark (the Park king, greyed, as the Player board shows a guest).
+// faceImg's picture as an <img>'s attributes (its class in `class`), for a Preact
+// component (src/game/look-parts.jsx's score strip).
+export function faceAttrs(who, cssPx) {
+  if (who?.bot) {
+    const id = BOTS.has(`bot-${who.bot}`) ? `bot-${who.bot}` : "bot-club";
+    return {
+      ...pictureAttrs("bots", id, cssPx),
+      class: "avatar bot-face face",
+      "aria-hidden": "true",
+    };
+  }
+  const id = avatarId(who?.card ? who.card.king : "day-king");
+  return {
+    ...pictureAttrs("avatars", id, cssPx),
+    class: who?.card ? "avatar face" : "avatar guest-face face",
+    "aria-hidden": "true",
+  };
+}
+
 export function faceImg(who, cssPx) {
   let img;
   if (who?.bot) img = botImg(who.bot, cssPx);

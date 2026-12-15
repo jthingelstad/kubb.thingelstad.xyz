@@ -105,6 +105,8 @@ import {
   stillFit,
   verdictBox,
   cornerRow,
+  railFit,
+  roomW,
   skipPlace,
   wideBox,
   tune as layoutTune,
@@ -733,7 +735,8 @@ export class Game {
   // (planMix, eased in drawAim), so the side view is kept.
   shownAim(c) {
     if (!this.pitchOn() || !standsInFor(c)) return c;
-    const p = pitchCamera(this.W, this.H, this.pitchCam);
+    // fitted to the room beside the rail, which the view's frame fits (railFit)
+    const p = pitchCamera(roomW(this.L, this.W), this.H, this.pitchCam);
     if (!(this.planMix > 0)) return p;
     return blendCams(this.planCam, p, c, easeSwing(this.planMix));
   }
@@ -2900,7 +2903,20 @@ export class Game {
   }
 
   get view() {
-    return { width: this.W, height: this.H, dpr: this.dpr, fit: this.fit };
+    return {
+      width: this.W,
+      height: this.H,
+      dpr: this.dpr,
+      fit: this.fit ?? this.railFit(),
+    };
+  }
+
+  // Beside the rail on a wide canvas, the frame fits the room the rail leaves
+  // (layout.js railFit), so no target sits under the opaque rail; drawing and the
+  // pointer both read it through the view. A client's own fit (the tall framing, the
+  // raise, the stills) is kept.
+  railFit() {
+    return railFit(this.L);
   }
 
   layout() {
