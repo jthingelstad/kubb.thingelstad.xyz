@@ -2,6 +2,7 @@
 // files are served, and the service worker's build. The worker's behaviour in a
 // browser is tests/game/offline-client.test.mjs.
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import fs from "node:fs";
 import test from "node:test";
 import vm from "node:vm";
@@ -241,4 +242,13 @@ test("the built worker caches one build, named by what it caches", () => {
   for (const never of ["/version.json", "/versions.json", SW_PATH])
     assert.ok(!build.files.includes(never), never);
   assert.ok(!build.files.some((f) => f.endsWith(".map")));
+  // a file named without a hash is checked byte for byte at install (web 3.1.12)
+  const sum = (f) =>
+    createHash("sha256")
+      .update(fs.readFileSync(`dist${f}`))
+      .digest("hex");
+  assert.equal(build.sums["/game.css"], sum("/game.css").slice(0, 16));
+  for (const f of build.files)
+    if (f.startsWith("/assets/")) assert.equal(build.sums[f], undefined, f);
+    else assert.equal(build.sums[f], sum(f).slice(0, 16), f);
 });

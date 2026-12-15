@@ -47,6 +47,14 @@ async function plain(response) {
   });
 }
 
+// The first 16 hex digits of a file's SHA-256, as src/site/pwa.mjs writes them.
+async function sum(bytes) {
+  const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", bytes));
+  return [...digest.slice(0, 8)]
+    .map((b) => b.toString(16).padStart(2, "0"))
+    .join("");
+}
+
 self.addEventListener("install", (event) => {
   event.waitUntil(
     (async () => {
@@ -67,6 +75,14 @@ self.addEventListener("install", (event) => {
               !(await response.clone().text()).includes(BUILD.main)
             )
               throw new Error(`${url} is not this build's page`);
+            // a file named without a hash must be this build's bytes, or the install
+            // fails the same way
+            if (
+              BUILD.sums?.[url] &&
+              (await sum(await response.clone().arrayBuffer())) !==
+                BUILD.sums[url]
+            )
+              throw new Error(`${url} is not this build's file`);
             await cache.put(url, await plain(response));
           }),
         );
