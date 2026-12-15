@@ -69,7 +69,6 @@ export function ShopTile({ e, model, onOpen }) {
       <span class="lk-shop-art">
         <EmoteArt e={e} cat={model.cat} />
       </span>
-      <span class="lk-shop-name">{e.name}</span>
       <Price n={price} />
     </button>
   );

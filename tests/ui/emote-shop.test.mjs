@@ -217,7 +217,7 @@ test("the Locker: chips, Your emotes, New in the shop; SHOP lists the rest, BUY 
   for (const id of FREE) assert.equal(cardOf(root, id), undefined);
   for (const c of cards) assertOnBubble(c);
   const timber = cardOf(root, "timber");
-  assert.match(timber.textContent, /Timber/);
+  assert.match(timber.getAttribute("aria-label"), /Timber/);
   assert.match(timber.querySelector(".emote-price").textContent, /^2,500$/);
   assert.ok(timber.querySelector(".emote-chip"), "the chip icon");
   assert.equal(timber.dataset.short, "1", "1,200 chips cannot buy it");
@@ -234,8 +234,9 @@ test("the Locker: chips, Your emotes, New in the shop; SHOP lists the rest, BUY 
   assert.equal(club.dataset.short, undefined);
   const id = club.dataset.emote;
   const name = RAW.emotes.find((e) => e.id === id).name;
-  // no subtitle on a tile: the picture, the name, the price
-  assert.equal(club.textContent, `${name}1,000`);
+  // a tile is the picture and the price; its name is in its label and its card
+  assert.equal(club.textContent, "1,000");
+  assert.match(club.getAttribute("aria-label"), new RegExp(name));
   // a tap opens the emote's card, centered (never a sheet), nothing bought yet
   await openCard(root, club);
   const card = byTest(root, "emote-buy");
