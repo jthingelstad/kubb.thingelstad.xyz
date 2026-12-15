@@ -13,10 +13,10 @@ It is on: `"pitchesStack": true` in `infra/deployment.json` since 2026-11-21 (do
 
 ## Addresses
 
-| Who                       | Address                                                                                             |
-| ------------------------- | --------------------------------------------------------------------------------------------------- |
-| The web and iPhone apps   | `https://throwingwood.com/api/<call>` (CloudFront, the site's web ACL, to `throwing-wood-site-api`) |
-| The pitch server's pushes | `<ApiUrl>push`, the function URL of `throwing-wood-api` (a pitches stack output)                    |
+| Who                       | Address                                                                                                                                                                                                |
+| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| The web and iPhone apps   | `https://throwingwood.com/api/<call>` (CloudFront, the site's web ACL, to `throwing-wood-site-api`, or once switched the Web Function `throwing-wood-web-api`: "The site api on Lambda Web Functions") |
+| The pitch server's pushes | `<ApiUrl>push`, the function URL of `throwing-wood-api` (a pitches stack output)                                                                                                                       |
 
 Every shipped client uses the first row: the web's `API_URL` is `/api` on its own origin
 (`src/site/site.mjs`), and the iPhone app's production base is
@@ -500,7 +500,8 @@ about age is asked (Jamie, 2026-12-11; `over13` is ignored, "Signing in"). The c
 is `accounts.mjs` (the rules), `accounts-store.mjs` (the table, in memory and on
 DynamoDB) and `accounts-services.mjs` (the mail, Turnstile, the newsletter and the city
 search, each behind a function the tests and the stand-in replace). Only the client
-function (`throwing-wood-site-api`) answers them; the push function answers 404.
+function (`throwing-wood-site-api`, and the Web Function `throwing-wood-web-api` with the
+same code) answers them; the push function answers 404.
 
 They are closed (`503 accounts-off`, nothing read) while the function has no accounts
 table or no sender (`ACCOUNTS_TABLE`, `MAIL_FROM`), so production is safe until the
@@ -1882,7 +1883,15 @@ format: each line the code writes is one record, `{ timestamp, level, requestId,
 message }`, with the line itself as the object `message`, so a query reads its fields as
 `message.event`, `message.route` and so on. Lambda's own lines are records too (the
 `platform.report` one has the duration and memory). The lines are written by `logLine`
-(`backend/log.mjs`). Seven kinds, told apart by `event`:
+(`backend/log.mjs`). The site api's Web Function (`throwing-wood-web-api`, "The site api
+on Lambda Web Functions") writes to the same group, its lines the same objects under
+`message` (each record also carries `requestId`, `endpointName` and `region`), but its own
+records are a Web Function's: `platform.initStart` and `platform.initReport` (an
+environment started, `record.metrics.totalDurationMs`), `platform.invokeSummary` every
+minute an environment runs (`record.requests`, `record.concurrentRequests`,
+`record.instanceId`) and `platform.spinDownStart`/`Report`; there is no `platform.report`
+per request. A panel built on `platform.report` covers the Lambda functions only.
+`node tools/api-latency.mjs` reads both kinds. Seven kinds, told apart by `event`:
 
 | `event`        | When                                                                  | Fields                                                                                                                                                                                                                                                                                                                                                                                                                                                |
 | -------------- | --------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -2022,3 +2031,77 @@ the combined handler on the old URL. Keep the generated deployment metadata in
 version control. During this transition the old endpoint still serves the
 previous client routes behind the same edge key. A site stack update pointing
 the origin back to the original domain restores that route.
+
+## The site api on Lambda Web Functions
+
+Jamie, 2026-12-14: "Yes I think we will get better performance from a lambda web
+function." The client routes move from the Lambda function `throwing-wood-site-api` to
+the Web Function `throwing-wood-web-api` in the same stack: the same code
+(`handler.mjs` `apiFromEnv` builds the api for both), served by an ordinary Node HTTP
+server (`main.mjs`, `web.mjs`). An environment keeps running between requests and
+answers up to 16 at once, so a burst of a player's calls finds it warm, and the api, its
+clients and its keys' first reads are made as the environment starts, before its first
+request.
+
+What it keeps, held by `tests/site/pitches.test.mjs`:
+
+- the site function's environment (`API_ROUTES` `site`, `ORIGIN_GATE` `on`, the day caps,
+  the tables, the keys, the mail) but `NODE_OPTIONS`, which only turned on source maps the
+  bundle does not have; its 30 second timeout; and its role's grants, statement for
+  statement, but for the logs it may write: the api's group and the Web Function's
+  `.local` group beside it (`/aws/lambda/throwing-wood-api.local`, 30 days), where Lambda
+  writes before it copies the lines on;
+- the origin gate: CloudFront still adds `x-throwing-wood-edge`, and the endpoint is
+  `IamAuth` besides, signed by CloudFront's origin access control
+  (`throwing-wood-web-api`, the site stack's `ApiOriginAccess`), with a resource policy
+  that lets only the site's distribution call it. Its address answers nobody else;
+- the request sizes: a body past 6 MB (a function URL's own limit) is refused `413
+too-big` before the api reads it, with its `request` line (`route` `other`); each route
+  keeps its own limit below that;
+- the logs: the same `request`, `product` and other lines, as objects (`logLine` passes
+  the object when `AWS_LAMBDA_HTTP_ENDPOINT` is set, which only a Web Function sets), so
+  `message.event` and the rest still read.
+
+Settings (`infra/pitches.json`): `MaxConcurrencyPerEnvironment` 16 (the api waits on
+DynamoDB, S3, Secrets Manager, the reel function and Haiku far more than it computes; the
+pages function, which draws images, takes 8), `MaxEnvironments` 2 (the least an endpoint
+takes: 32 calls at once, where the function had 5), `RateLimit` 100 a second (the least
+above none). Each environment has 2 vCPUs and 2 GB.
+
+**Code.** The package is `tools/api-bundle.mjs` `bundleWebApi`: `index.js` with the AWS
+SDK inside (the Web Functions runtime has none) and `package.json`, named
+`api-web/<sha256 of its contents>.zip` in the code bucket. A merge's deploy makes a new
+revision of a new package (`tools/web-api-deploy.mjs`: the live revision's settings, only
+the code changed) and moves the endpoint to it whole once it is active; the stack's own
+revision is kept (`Retain`) and an `infra:apply` from the same commit builds the same key,
+so it leaves the endpoint alone. The delivery role's `WebApiCodeDelivery` allows exactly
+that: read and write `api-web/*`, get the endpoint and revisions, create a revision,
+update the endpoint, and pass the function's role to Lambda.
+
+**The move**, with no gap (run from an up-to-date main, as `AWS_PROFILE=cloud-engineer`;
+`npm run infra:plan` before each apply):
+
+1. `npm run infra:apply -- site`: the code bucket lets Lambda read `api-web/*` for this
+   function (and the site's `ApiOrigin` output says `url`).
+2. `npm run infra:apply -- pitches`: the Web Function beside the old function, with no
+   traffic. Its first environment's lines show in the api's log group.
+3. `npm run infra:apply -- delivery`: a merge may now make new revisions.
+4. Set `"apiWebFunction": true` in `infra/deployment.json`, then
+   `npm run infra:apply -- site`: `/api/*` goes to the endpoint, signed (`ApiOrigin`
+   `web`). CloudFront's change takes a few minutes, the old origin answering until it is
+   done.
+5. Check with reads: a replay or `pitches/list` through `https://throwingwood.com/api/`,
+   and `node tools/api-latency.mjs --since <the switch>` shows the routes' lines under
+   the Web Function. Commit `infra/deployment.json` in a pull request.
+6. Later, in its own pull request: remove `SiteApiFunction`, its URL, permissions and role
+   and the delivery role's grant for it, once a week of traffic has been served.
+
+To go back before step 6: `"apiWebFunction": false` and `npm run infra:apply -- site`.
+
+**Cost.** A Web Function is billed for the memory an environment holds for as long as it
+runs, idle time between requests included, plus its active CPU and $0.30 a million
+requests. At the site api's volume (about 5,000 calls and 800 environment starts a month,
+each running about ten minutes) that is about $0.40 a month if the memory counted is what
+the api uses (about 200 MB), and about $3.70 if it is the environment's whole 2 GB; CPU
+and requests add a few cents. The Lambda function cost a few cents. The first month's bill
+says which.

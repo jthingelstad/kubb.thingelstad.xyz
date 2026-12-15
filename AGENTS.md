@@ -119,8 +119,9 @@ sentences in player words, no people's names, internal names, Gym numbers or pro
 ## Hosting and deploys
 
 - **Merging to `main` deploys**: CI builds with `KUBB_PRODUCTION=true`, `tools/deploy.mjs`
-  uploads, invalidates, checks the live bytes and updates `throwing-wood-api`'s code when
-  its bundle changed. Roll back by reverting. Jamie's standing approval covers deploys for
+  uploads, invalidates, checks the live bytes and updates the api's code when its bundle
+  changed: `throwing-wood-api` and `throwing-wood-site-api` (Lambda functions), and a new
+  revision of the Web Function `throwing-wood-web-api` (`tools/web-api-deploy.mjs`). Roll back by reverting. Jamie's standing approval covers deploys for
   authorized work.
 - **Not deployed by a merge:** the pitch server
   (`backend/pitch-server/deploy.sh production`; it reads its push secret from Secrets
@@ -131,8 +132,10 @@ sentences in player words, no people's names, internal names, Gym numbers or pro
 - Stacks: `kubb-xyz-site` (S3, CloudFront with the shared web ACL, certificate, DNS
   records in the `throwingwood.com` zone, the viewer request function, the pitch pages
   function `kubb-xyz-site-pages`, the reel function that checks matches on their own
-  engines, docs/CHECKS.md); `throwing-wood-pitches` (the api
-  function `throwing-wood-api`, its table and private games bucket); `kubb-xyz-delivery`
+  engines, docs/CHECKS.md); `throwing-wood-pitches` (the push
+  function `throwing-wood-api`, the site api: the function `throwing-wood-site-api` and the
+  Web Function `throwing-wood-web-api` that replaces it once `"apiWebFunction"` is on
+  (API.md "The site api on Lambda Web Functions"), its table and private games bucket); `kubb-xyz-delivery`
   (the GitHub OIDC role `main` deploys with). Never edit their records in the console.
   The old kubb.thingelstad.xyz and www answer 301 to throwingwood.com.
 - **The game on its own host**, play.throwingwood.com (the owner, 2026-12-04; live since
