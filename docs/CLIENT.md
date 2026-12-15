@@ -190,8 +190,8 @@ picture to `drawThrowGhost` call for call, and the meter's drawing is gone from 
 | `src/main.js`                                                                                | Boot, the routes above, the practice tray, the solo flow; hands `/p/<code>` to `src/net/pitch.js`.                                                                                                                                                           |
 | `src/game/game.js`                                                                           | `Game`: the loop, input, playback, the raise and punishment scenes, framing. The seam.                                                                                                                                                                       |
 | `src/game/hud.js`                                                                            | `Hud`: the rail (who throws, what, the counts), the verdict flag and chips, the rest distance, SLOW MOTION and WATCH, the advantage, the tray's place, the stand-ins.                                                                                        |
-| `src/game/look-parts.jsx`                                                                    | The score strip's plate (faces, names, pips, the counts for a screen reader), the throw's steps (THROW, POWER, RELEASE) and the hint, Preact components `hud.js` places and renders (web 3.1.6).                                                             |
-| `src/ui/end-chips.jsx`                                                                       | The end card's chips row (what the match paid and the balance), a Preact component `end-card.js` puts in through the bridge (web 3.1.6).                                                                                                                     |
+| `src/game/look-parts.jsx`                                                                    | The score strip's plate (faces, names, pips, the counts for a screen reader), the throw's steps (THROW, POWER, RELEASE) and the hint, Preact components `hud.js` places and renders (web 3.1.8).                                                             |
+| `src/ui/end-chips.jsx`                                                                       | The end card's chips row (what the match paid and the balance), a Preact component `end-card.js` puts in through the bridge (web 3.1.8).                                                                                                                     |
 | `src/game/tray.js`                                                                           | The tray (the 1.0 design): ARC, TILT/SPIN and STAND as plates of one size, opened one at a time; their words and pictures (pure, `tests/game/tray.test.mjs`).                                                                                                |
 | `src/game/plan-sliders.js`                                                                   | The plan's ARC and TILT/SPIN sliders (`PlanSlider`, DOM) and their scales and words (pure, `tests/game/plan-sliders.test.mjs`).                                                                                                                              |
 | `src/game/layout.js`                                                                         | Pure: where the dial (or the linear meter), the tray, the header and the minimap go, the tall-canvas framing (`worldFit`, `stillFit`, `panFor`), and the wide view's box (`wideBox`).                                                                        |
@@ -599,7 +599,7 @@ use:
   to 7 px over the safe bottom, at most 450. Where the track would be shorter than
   `minTravel` (320 px upright) or `wideMinTravel` (210 px wide, lower than the iPhone's 260
   so a 6.1-inch phone's Safari with its bars showing keeps it) the layout's `meter` is
-  `"clock"`, and the display uses the clock's box. Since web 3.1.6 the box is always the
+  `"clock"`, and the display uses the clock's box. Since web 3.1.8 the box is always the
   linear one: on a tall screen its foot stands on the throw tray, on a wide one it is the
   rail's middle (`--look-r` and `--look-l` for `game.css`).
 - **The marks**: the power band striped, the release band solid, both end-marked; the
@@ -627,7 +627,7 @@ use:
   goes lower left, and a box that reaches the header row on the left moves the rail in
   beside it.
 
-**The match screens** (web 3.1.6, the new look's boards MReady, MLength, MLine, MHit,
+**The match screens** (web 3.1.8, the new look's boards MReady, MLength, MLine, MHit,
 MEmotes, MMenu, MSetup, MEnd, WPower, WRelease and WEnd, with the shared parts GScore and
 GTray). `layout.js` `layoutFor` has every place, `hud.js` draws the parts, `game.css`
 "the look" styles them; docs/SYSTEM.md "Match screens" has the numbers.
@@ -727,7 +727,7 @@ turn whose offered aim could not avoid it, `need.setup.kingInLine`, which the ai
 carries). While it is true the coach's chip shows **The king is in the way** (the
 chip's capitals: THE KING IS IN THE WAY), and it goes on the
 frame the aim or the stance moves off the line (`withKing` in `src/game/coach.js`). The
-chip keeps off the king and the target's ring together (`Game.coachAvoid`, web 3.1.6:
+chip keeps off the king and the target's ring together (`Game.coachAvoid`, web 3.1.8:
 the bar's home on the throw tray brought the words up to where the ring can be).
 
 - **Who and when.** This player's own aim only (the plan showing), a Kid match too, over
@@ -887,7 +887,7 @@ which keep the plain paper pill (`verdictChips` in `src/game/hud.js`). Tyler's r
 throws he took for perfect had been judged long. The verdict never stops an aim (web
 0.17.0): it takes no presses, goes at the first aim input (`Game.aimInput`), else 3.5 s
 after the throw rests (`tune.flagFor`), and stands under the header upright or in the
-header's row on a wide screen (at the pitch's foot on a phone on its side, web 3.1.6,
+header's row on a wide screen (at the pitch's foot on a phone on its side, web 3.1.8,
 where the rail leaves the row no room), clear of the target, the tray, the minimap and the meter
 (`layout.js` `verdictBox`; docs/SYSTEM.md "The verdict").
 
@@ -1294,7 +1294,7 @@ matches them.
 - **Focus and touch**: a 3 px ink ring 2 px off every control; Escape closes an open card
   (the menu, Settings back to the menu, the share, sheet, embed and report cards, the
   how-to), and an open plate of the tray; every control 44 px tall, 48 on a touchscreen,
-  the steppers and quiet links included, the tray's plates 58 by 48 (web 3.1.6).
+  the steppers and quiet links included, the tray's plates 58 by 48 (web 3.1.8).
 - **The play screens** (stage 3; docs/SYSTEM.md "Play screens"): the tray ("The tray"
   under "The throw"), the minimap under the header's right end with Team A's kubbs
   circles and Team B's squares, the meter's striped and solid marks and the distance tab,

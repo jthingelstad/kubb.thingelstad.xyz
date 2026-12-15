@@ -1,4 +1,4 @@
-// The match screens' strip, steps and hint (src/game/look-parts.jsx, web 3.1.6) and the end
+// The match screens' strip, steps and hint (src/game/look-parts.jsx, web 3.1.8) and the end
 // card's chips row (src/ui/end-chips.jsx), Preact components drawn into the small stand-in DOM (tests/ui/fake-dom.mjs) through the
 // bridge's element(), as src/game/hud.js uses them: the step now and the ones done,
 // two rows in the rail, the hint's words and gold, hidden when they say nothing.

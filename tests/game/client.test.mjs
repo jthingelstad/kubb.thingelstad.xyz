@@ -1656,7 +1656,7 @@ for (const [kind, touch] of [
 // the linear meter: "Bug: On iPhone if I turn on linear and then rotate it
 // goes back to the circular swing."): on its side the bar keeps the whole
 // height at its edge, the tray stands clear of it, and a pull anywhere on the
-// pitch throws (the timed release, 2026-12-04). Since the rail (web 3.1.6) the bar
+// pitch throws (the timed release, 2026-12-04). Since the rail (web 3.1.8) the bar
 // shares the height with the hint, the plates and the emote: its travel is shorter,
 // and the timed throw's timing is in degrees and seconds, never in pixels.
 for (const side of ["right", "left"]) {
@@ -1724,7 +1724,7 @@ browserTest("a press on the knob starts the ring down on its own", async () => {
 
 // The corner's plates (practice's BATONS | KUBBS and RESET, the watch view's tray) are no
 // wider than layout.js reserves for them (cornerRow) and keep apart from the strip and
-// the rail (web 3.1.6: the rail replaced the meter's room).
+// the rail (web 3.1.8: the rail replaced the meter's room).
 browserTest(
   "the corner's plates fit the room the strip and the rail leave them",
   async () => {

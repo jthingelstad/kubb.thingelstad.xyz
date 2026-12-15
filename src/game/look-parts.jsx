@@ -1,5 +1,5 @@
 // The score strip's plate, the throw's steps and the hint of the match screens (web
-// 3.1.6; the GScore, MReady and WPower boards) as Preact components (docs/CLIENT.md "Preact"). src/game/hud.js gives them to
+// 3.1.8; the GScore, MReady and WPower boards) as Preact components (docs/CLIENT.md "Preact"). src/game/hud.js gives them to
 // the h()-built HUD through element() (src/ui/preact/bridge.js), places them from the
 // layout (their style alone) and renders them again when the throw's state changes:
 //
