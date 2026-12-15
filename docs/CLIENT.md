@@ -378,8 +378,9 @@ own, a tap in the stripes is the power, a tap on the solid mark the release, one
 one bar; "Just build it for everyone"). THROW starts it: a press on the bar (a mouse), a
 swipe down on the pitch (touch, which also summons the hidden bar; a plain tap still aims)
 or Space. The ring then drops on its own (`timed.js beginDescent`, `descentBack`): at one
-even speed, `descent` 90°/s, from 6 o'clock through the stripes to `maxBack` 175°, about
-1.9 s after THROW (web 3.1.5; Jamie, 2026-12-14: "It should go one even speed"), where an untapped
+even speed, `descent` 400°/s (the forward sweep's), from 6 o'clock through the stripes to
+`maxBack` 175°, about 0.44 s after THROW (web 3.1.10; Jamie, 2026-12-14: one even speed, "the
+same speed as the forward swing"), where an untapped
 swing is let down ("TOO LATE"). The next tap is POWER (`powerTap`): its depth is
 the backswing, exactly what a pull to that depth was, and the forward swing starts from it
 at the throw's tempo (400°/s), so the release tap and everything after it (`timedRelease`,

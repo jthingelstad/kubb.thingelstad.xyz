@@ -33,9 +33,9 @@ test("the ring drops at one even speed from THROW to the bottom", () => {
   const s = beginDescent(2, "standard");
   assert.equal(s.phase, "descent");
   near(timedArm(s, 2), 0, "at THROW");
-  for (const dt of [0.1, 0.4, 0.9, 1.5])
+  for (const dt of [0.05, 0.1, 0.2, 0.4])
     near(descentBack(s, 2 + dt), descent * dt, `after ${dt} s`);
-  near(timedArm(s, 2.5), -descent * 0.5, "arm");
+  near(timedArm(s, 2.25), -descent * 0.25, "arm");
   for (const b of [10, 60, 99.4, 129, 170])
     near(descentBack(s, 2 + descentAt(b)), b, `at ${b}`);
   near(descentBack(s, 2 + descentTime()), maxBack, "bottom");

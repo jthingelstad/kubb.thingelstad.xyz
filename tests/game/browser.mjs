@@ -7,7 +7,7 @@ import { chromium, devices } from "playwright";
 import { buildSite } from "../../tools/build.mjs";
 import { startPreview } from "../../tools/preview.mjs";
 import { linearGeometry, armY } from "../../src/render/linear.js";
-import { descentAt, timedTune } from "../../src/game/timed.js";
+import { timedTune } from "../../src/game/timed.js";
 
 export const VIEWPORTS = {
   desktop: { viewport: { width: 1280, height: 768 }, deviceScaleFactor: 1 },
@@ -409,6 +409,13 @@ export async function swing(page, arms, { touch = false } = {}) {
     }
     return { x: x + r.left, y: y + r.top, hidden: g.hiddenOn() };
   });
+  // A scripted swipe and the POWER tap after it take more frames than a player's
+  // hands in a busy headless browser, and the ring drops at the forward swing's speed
+  // (400°/s since web 3.1.6): slow it for the stroke, then put it back. The throw
+  // depends only on where POWER lands, never on the speed of the drop.
+  await page.evaluate(() => {
+    window.__kubb.timedTune.descent = 60;
+  });
   // THROW, as a player makes it: a press on the bar (a mouse), or with the bar hidden
   // a short swipe down (it summons the bar), by touch or a mouse
   if (!touch) {
@@ -444,25 +451,29 @@ export async function swing(page, arms, { touch = false } = {}) {
   // POWER at the moment the descending ring reaches `back`, then the release
   await powerAt(page, back);
   await tapAt(page, stop);
+  await page.evaluate((d) => {
+    window.__kubb.timedTune.descent = d;
+  }, timedTune.descent);
 }
 
 // The power tap at the moment the descending ring reaches `back` degrees: the page
 // waits for that moment in real time (the ring is drawn and its aim sent meanwhile, as
 // a player's would be), then taps at it exactly.
 export async function powerAt(page, back) {
-  const dt = descentAt(Math.max(timedTune.minBack, back));
-  return page.evaluate(async (dt) => {
+  const depth = Math.max(timedTune.minBack, back);
+  return page.evaluate(async (depth) => {
     const g = window.__kubb.game;
     const s = g.timedSwing;
     if (!s || s.phase !== "descent") return false;
-    const at = s.t0 + dt;
+    // the page's own descent speed (swing slows it for the stroke)
+    const at = s.t0 + depth / window.__kubb.timedTune.descent;
     while (performance.now() / 1000 < at - 0.02)
       await new Promise((r) => setTimeout(r, 10));
     if (g.timedSwing !== s) return false;
     g.timedSwing = null;
     g.timedPowerTap(s, at);
     return g.timedSwing === s;
-  }, dt);
+  }, depth);
 }
 
 // The tap at the moment the sweep reaches `stop` degrees, waited for in real time.

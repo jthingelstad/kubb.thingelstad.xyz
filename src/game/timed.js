@@ -31,11 +31,10 @@ export const timedTune = {
   flickDps: 1300, // the synthesized forward stroke: a steady full flick
   hz: 120, // synthesized samples a second
   // The timed power (beginDescent, powerTap): the backswing's own descent from the THROW
-  // tap, at one even speed (descent, degrees a second) from 6 o'clock to maxBack, where an
-  // untapped swing is let down (Jamie, 2026-12-14: "it goes really fast then slows down. It
-  // should go one even speed"). The speed through the stripes is the one sized in the Gym
-  // against the pull (docs/CLIENT.md "The throw").
-  descent: 90,
+  // tap, at one even speed from 6 o'clock to maxBack, where an untapped swing is let down.
+  // The forward sweep's speed (Jamie, 2026-12-14: "one even speed", then "it should be the
+  // same speed as the forward swing").
+  descent: 400,
 };
 
 export const sweepFor = (level) =>
