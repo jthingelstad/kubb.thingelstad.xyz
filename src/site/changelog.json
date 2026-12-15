@@ -1,6 +1,15 @@
 [
   {
     "part": "web",
+    "version": "3.1.23",
+    "date": "2026-12-15",
+    "engine": "3.1.1",
+    "notes": [
+      "Shuffle teams no longer clears a pitch's results when the deal comes out the same."
+    ]
+  },
+  {
+    "part": "web",
     "version": "3.1.22",
     "date": "2026-12-15",
     "engine": "3.1.1",

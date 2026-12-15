@@ -66,3 +66,27 @@ test("a shuffle keeps everyone seated and each side its size, even with full sid
   }
   assert.ok(moved > 30, `the people changed sides in ${moved} of 60 deals`);
 });
+
+test("a deal that leaves everyone where they are writes nothing, so the series keeps its results", async () => {
+  // one person and one bot, and a random that always deals them back to their seats
+  let d = addComputer(null, "A", "club", { seed: 7 });
+  d = joinTeam(d, "jamie001", "B");
+  const start = lobbyOf(d).teams;
+  for (const r of [0, 0.5, 0.99]) {
+    const { p, said } = pitchOn(d);
+    await p.shuffleTeams(() => r);
+    const t = lobbyOf(p.room.doc).teams;
+    if (t.B.includes("jamie001")) {
+      assert.equal(
+        p.room.doc,
+        d,
+        `rand ${r}: an unchanged deal writes nothing`,
+      );
+      assert.deepEqual(said, ["Could not shuffle. Try again."]);
+    } else {
+      assert.deepEqual(t.A, ["jamie001"], `rand ${r}`);
+      assert.deepEqual(t.B, start.A, `rand ${r}`);
+      assert.deepEqual(said, ["Teams shuffled."]);
+    }
+  }
+});

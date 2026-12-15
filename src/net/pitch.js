@@ -1533,7 +1533,18 @@ export class Pitch {
     const r = await this.write((doc) => {
       stuck = false;
       const l = lobbyOf(doc);
-      const to = shuffled(l.teams, rand);
+      const same = (a, b) =>
+        a.length === b.length && a.every((x) => b.includes(x));
+      // A deal that puts everyone on the side they are on already would still rejoin
+      // them, which starts a new series and clears its results: deal again, a few
+      // times, and change nothing if it keeps coming out the same.
+      let to = shuffled(l.teams, rand);
+      for (let i = 0; i < 8 && same(to.A, l.teams.A); i++)
+        to = shuffled(l.teams, rand);
+      if (same(to.A, l.teams.A) && same(to.B, l.teams.B)) {
+        stuck = true;
+        return undefined;
+      }
       let d = doc;
       // everyone off, then the bots to their places, then the people after them
       for (const id of [...l.teams.A, ...l.teams.B])
@@ -1564,8 +1575,6 @@ export class Pitch {
           if (!isSeat(id)) d = joinTeam(d, id, side) ?? d;
       // every player and bot seated where the deal put them, or nothing changes
       const got = lobbyOf(d).teams;
-      const same = (a, b) =>
-        a.length === b.length && a.every((x) => b.includes(x));
       if (!same(got.A, to.A) || !same(got.B, to.B)) {
         stuck = true;
         return undefined;
