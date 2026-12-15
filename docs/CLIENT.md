@@ -336,6 +336,62 @@ never waited on, and plays the other pitches' sounds that are due
 
 ## The throw
 
+**The timed backswing since web 3.1.2** (Jamie, 2026-12-14: the ring swings down on its
+own, a tap in the stripes is the power, a tap on the solid mark the release, one motion on
+one bar; "Just build it for everyone"). THROW starts it: a press on the bar (a mouse), a
+swipe down on the pitch (touch, which also summons the hidden bar; a plain tap still aims)
+or Space. The ring then drops on its own (`timed.js beginDescent`, `descentBack`): quickly
+(`rush` 360°/s) to `slowFrom` 60° back, above every distance's stripes, then steadily at
+`descent` 90°/s through them to `maxBack` 175°, about 1.4 s after THROW, where an untapped
+swing is let down ("TAP IN THE STRIPES"). The next tap is POWER (`powerTap`): its depth is
+the backswing, exactly what a pull to that depth was, and the forward swing starts from it
+at the throw's tempo (400°/s), so the release tap and everything after it (`timedRelease`,
+`timedSamples`) is the pull's, byte for byte: the engine and the live check are unchanged
+and no golden hash moves (`tests/game/timed-power.test.mjs`). A tap above `minBack` is too
+early and lets the throw down. Space is pressed three times. The words on the bar are TAP
+TO THROW, TAP IN THE STRIPES! and TAP ON THE SOLID MARK!; HOW TO THROW and the nudge's
+ghost show the same three taps (`ghostAt`: throw, power, tap). Settings, One key no longer
+changes anything (every throw is three presses). The pull's functions (`beginTimed`,
+`trackTimed`, `startTimed`) stay in `timed.js` for the shared fixture the Apple and
+Playdate tests read. The paragraphs below describe the pull this replaced where they speak
+of pulling and letting go.
+
+The descent's speed is the power's difficulty: a tap's timing error (the same spread the
+release is measured with, 25 / 45 / 90 ms for pro, club and beginner) times the ring's
+speed is the backswing error. The Gym check below (the engine's session, n 300 a cell,
+`build/timed-power/probe.lua` in a kubb-engine checkout, git-ignored) compared the pull
+(back error 3% of the distance) with constant descents of 60 to 240°/s; 90°/s keeps every
+level's base and field rates inside docs/reference/PLAY.md while making power a skill of
+its own, where a faster ring dropped beginners and clubs below it.
+
+| Throw (engine 3.1.0, n 300)                            | Level    | Pull: hits | Timed: hits | Power off by (pull → timed) |
+| ------------------------------------------------------ | -------- | ---------- | ----------- | --------------------------- |
+| A lone field kubb at 4 m                               | Pro      | 91%        | 91%         | 1.1° → 2.3°                 |
+|                                                        | Club     | 75%        | 75%         | 1.1° → 4.2°                 |
+|                                                        | Beginner | 48%        | 44%         | 1.1° → 8.3°                 |
+| A lone field kubb at 6 m                               | Pro      | 69%        | 69%         | 1.3° → 2.3°                 |
+|                                                        | Club     | 48%        | 42%         | 1.5° → 4.4°                 |
+|                                                        | Beginner | 24%        | 17%         | 1.4° → 8.3°                 |
+| A base kubb at 8 m (PLAY.md: 39–48 / 19–27 / 7–13%)    | Pro      | 46%        | 46%         | 1.4° → 2.0°                 |
+|                                                        | Club     | 25%        | 22%         | 1.6° → 4.1°                 |
+|                                                        | Beginner | 16%        | 8%          | 1.5° → 7.7°                 |
+| A group of three at 5 m (two or more down)             | Pro      | 92% (31%)  | 92% (32%)   | 1.2° → 2.2°                 |
+|                                                        | Club     | 71% (22%)  | 70% (19%)   | 1.2° → 4.0°                 |
+|                                                        | Beginner | 48% (14%)  | 38% (10%)   | 1.2° → 8.3°                 |
+| The 3.1 close drive, six kubbs 1 m out (kubbs a throw) | Pro      | 5.3        | 5.2         | 0.5° → 2.4°                 |
+|                                                        | Club     | 4.4        | 4.5         | 0.5° → 4.0°                 |
+|                                                        | Beginner | 3.1        | 3.0         | 0.5° → 8.4°                 |
+| The same, hit hard past the stripes                    | Pro      | 5.8        | 5.8         |                             |
+|                                                        | Club     | 4.7        | 4.7         |                             |
+|                                                        | Beginner | 3.2        | 3.3         |                             |
+
+"Power off by" is the typical miss of the backswing from the plan's: the pull's was
+3% of the distance, the timed tap's is its timing error at the ring's speed. A pro hits as
+before; a club player loses a few points at 6 and 8 m; a beginner, whose tap is about
+twice as loose, now finds power as hard as the release (about half their taps at 4 m and
+most at 8 m fall outside the stripes), and drops to the low end of PLAY.md's base range.
+The close drive does not change: at 1 m the bar is wide and a hard tap only adds pace.
+
 **One throw since web 1.26.0** (the owner, 2026-12-03 and 12-04, after he and Tyler played
 it: the timed release everywhere; Clock, Linear and Direct are gone from Settings). Pull
 back for distance, let go to start the swing, tap to release: `src/game/timed.js` turns

@@ -1,6 +1,15 @@
 [
   {
     "part": "web",
+    "version": "3.1.2",
+    "date": "2026-12-14",
+    "engine": "3.1.0",
+    "notes": [
+      "A new way to throw. Start a throw and the ring swings back on its own. Tap as it passes the stripes for power, then tap on the solid mark to let go. Lower in the stripes throws farther."
+    ]
+  },
+  {
+    "part": "web",
     "version": "3.1.1",
     "date": "2026-12-14",
     "engine": "3.1.0",

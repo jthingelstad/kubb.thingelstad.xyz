@@ -7,6 +7,7 @@ import { chromium, devices } from "playwright";
 import { buildSite } from "../../tools/build.mjs";
 import { startPreview } from "../../tools/preview.mjs";
 import { linearGeometry, armY } from "../../src/render/linear.js";
+import { descentAt, timedTune } from "../../src/game/timed.js";
 
 export const VIEWPORTS = {
   desktop: { viewport: { width: 1280, height: 768 }, deviceScaleFactor: 1 },
@@ -390,7 +391,7 @@ export function sweep({
 export async function swing(page, arms, { touch = false } = {}) {
   const back = Math.max(0, -Math.min(...arms));
   const stop = arms[arms.length - 1];
-  const p = await page.evaluate((back) => {
+  const p = await page.evaluate(() => {
     const g = window.__kubb.game;
     const r = g.canvas.getBoundingClientRect();
     let x, y;
@@ -406,25 +407,23 @@ export async function swing(page, arms, { touch = false } = {}) {
       x = d.x + d.width / 2;
       y = d.y + d.height / 2;
     }
-    // the pull's scale from the room under the press (Game.pullUnit)
-    const dy = (back / 400) * g.pullUnit(y); // timedTune.pullPerUnit
-    return { x: x + r.left, y: y + r.top, dy };
-  }, back);
-  const steps = 12;
-  const pts = [[p.x, p.y]];
-  // on touch a first small move down turns the press into the pull (the summon)
-  for (let i = 1; i <= steps; i++) pts.push([p.x, p.y + (p.dy * i) / steps]);
+    return { x: x + r.left, y: y + r.top, hidden: g.hiddenOn() };
+  });
+  // THROW, as a player makes it: a press on the bar (a mouse), or with the bar hidden
+  // a short swipe down (it summons the bar), by touch or a mouse
   if (!touch) {
-    await page.mouse.move(pts[0][0], pts[0][1]);
+    await page.mouse.move(p.x, p.y);
     await page.mouse.down();
-    for (const [x, y] of pts.slice(1)) {
-      await page.mouse.move(x, y);
-      await nextFrame(page);
-    }
+    if (p.hidden)
+      for (let i = 1; i <= 4; i++) {
+        await page.mouse.move(p.x, p.y + i * 8);
+        await nextFrame(page);
+      }
     await page.mouse.up();
   } else {
     const cdp = await page.context().newCDPSession(page);
     const tp = ([x, y]) => [{ x, y, id: 1, radiusX: 8, radiusY: 8, force: 1 }];
+    const pts = [0, 1, 2, 3, 4].map((i) => [p.x, p.y + i * 8]);
     await cdp.send("Input.dispatchTouchEvent", {
       type: "touchStart",
       touchPoints: tp(pts[0]),
@@ -442,17 +441,42 @@ export async function swing(page, arms, { touch = false } = {}) {
     });
     await cdp.detach();
   }
+  // POWER at the moment the descending ring reaches `back`, then the release
+  await powerAt(page, back);
   await tapAt(page, stop);
 }
 
-// The tap at the moment the sweep reaches `stop` degrees.
+// The power tap at the moment the descending ring reaches `back` degrees: the page
+// waits for that moment in real time (the ring is drawn and its aim sent meanwhile, as
+// a player's would be), then taps at it exactly.
+export async function powerAt(page, back) {
+  const dt = descentAt(Math.max(timedTune.minBack, back));
+  return page.evaluate(async (dt) => {
+    const g = window.__kubb.game;
+    const s = g.timedSwing;
+    if (!s || s.phase !== "descent") return false;
+    const at = s.t0 + dt;
+    while (performance.now() / 1000 < at - 0.02)
+      await new Promise((r) => setTimeout(r, 10));
+    if (g.timedSwing !== s) return false;
+    g.timedSwing = null;
+    g.timedPowerTap(s, at);
+    return g.timedSwing === s;
+  }, dt);
+}
+
+// The tap at the moment the sweep reaches `stop` degrees, waited for in real time.
 export async function tapAt(page, stop) {
-  return page.evaluate((stop) => {
+  return page.evaluate(async (stop) => {
     const g = window.__kubb.game;
     const s = g.timedSwing;
     if (!s) return false;
+    const at = s.swingAt + (stop + s.back) / s.sweep;
+    while (performance.now() / 1000 < at - 0.02)
+      await new Promise((r) => setTimeout(r, 10));
+    if (g.timedSwing !== s) return false;
     g.timedSwing = null;
-    g.timedTap(s, s.swingAt + (stop + s.back) / s.sweep);
+    g.timedTap(s, at);
     return true;
   }, stop);
 }

@@ -176,7 +176,7 @@ for (const side of ["right", "left"])
           false,
           "the pull leaves the circle where it was",
         );
-        assert.equal(pull.swinging, true, "let go, the swing runs");
+        assert.equal(pull.swinging, true, "the swipe is THROW: the ring runs");
         assert.deepEqual(page.errors, []);
       } finally {
         await page.context().close();

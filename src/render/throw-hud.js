@@ -11,6 +11,7 @@
 // pixel is black or white, so nothing is see-through there.
 import { FONT } from "./palette.js";
 import { armY } from "./linear.js";
+import { descentAt, descentBack } from "../game/timed.js";
 
 export const hudTune = {
   rail: 6, // px: the rail's width
@@ -240,118 +241,85 @@ export function drawThrowHud(
 
 // The idle hint for the one throw (the owner, 2026-12-04: "it will be really important
 // to give the user a hint, similar to what we did before if no activity is happening"):
-// a ghost of the whole gesture on the display, drawn only, never fed to the engine. A
-// fingertip comes down beside the bar and pulls the knob to the stripes, lets go, the
-// knob swings up at the throw's own tempo, and the fingertip taps as it crosses the
-// solid mark; then a rest, and again. `ghostAt(t, st, sweep)` is the pure timeline.
+// a ghost of the whole gesture on the display, drawn only, never fed to the engine.
+// Since the timed backswing (2026-12-14): a fingertip comes down beside the bar and taps
+// (THROW), the ring drops on its own at the game's descent (timed.js descentBack), the
+// fingertip taps as it reaches the middle of the stripes (POWER), the ring swings up at
+// the throw's own tempo, and the fingertip taps as it crosses the solid mark (RELEASE);
+// then a rest, and again. `ghostAt(t, st, sweep)` is the pure timeline.
 export const ghostTune = {
   in: 0.45, // s: the fingertip comes down
-  pull: 1.1, // s: the pull to the middle of the stripes
-  hold: 0.45, // s: held there, then let go
+  press: 0.2, // s: a tap's press
   after: 1.0, // s: the tap's ring, the bar still
   rest: 0.9, // s: nothing, before it starts again
   alpha: 0.6, // the ghost display, under the real one's
 };
 
-export function ghostLength(st, sweep) {
+const ghostBands = (st) => ({
+  back: ((st.powerLo ?? 90) + (st.powerHi ?? 110)) / 2,
+  rel: ((st.releaseLo ?? 50) + (st.releaseHi ?? 70)) / 2,
+});
+
+// The ghost's moments (s): THROW's tap, POWER's tap, the RELEASE tap, the loop's end.
+export function ghostTimes(st, sweep) {
   const t = ghostTune;
-  const back = ((st.powerLo ?? 90) + (st.powerHi ?? 110)) / 2;
-  const rel = ((st.releaseLo ?? 50) + (st.releaseHi ?? 70)) / 2;
-  return t.in + t.pull + t.hold + (back + rel) / sweep + t.after + t.rest;
+  const { back, rel } = ghostBands(st);
+  const thrown = t.in + t.press;
+  const power = thrown + descentAt(back);
+  const release = power + (back + rel) / sweep;
+  return { thrown, power, release, length: release + t.after + t.rest };
 }
 
-// The ghost at time t (s, looping): { arm, back, step, finger: 0..1 shown, down: the
-// fingertip pressed, tap: 0..1 the tap's ring, alpha }.
+export function ghostLength(st, sweep) {
+  return ghostTimes(st, sweep).length;
+}
+
+// The ghost at time t (s, looping): { arm, back, step ("throw", "power", "tap" for the
+// release, "done"), finger: 0..1 shown, down: the fingertip pressed, tap: 0..1 the
+// tap's ring, alpha; swipe: 0..1 through THROW's press }.
 export function ghostAt(t, st, sweep, { reduced = false } = {}) {
   const g = ghostTune;
-  const back = ((st.powerLo ?? 90) + (st.powerHi ?? 110)) / 2;
-  const rel = ((st.releaseLo ?? 50) + (st.releaseHi ?? 70)) / 2;
-  const swingT = (back + rel) / sweep;
-  const len = ghostLength(st, sweep);
-  // reduced motion: one still picture, pulled to the stripes, the words saying the rest
-  if (reduced)
-    return {
-      arm: -back,
-      back,
-      step: "pull",
-      finger: 1,
-      down: true,
-      tap: 0,
-      alpha: 1,
-    };
-  let u = ((t % len) + len) % len;
-  const ease = (p) => p * p * (3 - 2 * p);
-  if (u < g.in)
-    return {
-      arm: 0,
-      back: 0,
-      step: "pull",
-      finger: u / g.in,
-      down: false,
-      tap: 0,
-      alpha: 1,
-    };
-  u -= g.in;
-  if (u < g.pull) {
-    const a = back * ease(u / g.pull);
-    return {
-      arm: -a,
-      back: a,
-      step: "pull",
-      finger: 1,
-      down: true,
-      tap: 0,
-      alpha: 1,
-    };
+  const { back, rel } = ghostBands(st);
+  const T = ghostTimes(st, sweep);
+  const frame = (arm, step, finger, down, tap = 0, alpha = 1) => ({
+    arm,
+    back: step === "tap" || step === "done" ? back : Math.max(0, -arm),
+    step,
+    finger,
+    down,
+    tap,
+    alpha,
+  });
+  // reduced motion: one still picture, the ring in the stripes, the words saying the rest
+  if (reduced) return frame(-back, "power", 1, true);
+  const u = ((t % T.length) + T.length) % T.length;
+  if (u < g.in) return frame(0, "throw", u / g.in, false);
+  if (u < T.thrown)
+    return { ...frame(0, "throw", 1, true), swipe: (u - g.in) / g.press };
+  if (u < T.power) {
+    const a = descentBack({ t0: T.thrown }, u);
+    return frame(-a, "power", 1, u - T.thrown < 0.1);
   }
-  u -= g.pull;
-  if (u < g.hold)
-    return {
-      arm: -back,
-      back,
-      step: "let",
-      finger: 1,
-      down: true,
-      tap: 0,
-      alpha: 1,
-    };
-  u -= g.hold;
-  if (u < swingT)
-    return {
-      arm: -back + sweep * u,
-      back,
-      step: "tap",
-      finger: Math.max(0, 1 - u / 0.15),
-      down: false,
-      tap: 0,
-      alpha: 1,
-    };
-  u -= swingT;
-  if (u < g.after)
-    return {
-      arm: rel,
-      back,
-      step: "done",
-      finger: Math.max(0, 1 - u / g.after),
-      down: u < 0.15,
-      tap: u / g.after,
-      alpha: 1,
-    };
-  u -= g.after;
-  return {
-    arm: rel,
-    back,
-    step: "done",
-    finger: 0,
-    down: false,
-    tap: 0,
-    alpha: Math.max(0, 1 - u / 0.3),
-  };
+  if (u < T.release) {
+    const v = u - T.power;
+    return frame(-back + sweep * v, "tap", 1, v < 0.12, v < 0.4 ? v / 0.4 : 0);
+  }
+  const v = u - T.release;
+  if (v < g.after)
+    return frame(
+      rel,
+      "done",
+      Math.max(0, 1 - v / g.after),
+      v < 0.15,
+      v / g.after,
+    );
+  return frame(rel, "done", 0, false, 0, Math.max(0, 1 - (v - g.after) / 0.3));
 }
 
+// The words the ghost shows at each step: the game's own labels (timed.js timedPrompt).
 export const GHOST_WORDS = {
-  pull: "PULL DOWN ↓",
-  let: "LET GO",
+  throw: "TAP TO THROW",
+  power: "TAP IN THE STRIPES!",
   tap: "TAP ON THE SOLID MARK!",
   done: null,
 };
@@ -382,8 +350,12 @@ export function drawThrowGhost(
     { alpha: a * ghostTune.alpha, mono, width },
   );
   const x = g.chanX + g.chanW / 2 + beside;
-  // the fingertip stays where the pull left it once it lets go: the tap is anywhere
-  const y = armY(g, f.step === "pull" ? f.arm : -f.back);
+  // the fingertip follows the ring down to the power tap and stays there: the
+  // release's tap is anywhere
+  // (on touch, THROW is a short swipe down that summons the bar: `swipe`, 0..1)
+  const y =
+    armY(g, f.step === "throw" || f.step === "power" ? f.arm : -f.back) +
+    (beside ? (f.swipe ?? 0) * 28 : 0);
   ctx.save();
   if (f.tap > 0) {
     ctx.globalAlpha = a * (1 - f.tap) * 0.9;

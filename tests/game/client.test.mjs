@@ -1685,10 +1685,10 @@ for (const side of ["right", "left"]) {
   );
 }
 
-// Codex on web PR 240: a mouse on a big window, pressing on the bar's knob, has room
-// to pull all the way back before the window's foot (the pull's scale follows the room
-// under the press, Game.pullUnit).
-browserTest("a full pull fits under the knob on a big window", async () => {
+// The timed backswing (Jamie, 2026-12-14): a press on the bar's knob is THROW, and the
+// ring goes down on its own however big the window (no pull to run out of room for);
+// left untapped it reaches the bottom and the throw is let down.
+browserTest("a press on the knob starts the ring down on its own", async () => {
   const page = await open(env, "/practice/?nohowto=1", "desktop");
   try {
     await page.setViewportSize({ width: 1920, height: 1080 });
@@ -1696,16 +1696,22 @@ browserTest("a full pull fits under the knob on a big window", async () => {
     await waitPhase(page, "aim", 10000);
     const L = await page.evaluate(() => window.__kubb.game.L);
     const g = linearGeometry(L.dial, L.meterSide);
-    const x = (g.left + g.right) / 2;
-    await page.mouse.move(x, g.y0);
+    await page.mouse.move((g.left + g.right) / 2, g.y0);
     await page.mouse.down();
-    for (let y = g.y0; y < 1075; y += 20) await page.mouse.move(x, y);
-    await page.mouse.move(x, 1075);
-    const back = await page.evaluate(
-      () => window.__kubb.game.ptr?.stroke?.back ?? null,
-    );
     await page.mouse.up();
-    assert.ok(back >= 170, `pulled back ${back}`);
+    const phase = await page.evaluate(
+      () => window.__kubb.game.timedSwing?.phase ?? null,
+    );
+    assert.equal(phase, "descent");
+    await page.waitForFunction(() => !window.__kubb.game.timedSwing, null, {
+      timeout: 5000,
+      polling: 50,
+    });
+    assert.equal(
+      await page.evaluate(() => window.__kubb.game.timedLast?.words),
+      "TAP IN THE STRIPES",
+    );
+    assert.equal(await page.evaluate(() => window.__kubb.game.phase), "aim");
     assert.deepEqual(page.errors, []);
   } finally {
     await page.context().close();
@@ -2390,7 +2396,7 @@ browserTest(
     await page.waitForSelector("[data-test=howto]");
     const text = await page.textContent("[data-test=howto]");
     assert.doesNotMatch(text, /mouse/i);
-    assert.match(text, /Pull back/);
+    assert.match(text, /Swipe down/);
     assert.match(text, /finger/);
     // the picture is the game's throw display on a patch of pitch, drawn (not blank)
     assert.equal(await page.locator("[data-test=howto-picture]").count(), 1);
