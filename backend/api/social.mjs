@@ -1163,15 +1163,16 @@ export function createSocial({
     for (let i = 0; i < list.length; i += 25) {
       const part = await Promise.all(
         list.slice(i, i + 25).map(async ([code, c]) => {
-          const row = await store.get(`pitch#${code}`, "place");
+          // the place and the account's own row there side by side (web 3.1.7)
+          const [row, me] = await Promise.all([
+            store.get(`pitch#${code}`, "place"),
+            c.played ? store.get(`pitch#${code}`, `player#${id}`) : null,
+          ]);
           if (!isRecord(row) || isQuick(row) || row.unlisted) return null;
           const mine = row.maker === id;
           // the account's own pitch stays when it fades, to open again; one it played
           // or followed leaves
           if (!mine && fadedAt(row, t, limits.fadeMs) !== null) return null;
-          const me = c.played
-            ? await store.get(`pitch#${code}`, `player#${id}`)
-            : null;
           return {
             ...pitchAnswer(code, row, {
               mine,
