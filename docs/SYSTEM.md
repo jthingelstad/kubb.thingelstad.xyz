@@ -23,7 +23,7 @@ system" says how it works.
 | radius     | 6 px controls, 8 px cards  |                                                        |
 | shadow     | 3 px controls, 5 px cards  |                                                        |
 | focus ring | 3 px ink, 2 px off         | every control; round a whole segmented bar             |
-| touch      | 44 px, 48 on a touchscreen | every control; the tray's plates are 86 by 60 at least |
+| touch      | 44 px, 48 on a touchscreen | every control; the tray's plates are 58 by 48          |
 | dim        | ink at 45%                 | the pitch under a card (the header is not shown there) |
 
 ## Type
@@ -240,54 +240,34 @@ In the match (`src/net/pitch.js` `who`, `src/game/hud.js`, `src/ui/cards.js`):
 ## Play screens (stage 3)
 
 The aim, the meter, the verdict, the hand-off and the computer's turn (the build list's
-items 5 to 10 and 13). `src/game/layout.js` (`layoutFor`, `trayAt`, `headerBox`,
-`minimapBox`) has every number; `tests/game/layout.test.mjs` pins them.
+items 5 to 10 and 13). `src/game/layout.js` (`layoutFor`, `barParts`, `railParts`,
+`headerBox`, `minimapBox`) has every number; `tests/game/layout.test.mjs` pins them.
 
-- **The tray** (`src/game/tray.js`, `layout.js` `trayAt`, `game.css` `.plans`, `.plate`):
-  ARC, TILT (SPIN for a kubb) and STAND, top to bottom, three plates of one size: **86 by
-  60** on a phone (a screen whose short side is under 520 px, upright or turned), **104 by
-  70** wider; **8 px** between them; a 3 px line, radius 6, a 3 px shadow, the baton fill.
-  Each plate is its value on a wood band (Londrina Solid Black 17 px, 22 px line, a 3 px
-  line under it: `ARC 22°`, `TILT 7R`, `SPIN 1.3L`, `STAND`) over a 70 by 32 picture: the
-  planned arc dashed, rising with the loft; the baton leaning by the tilt (a kubb with an
-  arrow round it for spin); the line from above with the ring where the thrower stands.
-  The column stands **12 px** inside the safe area at the screen's edge away from the
-  meter: upright the left edge (the right with Meter side, Left), wide the left edge with
-  the meter at the right and the right edge with it at the left, mouse and touch alike. Its
-  foot is **10 px** above the meter's box's foot; upright beside the clock it stands above
-  the clock's face (6 px off it; on a touchscreen above the finger track, 1.55 radii) where
-  its inner edge is, and above the prompt. Where a short screen leaves too little room
-  under the header, the column comes down to 6 px over the safe bottom (never upright),
-  then its plates grow shorter, never under 48 px to a finger (44 with a mouse).
-- **An open plate**: a tap on a plate opens it, one at a time; it grows up from its place
-  (the column's foot stays) into its control: ARC to **256** tall on a phone, **300**
-  wider, its width the plate's; TILT or SPIN to **84** tall; STAND to **150** on a phone,
-  **180** wider; TILT and STAND also in toward the middle to **200** on a phone, **240**
-  wider, never nearer the screen's centre than **24 px**, and short of the minimap where it
-  stands lower beside the column. Each grows only as far as the room under the tray's
-  ceiling (the header, the minimap or a corner's plates over the column, 8 px under them)
-  leaves with the other two showing; where that is under **100 px** it covers them, from
-  the column's foot. ARC open is the side view, until it closes. Its band closes it; so do
-  Escape (the focus goes back to the plate), a press anywhere outside the tray, and
-  opening another. The keys still set arc, tilt and stance (R/F, Q/E, A/D/W/S, Shift
-  peeks); the arrows on a closed plate step it.
-- **The minimap** (`render/minimap.js`): a plate's look, a 3 px ink line, radius 6, a 3
-  px ink shadow; it hangs from its box's top, **8 px** under the header, its right edge
-  with the header's, in every layout (tall: min(78 px, 19%) wide; wide: 8.5% of the
-  width, 56 to 118 px, at most 16% of the height; twice as tall less a twentieth), but
-  one: a big wide window (the owner, 2026-11-27, of the iPhone app on an iPad on its side:
-  "The map of the pitch should be all the way to the left and under the other control.
-  It is in the way in landscape on iPad."; `layout.js` `edgeMap`, the app's
-  `WideLayout.edgeMap`) puts it at the tray's edge, its outer side in line with the
-  column's (**12 px** inside the safe area), the same **8 px** under the header row, above
-  the tray, whose ceiling is then **8 px** under the map. Only where that leaves the tray its
-  full plates on its own foot and ARC its whole open height (300) with the other two
-  showing, and where the map meets nothing (the meter, its prompt or tab, the header row's
-  plates) inside the safe area: a tablet on its side, a 1280 x 800 window and bigger. Every
-  phone on its side, a short or narrow window (1280 x 768 among them) and every tall canvas
-  keep it under the header's right end, exactly as before. Team A's
-  kubbs are circles, Team B's squares, as well as marigold and violet; the king a square
-  with a crown.
+- **Match screens** (web 3.1.3; the new look's boards; `layout.js` `tune`, `barParts`,
+  `railParts`, `game.css` "the look"):
+  - **Score strip**: at 10 px under the safe top and 12 px in, 372 px wide on a wide
+    screen (the safe width less MENU upright); faces 40 px with a 3 px ring in the team's
+    colour (marigold A, violet B); pips 14 px squares, five places at least; MENU a 56 px
+    round paper button with three bars. The status label under it is an ink pill, Londrina
+    17 px.
+  - **Throw tray** (tall): ink `#16130f`, **80 px** over the safe bottom, its top corners
+    radius 18. ARC and TILT plates **58 by 48**, 8 px apart, 12 px in from the edge away
+    from the bar, a 2 px paper line, the word (Inter 800 11 px) over the value (Londrina
+    19 px); the hint 44 px tall between them and the emote button (**56 px** round paper).
+  - **Rail** (wide): **280 px** at the throw's edge (**236** on a screen whose short side
+    is under 520), 18 px of padding (12 on a phone). Steps at its top (two rows of 30 px
+    chips, 6 apart; none under 480 px tall), the bar's box 96 px wide and at most 520
+    tall, the hint 44 px over a row of plates **52 tall** (48 on a phone) and the emote
+    button.
+  - **Hint**: Londrina 22 px on paper, 44 tall, radius 22; marigold for POWER and
+    RELEASE. **Steps**: 30 px chips, a 20 px number disc, done ticked on paper, now on
+    marigold.
+  - **Open plates**: ARC **86** wide by **256** (300 wide screens), TILT and SPIN **200**
+    (240) by **84**, STAND 200 (240) by **150** (180), each kept on the screen and under
+    the tray's ceiling (the strip's foot plus 8, or the rail's steps; beside the rail,
+    under the minimap where they meet). Emotes dim to 0.35 during POWER and RELEASE.
+  - **Cards**: set-up 420 px, MENU 440, end 440, each a 3 px ink line, radius 14, a 6 px
+    ink shadow; the end's title the pop title, 46 px.
 - **The meter's marks** (`render/dial.js`, `render/linear.js`, every scene): the power band
   striped (its colour in stripes on paper, one every 7.5% of the clock's radius, half
   inked; the deep colour the same across the ring or lane), the release band solid, both
