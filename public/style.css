@@ -269,27 +269,6 @@ h2.display {
   font-family: var(--display);
   line-height: 0.9;
 }
-.hero__kubb {
-  display: block;
-  font-size: clamp(5rem, 22vw, 10rem);
-  color: var(--wood);
-  -webkit-text-stroke: clamp(3px, 0.9vw, 6px) var(--ink);
-  paint-order: stroke fill;
-  text-shadow: 0.05em 0.05em 0 var(--ink);
-  text-transform: uppercase;
-  letter-spacing: 0.02em;
-}
-.hero__band {
-  display: inline-block;
-  margin-top: 0.15em;
-  padding: 0.12em 0.4em 0.08em;
-  border-radius: var(--radius-control);
-  background: var(--ink);
-  color: var(--paper);
-  font-size: clamp(1.8rem, 6.5vw, 3rem);
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-}
 .actions {
   display: flex;
   flex-direction: column;
@@ -543,14 +522,10 @@ figure {
   align-items: center;
   padding-bottom: clamp(1.5rem, 5vw, 3rem);
 }
-.hero--landing .hero__kubb {
-  font-size: clamp(4.5rem, 15vw, 8.5rem);
-}
 .section__lede {
   font-size: 1.1em;
   max-width: var(--jt-measure);
 }
-.ways__list,
 .features,
 .love {
   list-style: none;
@@ -558,32 +533,6 @@ figure {
   padding: 0;
   display: grid;
   gap: 2rem;
-}
-.ways__list {
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
-}
-.ways__list {
-  gap: 1.5rem;
-}
-.way {
-  display: flex;
-  flex-direction: column;
-  padding: 1.25rem;
-}
-.way__title {
-  font-size: 1.75rem;
-  margin: 0 0 0.5rem;
-}
-.way p {
-  margin: 0 0 0.8rem;
-}
-.way .way__go {
-  margin: auto 0 0;
-  padding-top: 0.4rem;
-}
-.ways__more {
-  margin: 1.6rem 0 0;
-  max-width: var(--jt-measure);
 }
 .band {
   border-block: var(--line) solid var(--ink);
@@ -645,7 +594,7 @@ figure {
   min-height: var(--touch);
 }
 .love__host {
-  margin-top: auto !important;
+  margin-top: auto;
   padding-top: 0.4rem;
   font-weight: 700;
   font-size: var(--jt-size-small);
@@ -1253,46 +1202,373 @@ main > section.intro + section {
   margin: 0.4rem 0 0;
 }
 
-/* The home page's selling sections (2026-12-04): Real physics, Real throws, Real
-   pitch on wood; the six platforms as cards with a line drawing each; the nine scenes
-   as a grid of pictures, each a link to its part of /scenes/. */
-.real {
-  padding-bottom: clamp(1.5rem, 4vw, 2.5rem);
+/* The home page (src/site/landing.mjs, the marketing design of 2026-12-15): the Park
+   behind a promise about friends, the facts strip, game night in three steps, the
+   throw on grass, chips, emotes and badges, the scenes, every screen, what's new, and
+   the ways to start over the park again. Two things lean: the hero's emote and TOK!. */
+.hero--park {
+  background: #61a9e2 url("/landing/park.webp") center bottom / cover no-repeat;
 }
-.real__list {
-  margin-top: 1.4rem;
+.hero--park .hero__split {
+  padding-top: clamp(1.5rem, 5vw, 3.5rem);
+  padding-bottom: clamp(3rem, 8vw, 5.5rem);
 }
-.real__one {
-  display: flex;
-  flex-direction: column;
+.hero__text {
+  min-width: 0;
 }
-.real__one p + p {
-  margin-top: 0.6rem;
+.hero__new {
+  margin: 0 0 1.2rem;
 }
-.real__one p:last-child {
-  margin-top: auto;
-  padding-top: 0.6rem;
+.hero__new a {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
+  min-height: 44px;
+  padding: 0.2rem 0.9rem;
+  background: var(--baton);
+  border: var(--line) solid var(--ink);
+  border-radius: var(--radius-control);
+  font-family: var(--display);
+  font-weight: 900;
+  font-size: 1.25rem;
+  text-decoration: none;
 }
-.platform__list {
+.hero__new a:hover {
+  text-decoration: underline;
+}
+.hero__new-tag {
+  padding: 0 0.45rem;
+  border-radius: 4px;
+  background: var(--ink);
+  color: var(--marigold);
+  text-transform: uppercase;
+}
+.hero__headline,
+h2.throw__title,
+h2.ways__title {
+  color: var(--baton);
+  -webkit-text-stroke: clamp(4px, 0.6vw, 7px) var(--ink);
+  paint-order: stroke fill;
+  text-shadow: 0.04em 0.05em 0 var(--ink);
+}
+.hero__headline {
+  margin: 0 0 1.4rem;
+  font-size: clamp(3.4rem, 8.4vw, 7.4rem);
+  line-height: 0.9;
+}
+.hero__lede {
+  margin: 0;
+  padding: 0.8rem 1.1rem;
+  background: var(--baton);
+  border: var(--line) solid var(--ink);
+  border-radius: var(--radius-card);
+  font-weight: 600;
+}
+.hero__phone {
+  position: relative;
+  width: min(100%, 320px);
+  margin-inline: auto;
+}
+/* The emote's still holds the king left of centre: the sticker shows that part. */
+.hero__sticker {
+  position: absolute;
+  top: -2rem;
+  right: -2.5rem;
+  width: 150px;
+  aspect-ratio: 1;
+  overflow: hidden;
+  background: var(--baton);
+  border: var(--line) solid var(--ink);
+  border-radius: 18px;
+  box-shadow: 4px 4px 0 var(--ink);
+  transform: rotate(8deg);
+}
+.hero__sticker-art {
+  display: block;
+  width: 234%;
+  max-width: none;
+  height: auto;
+  margin: -38% 0 0 -29%;
+}
+
+/* A screenshot in a phone's frame. */
+.phone {
+  padding: 10px;
+  background: var(--ink);
+  border: 4px solid var(--ink);
+  border-radius: 44px;
+  box-shadow: 8px 8px 0 var(--ink);
+}
+.phone__shot {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 32px;
+}
+
+main > section.facts {
+  padding-block: 0;
+}
+.facts {
+  background: var(--ink);
+  color: var(--baton);
+}
+.facts__list {
   list-style: none;
-  margin: 1.4rem 0 0;
+  margin: 0 auto;
+  padding-block: 1.1rem;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.5rem 3rem;
+  font-family: var(--display);
+  font-weight: 900;
+  font-size: clamp(1.2rem, 2.4vw, 1.6rem);
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  text-align: center;
+}
+.facts__list a {
+  color: var(--baton);
+}
+.facts__list a:focus-visible {
+  outline-color: var(--baton);
+}
+
+.together {
+  text-align: center;
+}
+main > section.together,
+main > section.rewards {
+  padding-block: clamp(3rem, 8vw, 6rem);
+}
+h2.together__title,
+h2.rewards__title {
+  font-size: clamp(2.6rem, 6vw, 5rem);
+  line-height: 0.95;
+}
+.together__steps {
+  list-style: none;
+  margin: clamp(1.5rem, 4vw, 3rem) 0;
   padding: 0;
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 290px), 1fr));
-  gap: 1.5rem;
+  gap: 2.5rem;
+  text-align: left;
+}
+.together__art {
+  padding: 4px;
+  background: var(--baton);
+  border: var(--line) solid var(--ink);
+  border-radius: 18px;
+  box-shadow: 4px 4px 0 var(--ink);
+}
+.together__art img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.together__step-title {
+  margin: 1.1rem 0 0.5rem;
+  font-size: clamp(2rem, 3.4vw, 2.6rem);
+  line-height: 0.95;
+}
+.together__step p {
+  margin: 0;
+}
+.together__go,
+.rewards__go {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 1rem 1.5rem;
+  margin: 0;
+}
+
+.band--grass {
+  background: #3d7f2c;
+  color: var(--baton);
+}
+.band--grass a:focus-visible {
+  outline-color: var(--baton);
+}
+main > section.throw {
+  padding-block: clamp(3rem, 8vw, 6rem);
+}
+.throw__inner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 3rem 4.5rem;
+}
+.throw__phone {
+  position: relative;
+  flex: 0 0 auto;
+  width: min(100%, 300px);
+  margin-inline: auto;
+}
+.throw__tok {
+  position: absolute;
+  top: 4rem;
+  right: -2.5rem;
+  padding: 0.2rem 1rem;
+  background: var(--marigold);
+  color: var(--ink);
+  border: 4px solid var(--ink);
+  border-radius: 10px;
+  box-shadow: 5px 5px 0 var(--ink);
+  font-family: var(--display);
+  font-weight: 900;
+  font-size: 2.6rem;
+  line-height: 1.1;
+  transform: rotate(8deg);
+}
+.throw__text {
+  flex: 1 1 26rem;
+  min-width: 0;
+}
+h2.throw__title {
+  font-size: clamp(2.6rem, 6vw, 5rem);
+  line-height: 0.95;
+}
+.throw__text p {
+  max-width: var(--jt-measure);
+}
+.bots {
+  list-style: none;
+  margin: 1.4rem 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem 1.8rem;
+}
+.bots__one {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  font-family: var(--display);
+  font-weight: 900;
+  font-size: 1.45rem;
+}
+.bots__face {
+  width: 64px;
+  height: 64px;
+}
+.throw .more + .more {
+  margin-left: 1.2rem;
+}
+
+.rewards {
+  text-align: center;
+}
+.rewards__lede {
+  margin-inline: auto;
+}
+.rewards__list {
+  list-style: none;
+  margin: clamp(1.5rem, 4vw, 3rem) 0;
+  padding: 0;
+  display: grid;
+  gap: 2.5rem 3.5rem;
+}
+.rewards__art {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 0.6rem;
+  min-height: 12rem;
+}
+.rewards__chip {
+  width: 72px;
+  height: 72px;
+}
+.rewards__plus {
+  font-family: var(--display);
+  font-weight: 900;
+  font-size: 4.6rem;
+  line-height: 1;
+}
+.rewards__emotes {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.5rem;
+  max-width: 22rem;
+  margin-inline: auto;
+}
+.rewards__emote {
+  width: 100%;
+  height: auto;
+}
+.rewards__badges {
+  gap: 0;
+  padding-left: 1.75rem;
+}
+.rewards__badge {
+  width: 112px;
+  height: 112px;
+  margin-left: -1.75rem;
+}
+.rewards__one h3 {
+  margin: 0.8rem 0 0.4rem;
+  font-size: 2.2rem;
+}
+.rewards__one p {
+  max-width: 22rem;
+  margin: 0 auto;
+}
+
+main > section.scenes {
+  padding-block: clamp(3rem, 8vw, 6rem);
+}
+.scenes__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 1rem 2rem;
+}
+h2.scenes__title {
+  flex: 1 1 26rem;
+  margin: 0;
+  font-size: clamp(2.6rem, 6vw, 5rem);
+  line-height: 0.95;
+}
+.scenes__head .section__lede {
+  flex: 1 1 20rem;
+  margin: 0;
+}
+
+.platform__list {
+  list-style: none;
+  margin: 1.8rem 0 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
+  gap: 2rem 2.5rem;
 }
 .platform {
   display: flex;
   flex-direction: column;
-  padding: 1.1rem 1.2rem 0.6rem;
 }
 .platform__icon {
   display: block;
-  margin: 0 0 0.4rem;
+  margin: 0 0 0.3rem;
   color: var(--ink);
 }
-.platform .card__title {
+.platform__title {
+  display: flex;
   flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0 0 0.3rem;
+  font-size: 1.6rem;
+}
+.platform p {
+  margin: 0;
+}
+.platform .platform__go {
+  margin-top: auto;
+  padding-top: 0.8rem;
 }
 .platform__tag {
   font-size: var(--jt-size-label);
@@ -1303,10 +1579,6 @@ main > section.intro + section {
   border: 2px solid var(--ink);
   border-radius: var(--radius-control);
   background: var(--wood);
-}
-.platform .platform__go {
-  margin: auto 0 0.6rem;
-  padding-top: 0.4rem;
 }
 .scene-grid {
   list-style: none;
@@ -1338,8 +1610,127 @@ main > section.intro + section {
   text-decoration-thickness: 2px;
   text-underline-offset: 4px;
 }
-.kubb-about .more + .more {
-  margin-left: 1rem;
+
+.band--ink {
+  background: var(--ink);
+  color: var(--baton);
+}
+.band--ink a:focus-visible {
+  outline-color: var(--baton);
+}
+main > section.back {
+  padding-block: clamp(3rem, 7vw, 5.5rem);
+}
+.back__inner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2rem 4.5rem;
+}
+.back__head {
+  flex: 1 1 24rem;
+  min-width: 0;
+}
+h2.back__title {
+  color: var(--marigold);
+  font-size: clamp(2.4rem, 5.4vw, 4.6rem);
+  line-height: 0.95;
+}
+.back__go {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1rem 1.5rem;
+  margin: 1.2rem 0 0;
+}
+.back__go .button {
+  box-shadow: none;
+}
+.back__list {
+  flex: 1 1 26rem;
+  min-width: 0;
+  margin: 0;
+  padding-left: 1.4rem;
+  font-size: 1.15em;
+}
+.back__list li + li {
+  margin-top: 0.7rem;
+}
+
+main > section.ways {
+  padding-top: 0;
+}
+.ways__park {
+  padding: clamp(3.5rem, 9vw, 7rem) 0 clamp(10rem, 22vw, 18rem);
+  background: #61a9e2 url("/landing/park.webp") center bottom / cover no-repeat;
+  border-bottom: var(--line) solid var(--ink);
+  text-align: center;
+}
+h2.ways__title {
+  max-width: 11em;
+  margin: 0 auto 1.6rem;
+  font-size: clamp(3rem, 8vw, 7rem);
+  line-height: 0.9;
+}
+.ways__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 1rem 1.2rem;
+}
+.ways__more {
+  padding-top: 1rem;
+}
+.ways__more > p {
+  max-width: var(--jt-measure);
+}
+
+@media (min-width: 760px) {
+  .together__steps,
+  .rewards__list {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@media (min-width: 860px) {
+  .hero--park .hero__split {
+    grid-template-columns: minmax(0, 1fr) 320px;
+    gap: 4rem;
+  }
+}
+@media (max-width: 859px) {
+  .hero__phone {
+    width: min(70%, 260px);
+  }
+  .hero__sticker {
+    right: -1.5rem;
+    width: 110px;
+  }
+}
+@media (max-width: 759px) {
+  .together__step {
+    display: grid;
+    grid-template-columns: 8rem minmax(0, 1fr);
+    gap: 0 1rem;
+    align-items: start;
+  }
+  .together__art {
+    grid-row: 1 / 3;
+  }
+  .together__step-title {
+    margin-top: 0.2rem;
+  }
+}
+@media (max-width: 600px) {
+  .throw__phone {
+    width: min(75%, 260px);
+  }
+  .throw__tok {
+    right: -1rem;
+    font-size: 2rem;
+  }
 }
 
 /* /engine/'s pieces in 3D (public/js/pieces.js): a framed stage, the set chips under it. */

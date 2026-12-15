@@ -1,6 +1,15 @@
 [
   {
     "part": "web",
+    "version": "3.1.27",
+    "date": "2026-12-15",
+    "engine": "3.1.1",
+    "notes": [
+      "The home page at throwingwood.com is new: how to get friends into a game, the throw, chips, emotes and badges, and what's new since you last played."
+    ]
+  },
+  {
+    "part": "web",
     "version": "3.1.26",
     "date": "2026-12-15",
     "engine": "3.1.1",

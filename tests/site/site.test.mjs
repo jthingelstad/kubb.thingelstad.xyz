@@ -66,7 +66,7 @@ import {
   GOLDEN_COUNT,
   PLAYDATE_BUILD,
   PLAY_NOW,
-  REAL,
+  HOME_COUNTS,
   SCENE_TILES,
   appleTvVision,
   iosBeta,
@@ -1186,10 +1186,10 @@ test("/: the one landing page, PLAY NOW its one go button, the web game under #p
   const html = PAGES.find((p) => p.path === "/").render({
     config: { pitchUrl: "wss://x.test" },
   });
-  // the h1 reads "Kubb Throwing Wood", with a space between its two spans
+  // the h1 is the promise, playing together (the marketing design, 2026-12-15)
   assert.match(
     html,
-    /<span class="hero__kubb">Kubb<\/span> <span class="hero__band">Throwing Wood<\/span>/,
+    /<h1 class="hero__title hero__headline">Grab your friends\. Topple the king\.<\/h1>/,
   );
   assert.equal(PLAY_NOW, "?solo=1&play=1");
   const hero = html.slice(0, html.indexOf("</section>"));
@@ -1203,19 +1203,21 @@ test("/: the one landing page, PLAY NOW its one go button, the web game under #p
   assert.ok(hero.includes(storeLink()));
   assert.match(storeLink(), /data-test="app-store"/);
   assert.ok(!html.includes("TestFlight"), "the TestFlight is on /ios/ only");
-  // the sections, in the order that sells the game (2026-12-04)
+  // the sections, in the order that sells the game (2026-12-15): what's new for
+  // players coming back, then the facts, playing together, the throw and the bots,
+  // chips, emotes and badges, the scenes, every screen, what changed, the ways in
   const order = [
-    "Real physics. Real throws. Real pitch.",
-    'id="watch"',
-    'id="play"',
-    "Three ways to start",
-    "Against a bot",
-    "With friends",
-    "Just throw",
-    'id="open-games"',
-    'id="platforms"',
+    'href="#new"',
+    'class="facts"',
+    'id="together"',
+    'id="throw"',
+    'id="rewards"',
     'id="scenes-title"',
-    'id="about-kubb"',
+    'id="platforms"',
+    'id="new"',
+    'id="play"',
+    'id="open-games"',
+    'href="/pitchside/"',
     'data-test="newsletter"',
   ].map((m) => html.indexOf(m));
   assert.ok(
@@ -1922,19 +1924,28 @@ test("security.txt names the support page, never an address, and is current", as
   assert.ok(build.includes("securityTxt(ORIGIN)"), "the build writes it");
 });
 
-// The home page sells the game (Jamie, 2026-12-04): Real physics, Real throws, Real
-// pitch first; every platform; the nine scenes; batons and kubbs, never sticks and blocks.
-test("/: Real physics, Real throws, Real pitch, each pointing at its page", () => {
-  assert.deepEqual(
-    REAL.map((r) => [r.title, r.more[0]]),
-    [
-      ["Real physics", "/engine/"],
-      ["Real throws", "/throw/"],
-      ["Real pitch", "/rules/"],
-    ],
+// The home page sells the game (Jamie, 2026-12-04; the marketing design, 2026-12-15):
+// its numbers come from the files the game reads, and its art is the game's own.
+test("/: chips, emotes and badges, numbers from the game's own files", async () => {
+  const catalog = JSON.parse(
+    await fs.readFile("public/art/emotes/catalog.json", "utf8"),
   );
-  const paths = PAGES.map((p) => p.path);
-  for (const r of REAL) assert.ok(paths.includes(r.more[0]), r.more[0]);
+  const chips = JSON.parse(await fs.readFile("src/chips/chips.json", "utf8"));
+  assert.equal(HOME_COUNTS.emotes, catalog.emotes.length);
+  assert.equal(
+    HOME_COUNTS.freeEmotes,
+    catalog.emotes.filter((e) => e.defaultAvailable).length,
+  );
+  assert.equal(HOME_COUNTS.clubWin, chips.played + chips.win.club);
+  const home = PAGES.find((p) => p.path === "/").render({ config: {} });
+  assert.ok(home.includes(`<h3>${HOME_COUNTS.emotes} emotes</h3>`));
+  assert.ok(home.includes(`>+${HOME_COUNTS.clubWin}<`));
+  // every picture it names is in public/
+  for (const [, src] of home.matchAll(/ src="(\/(?:art|landing)\/[^"]+)"/g))
+    await fs.access(`public${src}`);
+  // the game's home holds signing in; emotes need an account, and the page says so
+  assert.match(home, /<a class="button" href="\/play\/">Sign in<\/a>/);
+  assert.match(home, /Signed in, you can send one back/);
 });
 
 test("/: six platforms; Apple TV and Vision Pro say In beta until each is in the store", () => {

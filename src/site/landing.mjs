@@ -140,106 +140,209 @@ function openGames(pitchUrl, base = "", { quiet = false } = {}) {
     </div>`;
 }
 
-// The ways to start (the 1.0 design's "Three ways to start" and the open games): the
-// home page's #play, and the whole of the game's launcher (/play/, play.throwingwood.com's
-// root). Its links go to the game's host where it is live (config.gameBase).
-function playSection(config = {}) {
-  const base = esc(config.gameBase || "");
-  return `<section class="band band--baton" id="play" aria-labelledby="ways">
-  <div class="frame">
-    <h2 class="display" id="ways">Three ways to start</h2>
-    <ul class="ways__list">
-      <li class="way card">
-        <h3 class="way__title">Against a bot</h3>
-        <p>Play a full match against a bot, at Beginner, Club or Pro, in nine scenes. Try the beach, the campsite or the park, take on a tournament, play on a foam court or in the snow, or choose Black &amp; White, Techno or Mars.</p>
-        <p class="way__go"><a class="button" href="${base}/p/?solo=1" data-pitch="?solo=1">Play a bot</a></p>
-      </li>
-      <li class="way card">
-        <h3 class="way__title">With friends</h3>
-        <p>Start a pitch and send its link. Friends pick a name and a side, up to six a side. Each plays on their own screen. A bot plays any empty side.</p>
-        <p><a class="more" href="/play-together/">Playing with friends</a></p>
-        <p class="way__go"><a class="button" href="${base}/p/?make=1" data-pitch="?make=1" data-start>Start a pitch</a></p>
-      </li>
-      <li class="way card">
-        <h3 class="way__title">Just throw</h3>
-        <p>Throw batons on the practice pitch. Nothing counts.</p>
-        <p class="way__go"><a class="button" href="${base}/practice/">Practice</a></p>
-      </li>
-    </ul>
-    <p class="ways__more">Or sit back and <a href="${base}/p/?watch=1" data-pitch="?watch=1">watch the bots</a> play, match after match. Your name, your throw and the sound are in <a href="${base}/settings/">Settings</a>.</p>
-    ${openGames(config.pitchUrl, base, { quiet: true })}
-    <p class="ways__more">Matches are recorded to help make the game better. Practice is not recorded. The <a href="/privacy/">privacy page</a> says what the game keeps.</p>
-  </div>
-</section>`;
-}
+// The game's own home on the reading pages' links: play.throwingwood.com's root where it
+// is live, else /play/ on this host. Signing in, chips and badges live there.
+const gameHome = (base = "") => (base ? `${base}/` : "/play/");
 
-// The three things that make it kubb and not a dice game (Jamie, 2026-12-04: "The Kubb
-// engine needs to be highlighted with 'Real Physics, Real Throws, Real Pitch' as primary
-// value props"). Every claim is one the engine's pages already make: /engine/ for the
-// checks, /throw/ for the throw, /rules/ and /scenes/ for the pitch.
-export const REAL = [
-  {
-    id: "physics",
-    title: "Real physics",
-    words: [
-      "Every baton and kubb is a solid piece of wood at its real size. The Kubb Engine works out how each one flies, lands, tumbles and knocks into the next.",
-      "It was checked against 150 tournament games scored throw by throw, and against video of real throws.",
-    ],
-    more: ["/engine/", "The Kubb Engine"],
-  },
-  {
-    id: "throws",
-    title: "Real throws",
-    words: [
-      "No dice and no hidden misses. Pull back for distance, let go, and tap on time. What your hand does is what the baton does.",
-      "Easy, Standard or Hard only changes how wide the timing marks are. A good throw is all yours.",
-    ],
-    more: ["/throw/", "How the throw works"],
-  },
-  {
-    id: "pitch",
-    title: "Real pitch",
-    words: [
-      "A full 5 by 8 metre pitch and the U.S. National Kubb Championship rules, from the 2-4-6 opening to the king shot.",
-      "The ground matters too. Sand grabs the wood, snow lets it slide, and on Mars it hangs in the air.",
-    ],
-    more: ["/rules/", "How to play"],
-  },
+// Art the game itself draws, served from public/art/ (src/ui/art-list.json, the emote
+// catalog): an emote's still by its id, a badge by its id and level, a bot by its level.
+const ART = new URL("../../public/art/", import.meta.url);
+const EMOTES = JSON.parse(
+  fs.readFileSync(new URL("emotes/catalog.json", ART), "utf8"),
+).emotes;
+const CHIPS = JSON.parse(
+  fs.readFileSync(new URL("../chips/chips.json", import.meta.url), "utf8"),
+);
+// The page's numbers, from the files the game reads, never typed by hand.
+export const HOME_COUNTS = {
+  emotes: EMOTES.length,
+  freeEmotes: EMOTES.filter((e) => e.defaultAvailable).length,
+  // a match finished and won against the Club Bot
+  clubWin: CHIPS.played + CHIPS.win.club,
+};
+export function emoteArt(id, { cls = "emote" } = {}) {
+  const e = EMOTES.find((x) => x.id === id);
+  if (!e) throw new Error(`no emote ${id}`);
+  return `<img class="${cls}" src="/art/emotes/${esc(e.still)}" width="${e.width}" height="${e.height}" alt="${esc(e.name)} emote" loading="lazy" decoding="async">`;
+}
+const badgeArt = (id, level, name) =>
+  `<img class="rewards__badge" src="/art/badges/${esc(id)}-${esc(level)}-256.png" width="256" height="256" alt="${esc(name)} badge" loading="lazy" decoding="async">`;
+const botArt = (level) =>
+  `<img class="bots__face" src="/art/bots/bot-${esc(level)}-128.png" width="128" height="128" alt="" loading="lazy" decoding="async">`;
+
+const WORDS = [
+  "No",
+  "One",
+  "Two",
+  "Three",
+  "Four",
+  "Five",
+  "Six",
+  "Seven",
+  "Eight",
+  "Nine",
+  "Ten",
+  "Eleven",
+  "Twelve",
 ];
+const countWord = (n) => WORDS[n] ?? String(n);
 
-function realSection() {
-  return `<section class="band band--wood real" aria-labelledby="real">
-  <div class="frame">
-    <h2 class="display" id="real">Real physics. Real throws. Real pitch.</h2>
-    <p class="section__lede">This is kubb the way it is played on grass, not a game of chance with kubb painted on.</p>
-    <ul class="features real__list">
-      ${REAL.map(
-        (r) => `<li class="real__one" id="real-${r.id}">
-        <h3>${esc(r.title)}</h3>
-        ${r.words.map((w) => `<p>${esc(w)}</p>`).join("\n        ")}
-        <p><a class="more" href="${r.more[0]}">${esc(r.more[1])}</a></p>
-      </li>`,
-      ).join("\n      ")}
-    </ul>
+// A screenshot of the game in a phone's frame (public/landing/app-*.webp, captured from
+// the web game at a phone's size).
+const phone = (name, alt, opts = {}) =>
+  `<div class="phone">${img(name, alt, { cls: "phone__shot", ...opts })}</div>`;
+
+// The hero (the marketing design of 2026-12-15, Jamie: "focus on being an amazing
+// marketing professional who's bringing in new users to the game and explain to them
+// why it's worth their time and why it's fun to play together"): the Park scene behind
+// a promise about friends, the game's own home in a phone, PLAY NOW and the store badge.
+// The NEW line points returning players at what changed.
+function hero(base) {
+  return `<section class="hero hero--landing hero--park">
+  <div class="frame hero__inner hero__split">
+    <div class="hero__text">
+      <p class="hero__new"><a href="#new"><span class="hero__new-tag">New</span> Chips, badges and emotes</a></p>
+      <h1 class="hero__title hero__headline">Grab your friends. Topple the king.</h1>
+      <p class="lede hero__lede">Kubb is a Swedish lawn game. Throw wooden batons to knock over the other team’s kubbs, then knock over the king. Play it free in your browser.</p>
+      <div class="actions">
+        <div class="actions__row">
+          ${playNow(base)}
+          ${storeLink()}
+        </div>
+      </div>
+      ${BUILDING}
+    </div>
+    <figure class="hero__phone">
+      ${phone("app-home", "The game’s home on a phone: Hej! Want a game? over the park, with a big PLAY button.", { eager: true })}
+      <span class="hero__sticker">${emoteArt("side-eye-king", { cls: "hero__sticker-art" })}</span>
+    </figure>
   </div>
 </section>`;
 }
 
-// See it play (Jamie, 2026-12-04: "the marketing site would be really better with some
-// of videos of the game"): the highlights of a match against the computer at the
-// Tournament, a fixed file in public/landing/video/ (the highlight reel renderer that
-// made the clips went in web 3.0.24). Only its poster loads until it is played.
-function watchSection() {
-  return `<section class="frame watch" aria-labelledby="watch">
-  <h2 class="display" id="watch">See it play</h2>
-  <p class="section__lede">Half a minute of a match against a bot, every throw worked out by the engine. Each of the nine scenes has its own clip.</p>
-  ${clip("Highlights of a match against a bot in the Tournament scene, about half a minute.", "/landing/video/tournament.mp4")}
-  <p><a class="more" href="/scenes/">Watch all nine scenes</a></p>
+// What a newcomer asks first, in one line each: free, no ads, in the browser, and the
+// other screens (from the store switches).
+function facts(inStore = {}) {
+  const tv = inStore.tv ?? APPLE_TV_IN_STORE;
+  const vision = inStore.vision ?? VISION_IN_STORE;
+  const apps = [
+    "iPhone",
+    "iPad",
+    tv && "Apple TV",
+    vision && "Vision Pro",
+  ].filter(Boolean);
+  const also = `${apps.slice(0, -1).join(", ")} and ${apps.at(-1)}`;
+  return `<section class="facts" aria-label="At a glance">
+  <ul class="frame facts__list">
+    <li>Free</li>
+    <li>No ads</li>
+    <li>Plays in your browser</li>
+    <li><a href="#platforms">Also on ${esc(also)}</a></li>
+  </ul>
+</section>`;
+}
+
+// Playing together, the reason to come: a link, turns, and the emotes that make it a
+// game night. Each step is a real emote's still.
+function together(base) {
+  const steps = [
+    [
+      "group-hug",
+      "1. Send a link",
+      "Make a pitch and text the link to your friends. They tap it and they’re in, on a phone or a laptop.",
+    ],
+    [
+      "timber",
+      "2. Take turns throwing",
+      "Up to six a side, each on their own screen. Short a player? A bot plays the empty side.",
+    ],
+    [
+      "tiny-violin",
+      "3. Talk a little trash",
+      "Missed the king? Expect a Tiny Violin. Signed in, you can send one back while they throw.",
+    ],
+  ];
+  return `<section class="frame together" id="together" aria-labelledby="together-title">
+  <h2 class="display together__title" id="together-title">Game night in three taps</h2>
+  <ol class="together__steps">
+    ${steps
+      .map(
+        ([id, title, words]) => `<li class="together__step">
+      <div class="together__art">${emoteArt(id)}</div>
+      <h3 class="together__step-title">${esc(title)}</h3>
+      <p>${esc(words)}</p>
+    </li>`,
+      )
+      .join("\n    ")}
+  </ol>
+  <p class="together__go"><a class="button" href="${base}/p/?make=1" data-pitch="?make=1" data-start>Make a pitch</a> <a class="more" href="/play-together/">Playing with friends</a></p>
+</section>`;
+}
+
+// The throw and the bots: what you do is what the baton does (the engine's promise, in
+// a player's words), and someone to play when nobody is around.
+function throwSection() {
+  const bots = [
+    ["beginner", "Beginner Bot"],
+    ["club", "Club Bot"],
+    ["pro", "Pro Bot. Good luck."],
+  ];
+  return `<section class="band band--grass throw" id="throw" aria-labelledby="throw-title">
+  <div class="frame throw__inner">
+    <figure class="throw__phone">
+      ${phone("app-throw", "Throwing in practice on a phone: the baton's line down the pitch, the steps THROW, POWER and RELEASE, and the THROW button.")}
+      <span class="throw__tok" aria-hidden="true">TOK!</span>
+    </figure>
+    <div class="throw__text">
+      <h2 class="display throw__title" id="throw-title">Every throw is up to you</h2>
+      <p class="section__lede">Tap THROW, then time your swing. The baton bounces, skids and knocks one kubb into the next, the way real wood does. No dice and no luck, so a win is yours.</p>
+      <ul class="bots">
+        ${bots.map(([level, name]) => `<li class="bots__one">${botArt(level)}<span>${esc(name)}</span></li>`).join("\n        ")}
+      </ul>
+      <p>Nobody around? Play a bot. New to kubb? <a href="/rules/">Read the rules</a>.</p>
+      <p><a class="more" href="/throw/">How the throw works</a> <a class="more" href="/engine/">The Kubb Engine</a></p>
+    </div>
+  </div>
+</section>`;
+}
+
+// Chips, emotes and badges (3.0): the reward for playing and the way to rub it in,
+// never a price list. The numbers come from src/chips/chips.json and the emote catalog.
+function rewards(base) {
+  const emotes = [
+    "king-shot",
+    "on-fire",
+    "chefs-kiss",
+    "crying-baton",
+    "happy-dance",
+    "flag-us",
+  ];
+  return `<section class="frame rewards" id="rewards" aria-labelledby="rewards-title">
+  <h2 class="display rewards__title" id="rewards-title">Every match pays chips</h2>
+  <p class="section__lede rewards__lede">Spend them on emotes. Your best moments earn badges that show on your profile.</p>
+  <ul class="rewards__list">
+    <li class="rewards__one">
+      <div class="rewards__art"><img class="rewards__chip" src="/art/emotes/chips/counter.png" width="72" height="72" alt="" loading="lazy" decoding="async"><span class="rewards__plus">+${HOME_COUNTS.clubWin}</span></div>
+      <h3>Chips</h3>
+      <p>Finish a match, win, beat a harder bot, win again. Chips are earned, never bought.</p>
+    </li>
+    <li class="rewards__one">
+      <div class="rewards__art rewards__emotes">${emotes.map((id) => emoteArt(id, { cls: "rewards__emote" })).join("")}</div>
+      <h3>${HOME_COUNTS.emotes} emotes</h3>
+      <p>Each one moves and plays a sound. ${countWord(HOME_COUNTS.freeEmotes)} are free, and chips unlock the rest.</p>
+    </li>
+    <li class="rewards__one">
+      <div class="rewards__art rewards__badges">${badgeArt("double", "club", "Double")}${badgeArt("comeback", "pro", "Comeback")}${badgeArt("beatPro", "beginner", "Beat the Pro Bot")}</div>
+      <h3>Badges</h3>
+      <p>Your first double, a comeback, the day you beat the Pro Bot.</p>
+    </li>
+  </ul>
+  <p class="rewards__go"><a class="button" href="${esc(gameHome(base))}">Sign in</a> <span>Sign in with your email to keep chips and badges. No password.</span></p>
 </section>`;
 }
 
 // Line drawings of each device, in the ink of the page: drawn here, not pictures of
-// Apple's or Panic's hardware. Decorative (aria-hidden): the card's heading names it.
+// Apple's or Panic's hardware. Decorative (aria-hidden): the item's heading names it.
 const ICON = {
   web: '<rect x="6" y="10" width="52" height="38" rx="4"/><path d="M6 19h52"/><circle cx="12" cy="14.5" r="1.4"/><circle cx="17" cy="14.5" r="1.4"/><path d="M24 54h16M32 48v6"/>',
   iphone:
@@ -252,14 +355,15 @@ const ICON = {
     '<rect x="10" y="10" width="40" height="44" rx="5"/><rect x="16" y="16" width="28" height="18" rx="1"/><path d="M50 26h6v8h-6"/><circle cx="22" cy="44" r="3"/><circle cx="38" cy="44" r="2"/><circle cx="44" cy="40" r="2"/>',
 };
 const icon = (name) =>
-  `<svg class="platform__icon" viewBox="0 0 64 64" width="56" height="56" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">${ICON[name]}</svg>`;
+  `<svg class="platform__icon" viewBox="0 0 64 64" width="48" height="48" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">${ICON[name]}</svg>`;
 
 // Every screen the game is on (Jamie, 2026-12-04: the site "doesn't do an adequate job
-// of showing the different 'platforms' (Web, iPhone, iPad, TV, Vision Pro, Playdate)").
-// Each card says what is true of the build people can get today: the TV's and the
-// headset's words are their App Store listings' (throwingwood-ios docs/store/LISTING.md),
-// and until App Review releases them they say "In beta" and point at /ios/, where the
-// TestFlight is (the TestFlight link itself stays on /ios/ alone).
+// of showing the different 'platforms' (Web, iPhone, iPad, TV, Vision Pro, Playdate)"),
+// led by what matters to a group: one match across any mix of them. Each item says what
+// is true of the build people can get today: the TV's and the headset's words are their
+// App Store listings' (throwingwood-ios docs/store/LISTING.md), and until App Review
+// releases them they say "In beta" and point at /ios/, where the TestFlight is (the
+// TestFlight link itself stays on /ios/ alone). A plain list, no cards (2026-12-15).
 export function platforms(config = {}, inStore = {}) {
   const tv = inStore.tv ?? APPLE_TV_IN_STORE;
   const vision = inStore.vision ?? VISION_IN_STORE;
@@ -272,28 +376,27 @@ export function platforms(config = {}, inStore = {}) {
       id: "web",
       title: "Web",
       words:
-        "Any up-to-date browser on a computer, a phone or a tablet, with a mouse, a finger or the keyboard. Install it from the game's page and it plays offline.",
+        "Any up-to-date browser on a computer, a phone or a tablet. Install it from the game’s page and it plays offline.",
       go: `<a class="button" href="${esc(config.gameBase || "")}/p/?solo=1" data-pitch="?solo=1">Play in your browser</a>`,
     },
     {
       id: "iphone",
       title: "iPhone",
       words:
-        "Throw with your thumb. The app joins the same pitches as a browser, so a phone and a laptop can play one match.",
+        "Throw with your thumb. The app joins the same pitches as a browser.",
       go: storeLink(),
     },
     {
       id: "ipad",
       title: "iPad",
-      words:
-        "The same free app, with more room for the pitch. Play a bot, practice, or play friends online.",
+      words: "The same free app, with more room for the pitch.",
       go: storeLink(),
     },
     {
       id: "tv",
       title: "Apple TV",
       words:
-        "The room's screen for a match. Start a pitch on the TV, everyone throws from their own phone, and the TV shows every throw.",
+        "The room’s screen for a match. Everyone throws from their own phone, and the TV shows every throw.",
       go: status(tv, "/ios/#tv"),
       beta: !tv,
     },
@@ -301,7 +404,7 @@ export function platforms(config = {}, inStore = {}) {
       id: "vision",
       title: "Apple Vision Pro",
       words:
-        "A life-size pitch on your floor, your throwing spot at your feet. Swing underhand and let go. Or play the same match on a table.",
+        "A life-size pitch on your floor, your throwing spot at your feet.",
       go: status(vision, "/ios/#vision"),
       beta: !vision,
     },
@@ -309,19 +412,19 @@ export function platforms(config = {}, inStore = {}) {
       id: "playdate",
       title: "Playdate",
       words:
-        "Where the game began: kubb in black and white on the little yellow handheld, and the crank is your arm. A free test build.",
+        "Where the game began: kubb in black and white, and the crank is your arm. A game of its own.",
       go: `<a class="button" href="/playdate/">The Playdate game</a>`,
     },
   ];
   return `<section class="frame platforms" id="platforms" aria-labelledby="platforms-title">
-  <h2 class="display" id="platforms-title">Play on every screen you have</h2>
-  <p class="section__lede">One game on six kinds of screen. A phone and a browser can play the same match.</p>
+  <h2 class="display platforms__title" id="platforms-title">Phones, laptops and TVs play together</h2>
+  <p class="section__lede">Your iPhone, your cousin’s laptop, the Apple TV in the living room: one match.</p>
   <ul class="platform__list">
     ${list
       .map(
-        (p) => `<li class="card platform" id="on-${p.id}">
+        (p) => `<li class="platform" id="on-${p.id}">
       ${icon(p.id)}
-      <h3 class="card__title">${esc(p.title)}${p.beta ? ` <span class="platform__tag">In beta</span>` : ""}</h3>
+      <h3 class="platform__title">${esc(p.title)}${p.beta ? ` <span class="platform__tag">In beta</span>` : ""}</h3>
       <p>${esc(p.words)}</p>
       <p class="platform__go">${p.go}</p>
     </li>`,
@@ -352,78 +455,96 @@ const sceneAnchor = (name) =>
     .replace(/^-|-$/g, "");
 
 function scenesSection() {
-  return `<section class="band band--baton" aria-labelledby="scenes-title">
+  return `<section class="band band--wood scenes" aria-labelledby="scenes-title">
   <div class="frame">
-    <h2 class="display" id="scenes-title">Nine places to throw</h2>
-    <p class="section__lede">A park, a beach, a campsite at night, a tournament, an indoor court, the snow, and three that could never be real. Each has its own ground, its own kubb set and its own sounds.</p>
+    <div class="scenes__head">
+      <h2 class="display scenes__title" id="scenes-title">Play in the park, or on Mars</h2>
+      <p class="section__lede">Nine places to play, each with its own ground. Sand grabs the wood, snow lets it slide, and on Mars a baton hangs in the air.</p>
+    </div>
     <ul class="scene-grid">
       ${SCENE_TILES.map(
         ([file, name]) =>
           `<li><a class="scene-tile" href="/scenes/#${sceneAnchor(name)}">${img(`scene-${file}`, `The ${name} scene`, { cls: "shot scene-tile__shot" })}<span class="scene-tile__name">${esc(name)}</span></a></li>`,
       ).join("\n      ")}
     </ul>
-    <p><a class="more" href="/scenes/">See all nine scenes</a></p>
   </div>
 </section>`;
 }
 
-// What kubb is and where it comes from, short (Jamie, 2026-12-04: "do some research on
-// Kubb to fill out the context"). Each fact is on /kubb/ with its source.
-function kubbSection() {
-  return `<section class="frame prose kubb-about" aria-labelledby="about-kubb">
-  <h2 class="display" id="about-kubb">The game behind the game</h2>
-  <p>Kubb is a lawn game from Sweden. Two teams throw wooden batons at each other’s kubbs, then at the king in the middle. It is simple enough for a family picnic and deep enough for a tournament.</p>
-  <p>People like to call it Viking chess, and the story goes that the Vikings played it on the island of Gotland. Nobody has found proof of that, but Gotland has held the Kubb World Championship every summer since 1995. In the U.S. the national championship began in Eau Claire, Wisconsin, in 2007 with 15 teams. In 2024 it had 144.</p>
-  <p><a class="more" href="/kubb/">What is kubb?</a> <a class="more" href="/love/">Kubb sites we love</a></p>
-  <p>Playing on real grass? <a class="more" href="/pitchside/">Keep score with Kubb: Pitchside</a> on your iPhone.</p>
+// For players coming back: what changed, in their words, and the way back in. Only what
+// is live (AGENTS.md "Announce nothing that is not live"); What's new has the rest.
+function backSection(base) {
+  return `<section class="band band--ink back" id="new" aria-labelledby="new-title">
+  <div class="frame back__inner">
+    <div class="back__head">
+      <h2 class="display back__title" id="new-title">New since you last played</h2>
+      <p class="back__go"><a class="button" href="${esc(gameHome(base))}">Play</a> <a class="more" href="/changelog/">Everything that’s new</a></p>
+    </div>
+    <ul class="back__list">
+      <li>A new throw: tap THROW, then time the swing.</li>
+      <li>Chips for every match, and emotes to spend them on.</li>
+      <li>Badges to earn, at Beginner, Club and Pro.</li>
+      <li>Your own name, and a name for your pitch.</li>
+    </ul>
+  </div>
 </section>`;
 }
 
-// The home of the game, and since the 1.0 design its one landing page: the web
-// game's page (/web/) is folded in as "Three ways to start" and the open games,
-// under the id `play` that /web/ now redirects to (infra/viewer-request.js). Its job
-// is to sell the game (Jamie, 2026-12-04: "it's job is to sell the game and get people
-// to try it and/or install it"): the hero, then what makes it real, the ways to start,
-// every platform, the scenes, kubb itself and the newsletter. The words are
-// short and plain (Jamie, 2026-11-20: "Keep the language simple and short"), batons and
-// kubbs, never sticks and blocks (Jamie, 2026-12-04). PLAY NOW is the page's one
-// marigold button; every other button is plain.
+// The ways to start (#play, where the header's Play and /web/ land): a bot, a pitch for
+// friends, practice and watching, over the park, then the open games. Its links go to
+// the game's host where it is live (config.gameBase). One go button per page, the
+// hero's PLAY NOW: these are plain.
+function playSection(config = {}) {
+  const base = esc(config.gameBase || "");
+  return `<section class="ways" id="play" aria-labelledby="ways">
+  <div class="ways__park">
+    <div class="frame ways__inner">
+      <h2 class="display ways__title" id="ways">Who’s up for a game tonight?</h2>
+      <ul class="ways__list">
+        <li><a class="button" href="${base}/p/?solo=1" data-pitch="?solo=1">Play a bot</a></li>
+        <li><a class="button" href="${base}/p/?make=1" data-pitch="?make=1" data-start>Start a pitch</a></li>
+        <li><a class="button" href="${base}/practice/">Practice</a></li>
+        <li><a class="button" href="${base}/p/?watch=1" data-pitch="?watch=1">Watch the bots</a></li>
+      </ul>
+    </div>
+  </div>
+  <div class="frame ways__more">
+    ${openGames(config.pitchUrl, base, { quiet: true })}
+    <p>Your name, your throw and the sound are in <a href="${base}/settings/">Settings</a>. Matches are recorded to help make the game better; practice is not. The <a href="/privacy/">privacy page</a> says what the game keeps.</p>
+    <p>Playing on real grass? <a class="more" href="/pitchside/">Keep score with Kubb: Pitchside</a> on your iPhone.</p>
+  </div>
+</section>`;
+}
+
+// The home of the game, and since the 1.0 design its one landing page: the web game's
+// page (/web/) is folded in as #play. Its job is to sell the game to new players and
+// bring back the ones who played before (Jamie, 2026-12-15, after the textbook draft:
+// "focus on being an amazing marketing professional who's bringing in new users to the
+// game and explain to them why it's worth their time and why it's fun to play
+// together"). The order: the hero, the facts, playing together, the throw and the bots,
+// chips, emotes and badges, the scenes, every screen, what's new, the ways to start, the
+// newsletter. The words are short and plain (Jamie, 2026-11-20), batons and kubbs, never
+// sticks and blocks (Jamie, 2026-12-04). PLAY NOW is the page's one marigold button.
 //
 // The newsletter block stays (the owner, 2026-11-21: "Keep the block"), last
-// before the footer, its button plain; the hero points at it too.
+// before the footer.
 function landing({ tinylytics, config = {} }) {
-  const body = `<section class="hero hero--landing">
-  <div class="frame hero__inner hero__split">
-    <div class="hero__text">
-      <h1 class="hero__title"><span class="hero__kubb">Kubb</span> <span class="hero__band">Throwing Wood</span></h1>
-      <p class="lede">Throw batons at the other team’s kubbs. Knock them all down, then topple the king. The lawn game from Sweden that some call Viking chess, with real physics, on every screen you have.</p>
-      <div class="actions">
-        <div class="actions__row">
-          ${playNow(config.gameBase)}
-          ${storeLink()}
-        </div>
-        <p class="actions__note">Free. It runs in your browser, with no sign-up and nothing to download. Also on <a href="#platforms">iPad, Apple TV, Vision Pro and Playdate</a>.</p>
-        <p class="actions__note"><a href="#news">Get the news</a> when there is something new to throw.</p>
-      </div>
-      ${BUILDING}
-    </div>
-    <figure class="hero__shot">
-      ${img("web-hit", "A baton hits a kubb on the far baseline with a TOK! burst and the kubb tips over. The timing bar at the right reads RIGHT ON TIME.", { eager: true })}
-    </figure>
-  </div>
-</section>
-${realSection()}
-${watchSection()}
-${playSection(config)}
-${platforms(config)}
+  const base = esc(config.gameBase || "");
+  const body = `${hero(base)}
+${facts()}
+${together(base)}
+${throwSection()}
+${rewards(base)}
 ${scenesSection()}
-${kubbSection()}
+${platforms(config)}
+${backSection(base)}
+${playSection(config)}
 ${signup({ size: "big" })}`;
   return page({
     path: "/",
     title: SITE_TITLE,
     description:
-      "Kubb, the lawn game, with real physics. Free in your browser, on iPhone and iPad, Apple TV, Apple Vision Pro and Playdate. Play a bot or send friends a link.",
+      "Kubb, the Swedish lawn game, free in your browser. Send friends a link and play together, or play a bot. Also on iPhone, iPad, Apple TV and Apple Vision Pro.",
     body,
     bodyClass: "landing",
     tinylytics,

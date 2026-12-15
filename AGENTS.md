@@ -167,11 +167,15 @@ sentences in player words, no people's names, internal names, Gym numbers or pro
 
 ## The site
 
-`/` is the one landing page and the web game's page, and its job is to sell the game (PLAY
-NOW; Real physics, Real throws, Real pitch; See it play, a clip; `#play`: Play the computer, Start a pitch,
-Practice, Watch the computer, Settings, open games; `#platforms`, the six screens, Apple TV
-and Vision Pro "In beta" until `APPLE_TV_IN_STORE` and `VISION_IN_STORE` say otherwise; the
-nine scenes; kubb itself; the newsletter, which is on every page about the game). It is a reading page, never the game or its lobby (a site check holds that).
+`/` is the one landing page and the web game's page, and its job is to sell the game to new
+players and bring back the ones who played before (the marketing design, 2026-12-15: PLAY
+NOW and the store badge over the Park; the facts; game night in three taps; the throw and
+the bots; chips, emotes and badges, their numbers read from `src/chips/chips.json` and the
+emote catalog; the nine scenes; `#platforms`, the six screens, Apple TV and Vision Pro "In
+beta" until `APPLE_TV_IN_STORE` and `VISION_IN_STORE` say otherwise; `#new`, what changed;
+`#play`: Play a bot, Start a pitch, Practice, Watch the bots, Settings, open games,
+Pitchside; the newsletter, which is on every page about the game). PLAY NOW is its one
+marigold button; every other button is plain. It is a reading page, never the game or its lobby (a site check holds that).
 The other pages: `/ios/`, `/playdate/`, `/engine/`, `/love/`, `/pitchside/` (with its own
 `support/`, `privacy/` and `stats/`), `/rules/`, `/privacy/`, `/support/`, `/changelog/`,
 `/settings/` (`src/site/`). Rules that pages keep:
