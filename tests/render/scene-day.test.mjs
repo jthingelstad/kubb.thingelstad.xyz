@@ -20,9 +20,9 @@ import {
   SCENES,
 } from "../../src/render/scenes.js";
 
-// Re-pinned for web 1.41.5: the king's crown a third shallower (engine 1.13.8).
+// Re-pinned for web 3.1.5: stakes never thinner than 1.5 screen px (not 3 frame px).
 const PINNED =
-  "ad8f47938fc440e84f9b5503d575a05f435ca7495017ec84e37a8f0dec91af63";
+  "cf0d00509f3cd13de7e990a68130ac7b2b215b8dc9b5dc11de1ee8c5e6d9bb8e";
 
 // A context that writes every call and every property set as a line.
 function recorder() {

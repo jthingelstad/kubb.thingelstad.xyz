@@ -50,7 +50,8 @@ export const tune = {
   kidDot: 0.05, // m, the Kid line: short dots
   kidGap: 0.09,
   kidConeX: 2.85, // m from the middle: the Kid line's cones, just off each sideline
-  stakeMinPx: 3, // frame px, the thinnest a stake is drawn
+  stakeMinPx: 1.5, // screen px, the thinnest a stake is drawn (not frame px: a big
+  // window scales the frame up, and far stakes came out fat, web 3.1.5)
   roughFar: 200, // m, how far the ground goes along the view
   // detail by size: a piece's length on screen in CSS px
   grainFrom: 26,
@@ -241,16 +242,16 @@ function polyPath(ctx, flat) {
 
 // Everything about a piece that its pose and kind decide: half extents,
 // the rotation, the eight world corners, its shadow outline on the ground.
-export function solid(item, cam) {
+export function solid(item, cam, k = 1) {
   let [hx, hy, hz] =
     item.kind === "board" || item.kind === "rock" || item.kind === "campfire"
       ? [item.hx, item.hy, item.hz]
       : SIZES[item.kind] || SIZES.kubb;
   if (item.kind === "stake" && cam) {
-    // never thinner than stakeMinPx frame px at its distance
+    // never thinner than stakeMinPx screen px at its distance (k: screen px per frame px)
     const d = depthOf(cam, item.x, item.y, item.z);
     if (d > NEAR) {
-      const minH = (tune.stakeMinPx * d) / (2 * cam.f);
+      const minH = (tune.stakeMinPx * d) / (2 * cam.f * k);
       if (hx < minH) hx = hy = minH;
     }
   }
@@ -1943,11 +1944,11 @@ export function drawWorld(ctx, view, camera, scene) {
   const solids = all.map((it) => {
     // Engine-supplied stakes and fallback stakes both carry their height above the local ground.
     if (terrain && (it.kind === "stake" || it.groundRelative))
-      return solid({ ...it, z: it.z + terrain.height(it.x, it.y) }, cam);
+      return solid({ ...it, z: it.z + terrain.height(it.x, it.y) }, cam, k);
     // The two opposite views see opposite faces of the same cleaved rock.
     if (terrain?.turn && it.kind === "rock")
-      return solid({ ...it, qw: 0, qz: 1 }, cam);
-    return solid(it, cam);
+      return solid({ ...it, qw: 0, qz: 1 }, cam, k);
+    return solid(it, cam, k);
   });
 
   if (fire) solids.push(solid(fire, cam));
