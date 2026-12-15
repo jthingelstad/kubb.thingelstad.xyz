@@ -308,8 +308,13 @@ export function Locker({
             {chips ? (
               <Art
                 cls="lk-locker-day"
-                make={() => chipsSection(chips, { badgeName })}
-                keys={[chips]}
+                make={() =>
+                  chipsSection(chips, {
+                    badgeName,
+                    emoteName: (id) => model.cat?.byId.get(id)?.name,
+                  })
+                }
+                keys={[chips, model.cat]}
               />
             ) : null}
             <BigButton

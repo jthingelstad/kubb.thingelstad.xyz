@@ -4,7 +4,8 @@
 // earn nothing until midnight in the player's zone), the run of wins, and the newest
 // payments with what each was for.
 //
-//   chipsSection(answer, { badgeName })   the section, from account/chips's answer
+//   chipsSection(answer, { badgeName, emoteName })
+//                                         the section, from account/chips's answer
 //   chipsPartsLine(parts)                 "10 played + 10 win + 6 standing + 5 streak",
 //                                         "+ 7 beta bonus" for a TestFlight build's match
 import { h } from "./dom.js";
@@ -40,6 +41,9 @@ export const CHIPS_TEXT = {
   won: (who) => `Won against ${who}`,
   lost: (who) => `Played ${who}`,
   badge: (name, level) => `${name} badge, ${level}`,
+  bought: (name) => `Bought ${name}`,
+  earned: (n) => `+${count(n)}`,
+  spent: (n) => `\u2212${count(n)}`,
   empty: "Play a match to earn your first chips.",
   kubbs: (left, of) => `${left} of ${of} kubbs standing`,
 };
@@ -57,13 +61,16 @@ export function chipsPartsLine(parts) {
   return bits.join(" + ");
 }
 
-function paymentRow(p, badgeName) {
+function paymentRow(p, badgeName, emoteName) {
   let name;
   let line = "";
   if (p.kind === "match") {
     const who = OPPONENT[p.opponent] ?? OPPONENT.beginner;
     name = p.won ? T.won(who) : T.lost(who);
     line = chipsPartsLine(p.parts);
+  } else if (p.kind === "emote") {
+    // a purchase in the Shop: the amount is negative (backend/api/API.md "Chips")
+    name = T.bought(emoteName(p.emote) ?? "an emote");
   } else {
     const level = LEVEL_NAMES[p.level] ?? String(p.level ?? "");
     name = T.badge(badgeName(p.badge) ?? String(p.badge ?? ""), level);
@@ -78,7 +85,9 @@ function paymentRow(p, badgeName) {
         h(
           "span.you-row-top",
           h("span.you-person-name", name),
-          h("span.chips-plus", `+${count(p.amount)}`),
+          (p.amount ?? 0) < 0
+            ? h("span.chips-plus.chips-minus", T.spent(-p.amount))
+            : h("span.chips-plus", T.earned(p.amount)),
         ),
         line ? h("span.you-row-line", line) : null,
       ),
@@ -86,7 +95,10 @@ function paymentRow(p, badgeName) {
   );
 }
 
-export function chipsSection(answer, { badgeName = () => null } = {}) {
+export function chipsSection(
+  answer,
+  { badgeName = () => null, emoteName = () => null } = {},
+) {
   const of = Number.isInteger(answer?.today?.of) ? answer.today.of : 5;
   const paid = Math.min(of, Math.max(0, answer?.today?.paid ?? 0));
   const left = of - paid;
@@ -130,7 +142,7 @@ export function chipsSection(answer, { badgeName = () => null } = {}) {
     recent.length
       ? h(
           "ul.you-rows",
-          recent.map((p) => paymentRow(p, badgeName)),
+          recent.map((p) => paymentRow(p, badgeName, emoteName)),
         )
       : h("p.you-empty", T.empty),
   );
