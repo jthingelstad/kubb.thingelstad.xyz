@@ -18,7 +18,7 @@ import {
   ghostTune,
 } from "../render/throw-hud.js";
 import { GROUND } from "../render/palette.js";
-import { sweepFor } from "../game/timed.js";
+import { descentFor, sweepFor } from "../game/timed.js";
 import { prefs } from "../game/prefs.js";
 import { nextControl } from "./cards.js";
 
@@ -67,9 +67,10 @@ export const HOWTO_BANDS = {
 };
 
 // The part of the ghost's timeline (ghostAt) a step plays, in seconds: [from, to].
-// It plays that span, holds its last frame a moment, and starts again.
-export function ghostWindow(part, st, sweep) {
-  const T = ghostTimes(st, sweep);
+// It plays that span, holds its last frame a moment, and starts again. sweep and descent
+// are the throw level's (Standard's descent when none is given).
+export function ghostWindow(part, st, sweep, descent) {
+  const T = ghostTimes(st, sweep, descent);
   if (part === "throw") return [0, T.thrown + 0.35];
   if (part === "power") return [ghostTune.in - 0.1, T.power + 0.15];
   if (part === "tap")
@@ -83,8 +84,8 @@ export const FINGER_BESIDE = 36; // px: the fingertip outside the bar, on touch
 export const HOLD = 0.6; // s: the step's last frame, before it plays again
 
 // The ghost's time for a step `t` seconds after it opened.
-export function ghostTime(part, t, st, sweep) {
-  const [a, b] = ghostWindow(part, st, sweep);
+export function ghostTime(part, t, st, sweep, descent) {
+  const [a, b] = ghostWindow(part, st, sweep, descent);
   if (part === "all") return a + (t % (b - a));
   const u = t % (b - a + HOLD);
   return Math.min(b, a + u);
@@ -119,13 +120,14 @@ export function howtoGeometry({ width, height }, st, side, touch) {
 // The picture: the pitch's green with the game's heads-up bar and its ghost on it,
 // drawn by the game's own drawThrowGhost (render/throw-hud.js). box: { width, height }
 // in css px; side: Throw side; bands: the player's (Game.throwBands); level: the Throw
-// setting, for the sweep.
+// setting, for the sweep and the descent.
 export function drawHowto(
   ctx,
   { part, t, box, side = "right", touch = false, bands = null, level, reduced },
 ) {
   const st = { ...HOWTO_BANDS, ...(bands ?? {}) };
   const sweep = sweepFor(level);
+  const descent = descentFor(level);
   const { width, height } = box;
   ctx.clearRect(0, 0, width, height);
   ctx.fillStyle = GROUND.grass.pitch;
@@ -149,16 +151,16 @@ export function drawHowto(
     return;
   }
   const time = reduced
-    ? stillTime(part, st, sweep)
-    : ghostTime(part, t, st, sweep);
-  const f = ghostAt(time, st, sweep);
+    ? stillTime(part, st, sweep, descent)
+    : ghostTime(part, t, st, sweep, descent);
+  const f = ghostAt(time, st, sweep, { descent });
   // the ghost's own fainter look is for over a match; here it is the picture
   drawThrowGhost(ctx, g, st, f, { alpha: 1 / ghostTune.alpha, width, beside });
 }
 
 // The stills: THROW's press, the ring in the stripes, and the tap at the mark.
-function stillTime(part, st, sweep) {
-  const T = ghostTimes(st, sweep);
+function stillTime(part, st, sweep, descent) {
+  const T = ghostTimes(st, sweep, descent);
   if (part === "throw") return T.thrown - 0.05;
   if (part === "power") return T.power - 0.01;
   return T.release - 0.01;

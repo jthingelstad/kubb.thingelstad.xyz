@@ -19,11 +19,14 @@
 // negative, the forward swing positive.
 
 export const timedTune = {
-  // The sweep through the release, degrees a second: one tempo for every throw level
-  // (the owner, 2026-12-04: "One tempo, the band changes"); Easy and Hard differ only in
-  // the engine's bars. Sized in the Gym: 400 lands the reference rows of
-  // docs/reference/PLAY.md at timing sds of 25 / 45 / 90 ms.
-  sweep: { easy: 400, standard: 400, hard: 400 },
+  // The sweep through the release, degrees a second, by throw level. Standard's 400 was
+  // sized in the Gym: it lands the reference rows of docs/reference/PLAY.md at timing sds
+  // of 25 / 45 / 90 ms. Easy is slower (Jamie, 2026-12-14: "the diff between easy and
+  // standard should be the speed of the throw with easy slower. And then standard to hard
+  // should be the targets are smaller"): a tap's timing error times the ring's speed is
+  // its error in degrees, so Easy's 0.6 makes the same hand 0.6 as far off, on Standard's
+  // bars since engine 3.1.1. Hard keeps Standard's tempo and has the engine's smaller bars.
+  sweep: { easy: 240, standard: 400, hard: 400 },
   pullPerUnit: 400, // backswing degrees per short screen edge of pull
   maxBack: 175,
   minBack: 20, // a smaller pull lets the piece down instead of swinging
@@ -35,11 +38,15 @@ export const timedTune = {
   // (Jamie, 2026-12-14: "one even speed".) The Gym's speed (docs/CLIENT.md "The throw"):
   // web 3.1.10 matched it to the forward sweep's 400, and taps that fast missed the
   // stripes (Jamie: "now the throw is way too fast. I can't get a decent throw off").
-  descent: 90,
+  // By throw level as the sweep is: Easy's drops at the same 0.6.
+  descent: { easy: 54, standard: 90, hard: 90 },
 };
 
 export const sweepFor = (level) =>
   timedTune.sweep[level] ?? timedTune.sweep.standard;
+
+export const descentFor = (level) =>
+  timedTune.descent[level] ?? timedTune.descent.standard;
 
 export function beginTimed(y, t, unit, level) {
   return {
@@ -61,21 +68,28 @@ export function beginDescent(t, level) {
     back: 0,
     phase: "descent",
     sweep: sweepFor(level),
+    descent: descentFor(level),
     swingAt: null,
   };
 }
 
+// The descent's speed (degrees a second) of a stroke made by beginDescent, or of
+// { descent } (the ghost's); Standard's when it has none.
+const descentOf = (stroke) => stroke?.descent ?? descentFor();
+
 // How far back the descending ring is at time t (degrees), held to maxBack.
 export function descentBack(stroke, t) {
-  const { descent, maxBack } = timedTune;
-  return Math.min(maxBack, descent * Math.max(0, t - stroke.t0));
+  return Math.min(
+    timedTune.maxBack,
+    descentOf(stroke) * Math.max(0, t - stroke.t0),
+  );
 }
 
 // The time from THROW to the bottom of the descent (s).
-export const descentTime = () => timedTune.maxBack / timedTune.descent;
+export const descentTime = (stroke) => timedTune.maxBack / descentOf(stroke);
 
 // The time from THROW at which the descent is `back` degrees down (s).
-export const descentAt = (back) => back / timedTune.descent;
+export const descentAt = (back, stroke) => back / descentOf(stroke);
 
 // POWER: the tap's depth is the backswing and the forward swing starts from it at
 // once, as letting go of a pull of that depth does. A tap above minBack lets the
@@ -120,7 +134,7 @@ export function timedArm(stroke, t) {
 // (the throw is let down; timedLateWhy says which).
 export const timedLate = (stroke, t) =>
   (stroke.phase === "swing" && timedArm(stroke, t) > timedTune.cap) ||
-  (stroke.phase === "descent" && t - stroke.t0 >= descentTime());
+  (stroke.phase === "descent" && t - stroke.t0 >= descentTime(stroke));
 
 export const timedLateWhy = (stroke) =>
   stroke.phase === "descent" ? "deep" : "late";

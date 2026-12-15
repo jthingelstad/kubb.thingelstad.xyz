@@ -384,7 +384,7 @@ backswing error and the stripes could not be hit (Jamie: "way too fast"), so 3.1
 on 90°/s. Where an untapped
 swing is let down ("TOO LATE"). The next tap is POWER (`powerTap`): its depth is
 the backswing, exactly what a pull to that depth was, and the forward swing starts from it
-at the throw's tempo (400°/s), so the release tap and everything after it (`timedRelease`,
+at the throw's tempo (400°/s; Easy's slower, below), so the release tap and everything after it (`timedRelease`,
 `timedSamples`) is the pull's, byte for byte: the engine and the live check are unchanged
 and no golden hash moves (`tests/game/timed-power.test.mjs`). A tap above `minBack` is too
 early and lets the throw down. Space is pressed three times, and so is the button.
@@ -421,6 +421,28 @@ speed is the backswing error. The Gym check below (the engine's session, n 300 a
 level's base and field rates inside docs/reference/PLAY.md while making power a skill of
 its own, where a faster ring dropped beginners and clubs below it.
 
+**Easy swings slower, Hard has smaller targets (web 3.1.17, engine 3.1.1).** Jamie,
+2026-12-14: "the diff between easy and standard should be the speed of the throw with easy
+slower. And then standard to hard should be the targets are smaller." `timedTune.sweep` and
+`timedTune.descent` are by throw level: Easy 240 and 54°/s, Standard and Hard 400 and 90°/s
+(`sweepFor`, `descentFor`). `beginDescent` keeps the level's descent on the stroke, so
+`descentBack`, `descentTime`, `descentAt` and `timedLate` follow the stroke's own speed, and
+the ghost (`ghostAt`'s `descent`, HOW TO THROW) shows the player's own tempo. Engine 3.1.1
+gives Easy Standard's bars and gains (it had bars 2.5 times as wide); Hard keeps its narrower
+release bar. A tap's timing error times the ring's speed is its error in degrees, so Easy at
+0.6 of the speed is a hand 0.6 as loose on Standard's bars. The engine's meter probe
+(`lua5.4 tools/meterprobe.lua --n 400 --ranges 4,6,8 --parts hand --meter standard --hands
+2,1.4,1.2,1`, a lone field kubb felled at 4 / 6 / 8 m) puts a beginner's hand (x2) at 55 /
+21 / 14% on Standard; at 0.7 of the speed (x1.4) 69 / 30 / 17%, at 0.6 (x1.2) 71 / 38 / 21%,
+at 0.5 (x1) 76 / 50 / 26%, against PLAY.md's club row 72 / 48 / 27. 0.6 makes Easy clearly
+easier (a beginner near club at 4 m, between beginner and club farther out) while the ring
+still reaches 130° of backswing in about 2.4 s; 0.5 would match club everywhere but takes
+3.9 s to the bottom. The probe scales the recorded pull's misses, an approximation of a
+slower ring's; the timed-power probe above was not rerun. Settings' note says it in a line
+(`THROW_NOTE`: "Easy swings slower. Hard has smaller targets."). A match on an older engine
+(3.1.0 and before, kept for mixed pitches and replays) still has Easy's wide bars, so there
+Easy is both wider and slower.
+
 | Throw (engine 3.1.0, n 300)                            | Level    | Pull: hits | Timed: hits | Power off by (pull → timed) |
 | ------------------------------------------------------ | -------- | ---------- | ----------- | --------------------------- |
 | A lone field kubb at 4 m                               | Pro      | 91%        | 91%         | 1.1° → 2.3°                 |
@@ -452,8 +474,8 @@ The close drive does not change: at 1 m the bar is wide and a hard tap only adds
 **One throw since web 1.26.0** (the owner, 2026-12-03 and 12-04, after he and Tyler played
 it: the timed release everywhere; Clock, Linear and Direct are gone from Settings). Pull
 back for distance, let go to start the swing, tap to release: `src/game/timed.js` turns
-the three into the engine's ordinary touch samples (`timedSamples`, one tempo of
-400°/s for every throw level; the level only widens or narrows the engine's bars), so the
+the three into the engine's ordinary touch samples (`timedSamples`, at the throw level's
+tempo since 3.1.17, above; one tempo of 400°/s for every level before it), so the
 engine is unchanged and the live check believes it. The display is a light heads-up bar
 on the linear meter's geometry (`src/render/throw-hud.js`, "Think more like a heads up
 display, something that's kind of transparent and light that appears when you start
