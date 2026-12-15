@@ -266,3 +266,50 @@ browserTest(
     }
   },
 );
+
+// The other side's resignation taken on our turn: it waits for their turn while our
+// batons play out. Before web 3.1.22 the wait ended the resignation at once while our
+// throw was still being computed: the throw was cut, its action lost, and the next
+// frame (no aim from an engine already past the turn) stopped the page in drawAim.
+browserTest(
+  "the other side resigns on our turn: our batons still throw, no page error",
+  async () => {
+    const page = await open(env, "/p/abcdefgh?solo=1&nohowto=1");
+    try {
+      await page.click("[data-test=start]");
+      await waitPhase(page, "aim", 10000);
+      const r = await page.evaluate(() => window.__kubb.game.resign("B"));
+      assert.notEqual(r?.ok, false, "the resignation is taken");
+      // two batons out (a swing the dial lets go by is swung again)
+      for (let thrown = 0, tries = 0; thrown < 2 && tries < 6; tries++) {
+        await waitPhase(page, "aim", 10000);
+        await page.waitForFunction(
+          () => window.__kubb.game.out?.dial?.phase === "idle",
+          null,
+          { timeout: 5000 },
+        );
+        await throwOnce(page);
+        const played = await waitPhase(page, "play", 3000).then(
+          () => true,
+          () => false,
+        );
+        assert.deepEqual(pageErrors(page), [], "no page error while aiming");
+        if (!played) continue;
+        await page.evaluate(() => window.__kubb.game.skip());
+        thrown++;
+      }
+      // the turn over, the resignation is taken: A wins, and every throw is in the
+      // trail (a throw in flight is never cut by it)
+      await overSoon(page);
+      assert.equal(
+        await page.evaluate(() => window.__kubb.game.need?.winner?.winner),
+        "A",
+      );
+      const held = await trailHolds(page);
+      assert.deepEqual(held.bad, [], "every action ends on its own hash");
+      assert.deepEqual(pageErrors(page), []);
+    } finally {
+      await page.context().close();
+    }
+  },
+);

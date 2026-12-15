@@ -112,3 +112,43 @@ test("each place draws its tail in the emote's tier's outline", async () => {
     globalThis.Image = wasImage;
   }
 });
+
+// The far place keeps below the header and its pills (web 3.1.22: on a phone on its
+// side the sender's name sat over the THROW TO GO line), when there is room below.
+test("the far place plays below the header when it would land on it", () => {
+  const rect = (left, top, right, bottom) => ({
+    left,
+    top,
+    right,
+    bottom,
+    width: right - left,
+    height: bottom - top,
+  });
+  const fit = (far, rail, screen) => {
+    const box = { style: {}, getBoundingClientRect: () => far };
+    const root = {
+      getBoundingClientRect: () => screen,
+      querySelectorAll: (sel) =>
+        sel === ".hud-rail" ? [{ getBoundingClientRect: () => rail }] : [],
+    };
+    EmotePlaces.prototype.fit.call({ el: { parentNode: root } }, "far", box);
+    return box.style;
+  };
+  const phoneSide = rect(0, 0, 750, 342);
+  // over the pills: moved to just below them
+  assert.equal(
+    fit(rect(293, 84, 457, 208), rect(76, 10, 448, 107), phoneSide).top,
+    "113px",
+  );
+  // clear of the header already: where it always plays
+  assert.equal(
+    fit(rect(113, 207, 277, 331), rect(12, 10, 378, 107), rect(0, 0, 390, 664))
+      .top,
+    "",
+  );
+  // no room below: where it always plays
+  assert.equal(
+    fit(rect(293, 84, 457, 208), rect(76, 10, 448, 220), phoneSide).top,
+    "",
+  );
+});
