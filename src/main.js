@@ -104,6 +104,7 @@ import { startSocial, socialReady, socialOn } from "./net/social.js";
 import { accountApi } from "./net/account.js";
 import { badgesApi, knownFrom, momentSelf } from "./net/badges.js";
 import { chipsApi, chipsShown } from "./net/chips.js";
+import { matchPayment } from "./ui/end-chips.jsx";
 import { emotesApi, emotesBought, emotesFavSaved } from "./net/emotes.js";
 import {
   badgesOnCard,
@@ -1480,13 +1481,8 @@ function startSolo(
       return;
     }
     if (!chipsShown(answer, socialOn("chips"))) return;
-    // the newest ledger row, if it is a match's paid since this one ended (a few
-    // seconds of clock between this device and the api): a match that paid nothing
-    // (a resigning loser, today's five down) writes no row, so an older payment is
-    // never taken for this one
-    const newest = answer.recent?.[0];
-    const paid =
-      newest?.kind === "match" && newest.at >= since - 5_000 ? newest : null;
+    // this match's payment, past newer badge payments (end-chips.jsx matchPayment)
+    const paid = matchPayment(answer.recent, since);
     // nothing paid (today's five are down): no row
     if (!(paid?.amount > 0)) return;
     extras.chips = { amount: paid.amount, balance: answer.balance ?? 0 };
