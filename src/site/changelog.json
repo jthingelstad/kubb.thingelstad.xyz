@@ -1,6 +1,15 @@
 [
   {
     "part": "web",
+    "version": "3.1.7",
+    "date": "2026-12-14",
+    "engine": "3.1.0",
+    "notes": [
+      "Matches played on a TestFlight build of the app now earn 20% more chips. Your chips list shows it as a beta bonus."
+    ]
+  },
+  {
+    "part": "web",
     "version": "3.1.5",
     "date": "2026-12-14",
     "engine": "3.1.0",
