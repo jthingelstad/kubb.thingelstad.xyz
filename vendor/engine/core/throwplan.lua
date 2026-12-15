@@ -327,9 +327,9 @@ plan.LEVELS = { "beginner", "club", "pro" }
 -- proportion, and past the edge that plus pullPerDeg a degree (plan.releasePull). A thrown
 -- kubb takes the same pull (kubbPull past the bar; none on a meter without it) and an
 -- error inside a bar counts kubbInGain of itself (a baton's inGain). Three player levels
--- (a person's `throw`: easy, standard, hard; docs/SESSION.md) are three meters that
--- differ in their bars only: an easier one makes a good throw easier to make and never
--- makes one fail.
+-- (a person's `throw`: easy, standard, hard; docs/SESSION.md) are three meters. Since
+-- 3.1.1 easy's is standard's (a client swings Easy slower) and hard's bars are narrower;
+-- a meter never makes a good throw fail.
 -- plan.tune.meter names the meter the session uses by default. (The Kid meter, 0.15.0 to
 -- 2.1.0, went with Kid mode in 2.1.1: docs/notes/kid-mode.md.)
 plan.meters = {
@@ -360,22 +360,19 @@ plan.meters = {
 	},
 	-- the player levels (1.3.0): a person's `throw`, easy and hard beside standard. The
 	-- same honest rules (no nerves, the release's pull, a kubb's), only the bars differ:
-	-- easy's wider, so a good swing is easier to make, hard's narrower; inside both bars
-	-- and steady a throw goes where aimed at every level. Set with tools/meterprobe.lua
-	-- (--meter easy|hard): on easy a newcomer's hand (the recorded misses x2) fells about
-	-- as the club rows say; on hard a master's (x0.5) about as pro's, the recorded hand
-	-- under club's (docs/notes/throw.md "The honest meter")
-	-- easy: bars two and a half times standard's at 8 m (5 / 12), and an error inside them
-	-- counting less (inGain 0.04, kubbInGain 0.12: standard's over 2.5), so the most an
-	-- error inside a bar moves the throw is about standard's and a swing inside both still
-	-- goes where aimed (at standard's gains a steady drill inside these bars landed within
-	-- 0.3 m only 61% of the time)
+	-- hard's narrower; inside both bars and steady a throw goes where aimed at every level.
+	-- easy: standard's bars and gains (3.1.1; Jamie, 2026-12-14: "the diff between easy and
+	-- standard should be the speed of the throw with easy slower. And then standard to hard
+	-- should be the targets are smaller"). A client swings Easy's timed release slower, so
+	-- the same timing error is a smaller error in degrees; the meter is standard's. From
+	-- 1.3.0 to 3.1 easy's bars were two and a half times standard's at 8 m (5 / 12), with
+	-- inGain 0.04 and kubbInGain 0.12 (docs/notes/throw.md "The honest meter")
 	easy = {
-		powerHalf8 = 5, releaseHalf8 = 12, widen = 0.45, nearM = 3, farM = 10, narrowMin = 0.5,
+		powerHalf8 = 2, releaseHalf8 = 5, widen = 0.45, nearM = 3, farM = 10, narrowMin = 0.5,
 		kubbPower = 1, kubbRelease = 1,
-		inGain = 0.04, pullPerDeg = 0.25, shakeIn = 0.1, shakeGain = 0.75, overGain = 0.75,
+		inGain = 0.1, pullPerDeg = 0.25, shakeIn = 0.1, shakeGain = 0.75, overGain = 0.75,
 		nervesDeg = 0, nervesLen = 0, tumbleTurns = 0.50, tumbleSd = 0,
-		edgeM = 0.035, kubbPull = 0.15, kubbInGain = 0.12,
+		edgeM = 0.035, kubbPull = 0.15, kubbInGain = 0.3,
 		square = 1,
 	},
 	-- hard: standard's power bar (2 at 8 m: the floor the meter keeps so a bar stays usable
