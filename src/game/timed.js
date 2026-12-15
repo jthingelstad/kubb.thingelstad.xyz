@@ -32,9 +32,10 @@ export const timedTune = {
   hz: 120, // synthesized samples a second
   // The timed power (beginDescent, powerTap): the backswing's own descent from the THROW
   // tap, at one even speed from 6 o'clock to maxBack, where an untapped swing is let down.
-  // The forward sweep's speed (Jamie, 2026-12-14: "one even speed", then "it should be the
-  // same speed as the forward swing").
-  descent: 400,
+  // (Jamie, 2026-12-14: "one even speed".) The Gym's speed (docs/CLIENT.md "The throw"):
+  // web 3.1.10 matched it to the forward sweep's 400, and taps that fast missed the
+  // stripes (Jamie: "now the throw is way too fast. I can't get a decent throw off").
+  descent: 90,
 };
 
 export const sweepFor = (level) =>
