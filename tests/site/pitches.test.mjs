@@ -647,7 +647,27 @@ test("the site api Web Function keeps the site api function's limits", () => {
   const { NODE_OPTIONS, ...env } =
     R.SiteApiFunction.Properties.Environment.Variables;
   assert.equal(NODE_OPTIONS, "--enable-source-maps");
-  assert.deepEqual(service.EnvironmentVariables, env);
+  // a Web Function refuses an empty variable: the reel names are left out when empty,
+  // which the api reads the same as empty
+  const unwrap = (value) =>
+    value?.["Fn::If"]?.[2]?.Ref === "AWS::NoValue" ? value["Fn::If"][1] : value;
+  assert.deepEqual(
+    Object.fromEntries(
+      Object.entries(service.EnvironmentVariables).map(([k, v]) => [
+        k,
+        unwrap(v),
+      ]),
+    ),
+    env,
+  );
+  assert.deepEqual(
+    service.EnvironmentVariables.REELS_FUNCTION["Fn::If"][0],
+    "HasReels",
+  );
+  assert.deepEqual(
+    service.EnvironmentVariables.REEL_ENGINES["Fn::If"][0],
+    "HasReelEngines",
+  );
   assert.equal(service.EnvironmentVariables.API_ROUTES, "site");
   assert.equal(service.EnvironmentVariables.ORIGIN_GATE, "on");
   assert.equal(service.TimeoutSeconds, R.SiteApiFunction.Properties.Timeout);
