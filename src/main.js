@@ -1464,7 +1464,7 @@ function startSolo(
             ];
             card.setBadges(...extras.badges);
             // the chips this match paid, once the api has kept the match's record
-            // (the MEnd board): the newest payment, a match's, made since it ended
+            // (the MEnd board): the newest payment, if a match's made since it ended
             recorded.then((ok) => ok && chipsOnCard(card, extras, overAt));
           },
         );
@@ -1480,9 +1480,13 @@ function startSolo(
       return;
     }
     if (!chipsShown(answer, socialOn("chips"))) return;
-    const paid = (answer.recent ?? []).find(
-      (p) => p?.kind === "match" && p.at >= since - 60_000,
-    );
+    // the newest ledger row, if it is a match's paid since this one ended (a few
+    // seconds of clock between this device and the api): a match that paid nothing
+    // (a resigning loser, today's five down) writes no row, so an older payment is
+    // never taken for this one
+    const newest = answer.recent?.[0];
+    const paid =
+      newest?.kind === "match" && newest.at >= since - 5_000 ? newest : null;
     // nothing paid (today's five are down): no row
     if (!(paid?.amount > 0)) return;
     extras.chips = { amount: paid.amount, balance: answer.balance ?? 0 };

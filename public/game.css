@@ -1347,6 +1347,11 @@ html.look-on #ui:has(> .tray:not([hidden])) > .emote-bar {
   right: calc(var(--safe-right) + 12px + var(--look-r));
   top: calc(var(--safe-top) + 10px);
 }
+/* a phone on its side: the strip reaches over SKIP's corner, so SKIP (and the
+   computer's bar) stands under the strip's right end (layout.js skipPlace) */
+.skip-under .skip-btn {
+  top: var(--skip-y);
+}
 /* the computer's turn (solo): its speed and skip, in SKIP's place */
 .cpu-bar {
   display: flex;

@@ -191,6 +191,7 @@ picture to `drawThrowGhost` call for call, and the meter's drawing is gone from 
 | `src/game/game.js`                                                                           | `Game`: the loop, input, playback, the raise and punishment scenes, framing. The seam.                                                                                                                                                                       |
 | `src/game/hud.js`                                                                            | `Hud`: the rail (who throws, what, the counts), the verdict flag and chips, the rest distance, SLOW MOTION and WATCH, the advantage, the tray's place, the stand-ins.                                                                                        |
 | `src/game/look-parts.jsx`                                                                    | The throw's steps (THROW, POWER, RELEASE) and the hint of the throw tray and the rail, Preact components `hud.js` places and renders (web 3.1.3).                                                                                                            |
+| `src/ui/end-chips.jsx`                                                                       | The end card's chips row (what the match paid and the balance), a Preact component `end-card.js` puts in through the bridge (web 3.1.3).                                                                                                                     |
 | `src/game/tray.js`                                                                           | The tray (the 1.0 design): ARC, TILT/SPIN and STAND as plates of one size, opened one at a time; their words and pictures (pure, `tests/game/tray.test.mjs`).                                                                                                |
 | `src/game/plan-sliders.js`                                                                   | The plan's ARC and TILT/SPIN sliders (`PlanSlider`, DOM) and their scales and words (pure, `tests/game/plan-sliders.test.mjs`).                                                                                                                              |
 | `src/game/layout.js`                                                                         | Pure: where the dial (or the linear meter), the tray, the header and the minimap go, the tall-canvas framing (`worldFit`, `stillFit`, `panFor`), and the wide view's box (`wideBox`).                                                                        |
@@ -650,7 +651,9 @@ GTray). `layout.js` `layoutFor` has every place, `hud.js` draws the parts, `game
   (236 on a phone), top to bottom (`L.rail`): the steps at its top, the bar in the middle,
   and at its foot the hint over ARC, TILT and the emote button. The minimap stands at the
   pitch's top left, the strip beside it, the verdict in the strip's row, or at the
-  pitch's foot where the rail leaves that row too narrow (a phone on its side).
+  pitch's foot where the rail leaves that row too narrow (a phone on its side). There
+  the corner's plates (practice, the watch view) stand under the strip at its left and
+  SKIP under its right end (`layout.js` `cornerRow`, `skipPlace`).
 - **The hint** (`hintFor`): one or two words for what to do now, THROW, POWER or RELEASE
   from the throw's own state (`Game.throwStep`, the timed backswing's stroke: its descent
   is POWER, its sweep RELEASE), TOO LATE or TOO EARLY after a stroke that missed

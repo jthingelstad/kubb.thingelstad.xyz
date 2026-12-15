@@ -26,6 +26,8 @@
 import { h, button } from "./dom.js";
 import { faceImg, badgeImg } from "./art.js";
 import { LEVEL_NAMES } from "../net/badges.js";
+import { element } from "./preact/bridge.js";
+import { EndChips, CHIPS_TEXT } from "./end-chips.jsx";
 
 export const END_TEXT = {
   youWin: "You win!",
@@ -42,8 +44,8 @@ export const END_TEXT = {
   replay: "REPLAY",
   again: "PLAY AGAIN",
   you: "You",
-  chips: (n) => `+${Number(n || 0).toLocaleString("en-US")} chips`,
-  balance: (n) => Number(n || 0).toLocaleString("en-US"),
+  chips: CHIPS_TEXT.paid,
+  balance: CHIPS_TEXT.balance,
   onTurn: (t) => ` on turn ${t}.`,
   left: (who, n) => `${who} had ${n} ${n === 1 ? "kubb" : "kubbs"} left.`,
 };
@@ -109,8 +111,6 @@ function personEl(who, test) {
   );
 }
 
-const CHIP_ART = "/art/emotes/chips/counter.png";
-
 export function endCard({
   need,
   me = null,
@@ -165,7 +165,9 @@ export function endCard({
       (sides?.[s] ?? []).map((p, i) => personEl(p, `end-player-${s}${i + 1}`)),
     ),
   );
-  const chips = h("div.end-chips", { hidden: true, "data-test": "end-chips" });
+  // the chips row, a Preact component (end-chips.jsx), hidden until setChips
+  const chipsV = element(EndChips, { paid: null });
+  const chips = chipsV.el;
   const badges = h("div.end-badges", {
     hidden: true,
     "data-test": "end-badges",
@@ -243,25 +245,7 @@ export function endCard({
     },
     // the chips this game paid you, and the balance after (the MEnd board)
     setChips({ amount = 0, balance = 0 } = {}) {
-      chips.replaceChildren(
-        h("img.end-chip-art", {
-          src: CHIP_ART,
-          alt: "",
-          width: 40,
-          height: 40,
-        }),
-        h(
-          "b.end-chips-paid",
-          { "data-test": "end-chips-paid" },
-          T.chips(amount),
-        ),
-        h(
-          "span.end-chips-balance",
-          { "data-test": "end-chips-balance" },
-          T.balance(balance),
-        ),
-      );
-      chips.hidden = false;
+      chipsV.update({ paid: { amount, balance } });
     },
     // the badge levels this game earned you, in one row: a coin, its name and level;
     // a tap opens the badge (open(id))

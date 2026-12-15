@@ -246,6 +246,19 @@ export function cornerRow(L) {
   return { x, y: h.y, width: w, height: tune.railH };
 }
 
+// Where SKIP (and the computer's speed and skip in its place) stands on a wide
+// screen: its top right corner beside the rail, or, where the strip reaches over that
+// corner (a phone on its side: the rail leaves the strip's row no room), under the
+// strip's right end. { under, y } (y the CSS px of its top when under), or null upright.
+export function skipPlace(L) {
+  if (!L?.header || L.tall) return null;
+  const t = tune;
+  const h = L.header;
+  const under =
+    h.x + h.width + t.headerGap + t.skipW > L.pitch.x1 - t.plateEdge;
+  return { under, y: under ? h.y + h.height + t.mapGap : null };
+}
+
 // The frame x the view should centre on to keep frame x `fx` in sight with
 // `room` frame px to spare (a tall canvas; 200 elsewhere).
 export function panFor(W, H, fx, room = 40) {
