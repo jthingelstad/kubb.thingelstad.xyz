@@ -90,8 +90,8 @@ test("a pitch's refusals say the States board's lines", () => {
 test("the rest of the Words board: SIT OUT, REPLAY, PLAY AGAIN, STOP THE BOTS, JOIN", () => {
   const src = (f) =>
     readFileSync(new URL(`../../src/${f}`, import.meta.url), "utf8");
-  const lobby = src("ui/lobby.js");
-  assert.ok(lobby.includes('button("SIT OUT"'));
+  const lobby = src("ui/lobby.js") + src("ui/lobby-words.js");
+  assert.ok(src("ui/lobby-words.js").includes('sitOut: "SIT OUT"'));
   assert.ok(!lobby.includes('"WATCH INSTEAD"'));
   assert.ok(!lobby.includes('"WATCH THE LAST MATCH"'));
   assert.ok(!src("ui/watching.js").includes('"WATCH THE LAST MATCH"'));

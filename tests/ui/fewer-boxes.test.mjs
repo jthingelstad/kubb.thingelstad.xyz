@@ -1,7 +1,7 @@
 // Fewer boxes (the canvas's "Decided, 9 Dec"; web 1.53.0): outlines are for things you
 // can press. A group is rows with hairlines between them, or a band, never a card
-// inside a card: the lobby's teams and rows, the profile, Playing now and the watch
-// card. This reads public/game.css and holds the parts that are not pressed to no
+// inside a card: the lobby's sides (web 3.1.3: one box of seats, as the canvas's
+// LWait board draws it), the profile, Playing now and the watch card. This reads public/game.css and holds the parts that are not pressed to no
 // outline.
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -36,8 +36,8 @@ const OUTLINE =
 
 test("what you don't press has no outline", () => {
   for (const sel of [
-    ".team",
-    ".card .team-head",
+    ".lb-side",
+    ".lb-pill",
     ".you.boxed",
     ".tag",
     ".seat-kid",
@@ -45,7 +45,6 @@ test("what you don't press has no outline", () => {
     ".account-king",
     ".find-row",
     ".lobby-options",
-    ".lobby .start-row",
   ]) {
     const found = rules(sel);
     assert.ok(found.length, `${sel} is in game.css`);

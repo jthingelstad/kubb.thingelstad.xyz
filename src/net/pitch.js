@@ -27,11 +27,10 @@ import {
 import { apiCall } from "./api.js";
 import { listQuery, readList } from "./pitch-list.js";
 import { goneCard } from "../ui/gone-pitch.js";
-import { openPlayerSheet } from "../ui/player-sheet.js";
+import { cardLine, openPlayerSheet } from "../ui/player-sheet.js";
 import { openPlayer } from "../ui/you.js";
 import { accountApi } from "./account.js";
 import { openPitchCard } from "../ui/pitch-card.js";
-import { personSheet, botSheet, sceneSheet } from "../ui/lobby-sheets.js";
 import { kingChoices } from "../ui/king-picker.js";
 import { AimSender, AimBuffer, aimTune } from "./aim.js";
 import {
@@ -46,6 +45,7 @@ import {
   seriesOf,
   cleanOptions,
   setTeamName,
+  setSides,
   optionsOf,
   LEVELS,
   sideOf,
@@ -87,11 +87,12 @@ import {
   senderMay,
 } from "./seats.js";
 import { Lobby, SEAT_SAYS, LEVEL_WORD, LOBBY_TEXT } from "../ui/lobby.js";
+import { shuffled } from "../ui/lobby-words.js";
 import { welcomeCard, firstVisit, openJoinCode } from "../ui/welcome.js";
 import { pinGate } from "../ui/pin.js";
 import { openSharePitch, pinInHash } from "../ui/share-pitch.js";
 import { makePitchCard } from "../ui/make-pitch.js";
-import { SCENE_TEXT } from "../ui/scene-tiles.js";
+import { SCENE_TEXT, openScenePicker } from "../ui/scene-tiles.js";
 import { WatchCard } from "../ui/watching.js";
 import { WatchView } from "../ui/watch-view.js";
 import { END_TEXT } from "../ui/end-card.js";
@@ -590,8 +591,16 @@ export class Pitch {
             team: (side) => this.pickTeam(side),
             addComputer: (side, level) => this.addSeat(side, level),
             seatLevel: (id, level) => this.seatLevel(id, level),
-            // the host's MOVE TO TEAM on a player's sheet (the LobbySheets board)
+            // the host's MOVE TO on a player's card (the LSeatPerson board)
             moveMember: (id, side) => this.moveMember(id, side),
+            // VIEW PROFILE on a player's card
+            view: (id) => this.viewPlayer(id),
+            // READY on everyone's but the host's (me.ready, PROTOCOL.md "me")
+            ready: (on) => this.setReady(on),
+            // the host's Shuffle teams and Sides (the LMenu and LOptions boards)
+            shuffle: () => this.shuffleTeams(),
+            sides: (n) => this.setSides(n),
+            mute: (id, on) => this.setMuted(id, on),
             // the head's picture: the pitch's card (src/ui/pitch-card.js)
             pitchCard: () => this.openCard(),
             root: () => this.ui,
@@ -703,8 +712,7 @@ export class Pitch {
     clearTimeout(this.stuckTimer);
     this.closePinGate();
     const room = this.room;
-    if (this.lobby.note.textContent.startsWith("Still trying"))
-      this.lobby.say("");
+    if (this.lobby.noteText?.startsWith("Still trying")) this.lobby.say("");
     // An empty live pitch may still have a kept replay from an earlier game.
     if (room.v === 0 && !room.match) {
       // a finished pitch left empty for 30 days is wiped while the api keeps its
@@ -1240,20 +1248,8 @@ export class Pitch {
     return this.faceOf(actor);
   }
 
-  // A player's sheet (src/ui/player-sheet.js, the Player board): a member's card (their
-  // whole profile behind VIEW PROFILE), a guest's, or a bot seat's. Everything on it is
-  // what the pitch already shows of them (PROTOCOL.md 3b).
-  openPlayer(
-    id,
-    {
-      side = null,
-      level = null,
-      lobby = false,
-      host = null,
-      page = false,
-    } = {},
-  ) {
-    this.playerSheet?.close();
+  // the avatars' scene names, asked of the engine once
+  kingNamesOf() {
     this.kingNames ??= (() => {
       try {
         return kingChoices(this.game.engine);
@@ -1261,6 +1257,15 @@ export class Pitch {
         return [];
       }
     })();
+    return this.kingNames;
+  }
+
+  // A player's sheet (src/ui/player-sheet.js, the Player board): a member's card (their
+  // whole profile behind VIEW PROFILE), a guest's, or a bot seat's. Everything on it is
+  // what the pitch already shows of them (PROTOCOL.md 3b).
+  openPlayer(id, { side = null, level = null, page = false } = {}) {
+    this.playerSheet?.close();
+    this.kingNamesOf();
     let list = null;
     try {
       list = this.game.engine.call("badges.list", {});
@@ -1273,7 +1278,7 @@ export class Pitch {
     const team = side === "A" || side === "B" ? side : null;
     let who;
     if (isSeat(id)) who = { kind: "bot", level: level ?? "club", team };
-    else if (lobby && !this.pitches)
+    else if (!this.pitches)
       who = { kind: "plain", name: this.lobbyNameOf(id), team };
     else {
       const card = cardOf(this.room?.members.find((m) => m.id === id));
@@ -1307,39 +1312,6 @@ export class Pitch {
             set: (on) => (on ? this.muted.add(id) : this.muted.delete(id)),
           }
         : null;
-    // the lobby's own sheet (the LobbySheets board): the host's band under it, the
-    // whole profile behind VIEW PROFILE
-    if (lobby && who.kind !== "bot") {
-      this.playerSheet = personSheet(this.ui, {
-        who,
-        list,
-        sceneNames: this.kingNames,
-        mute,
-        host,
-        // their Player page from their tag (the 3.0 polish's Identity board); a card
-        // with no tag, the profile from the card as before
-        view: () =>
-          (this.playerSheet =
-            who.card?.tag && this.finding?.lookup
-              ? openPlayer(this.ui, {
-                  tag: who.card.tag,
-                  api: this.finding,
-                  game: this.game,
-                })
-              : openPlayerSheet(this.ui, {
-                  who,
-                  list,
-                  sceneNames: this.kingNames,
-                  mute,
-                  start: "full",
-                })),
-      });
-      return this.playerSheet;
-    }
-    if (lobby) {
-      this.playerSheet = botSheet(this.ui, { level: who.level });
-      return this.playerSheet;
-    }
     this.playerSheet = openPlayerSheet(this.ui, {
       who,
       list,
@@ -1404,6 +1376,14 @@ export class Pitch {
       house,
       card: !!rec && !quick && rec.faded == null,
       signedIn: !!this.signedIn || !!this.cardName,
+      // the PIN's digits, to its owner only (the menu shows them, never changes them)
+      pinCode:
+        !house && !quick && rec?.mine === true
+          ? (rec?.pinCode ?? this.pinDigits ?? null)
+          : !house && !quick && this.room?.isHost?.()
+            ? (this.pinDigits ?? null)
+            : null,
+      maker: rec?.maker?.name ?? null,
     };
   }
 
@@ -1456,38 +1436,117 @@ export class Pitch {
     if (!this.owned || this.mode !== "lobby" || this.room?.doc?.started) return;
     // the Pickers board's Change scene: a tap picks (the pitch behind shows it), DONE
     // keeps it, the scrim or Escape puts it back
-    const sheet = sceneSheet(this.ui, {
+    const pick = async (v) => {
+      if (v == null) {
+        this.lobby?.showScene?.();
+        return;
+      }
+      if (v === value) return;
+      const name = choices.find(([c]) => c === v)?.[1] ?? v;
+      try {
+        const rec = await this.finding.setScene(this.code, v);
+        this.owned = { scene: rec?.scene ?? v };
+        this.room?.askRecord?.();
+        this.lobby?.say(SCENE_TEXT.changed(name));
+      } catch (err) {
+        this.lobby?.showScene?.();
+        this.lobby?.say(
+          err?.code === "not-owner"
+            ? SCENE_TEXT.changeNotOwner
+            : SCENE_TEXT.changeFailed,
+        );
+        if (err?.code === "not-owner" || err?.code === "faded") {
+          this.owned = null;
+          this.renderLobby();
+        }
+      }
+    };
+    const sheet = openScenePicker(this.ui, {
       choices,
       value,
       game: this.game,
-      preview: (v) => this.game.showScene?.(v),
-      pick: async (v) => {
-        if (v == null) {
-          this.lobby?.showScene?.();
-          return;
-        }
-        if (v === value) return;
-        const name = choices.find(([c]) => c === v)?.[1] ?? v;
-        try {
-          const rec = await this.finding.setScene(this.code, v);
-          this.owned = { scene: rec?.scene ?? v };
-          this.room?.askRecord?.();
-          this.lobby?.say(SCENE_TEXT.changed(name));
-        } catch (err) {
-          this.lobby?.showScene?.();
-          this.lobby?.say(
-            err?.code === "not-owner"
-              ? SCENE_TEXT.changeNotOwner
-              : SCENE_TEXT.changeFailed,
-          );
-          if (err?.code === "not-owner" || err?.code === "faded") {
-            this.owned = null;
-            this.renderLobby();
-          }
-        }
+      go: () => SCENE_TEXT.done,
+      test: "lobby-scene-picker",
+      onPreview: (v) => this.game.showScene?.(v),
+      onPick: (v) => pick(v),
+      onClose: (ok) => {
+        if (!ok) pick(null);
       },
     });
     this.lobby?.sheet?.(sheet);
+  }
+
+  // VIEW PROFILE on a player's card in the lobby: their Player page from their tag (the
+  // Identity board), else the profile from their card, or a guest's plain sheet.
+  viewPlayer(id) {
+    if (!id || isSeat(id)) return null;
+    const card = cardOf(this.room?.members.find((m) => m.id === id));
+    const sheet =
+      card?.tag && id !== this.you && this.finding?.lookup
+        ? openPlayer(this.ui, {
+            tag: card.tag,
+            api: this.finding,
+            game: this.game,
+          })
+        : this.openPlayer(id, {
+            side: this.room?.doc ? sideOf(this.room.doc, id) : null,
+          });
+    this.playerSheet = sheet;
+    this.lobby?.sheet?.(sheet);
+    return sheet;
+  }
+
+  // READY (the LGuest board): a member's own `me.ready`, which the pitch server merges
+  // and relays as it does any field of `me` (PROTOCOL.md "me"); the host's lobby shows
+  // it on the seat. Nothing waits on it: the host still starts the game. Off again when
+  // the match starts or the member leaves their seat.
+  setReady(on) {
+    if (!this.room || this.mode !== "lobby") return;
+    const now = !!this.room.me?.ready;
+    if (!!on === now) return;
+    this.room.setMe({ ready: on ? true : null });
+    this.renderLobby();
+  }
+
+  // MUTE HOLLERS on a player's card: on this screen only
+  setMuted(id, on) {
+    this.muted ??= new Set();
+    if (on) this.muted.add(id);
+    else this.muted.delete(id);
+    this.renderLobby();
+  }
+
+  // The host's Sides (the LOptions board): how many seats each side shows, 1, 2, 3 or
+  // 6, kept as the document's own top-level `sides` (src/net/lobby.js setSides). Open
+  // seats on a side someone sits on keep PLAY off until they are filled.
+  async setSides(n) {
+    if (!this.room?.isHost() || this.mode !== "lobby") return;
+    await this.write((d) => setSides(d, n));
+    this.renderLobby();
+  }
+
+  // The host's Shuffle teams (the LMenu board): the same people and bots dealt to the
+  // two sides at random, each side keeping its size, through the engine's reducers.
+  async shuffleTeams() {
+    if (!this.room?.isHost() || this.mode !== "lobby") return;
+    const r = await this.write((doc) => {
+      const l = lobbyOf(doc);
+      const to = shuffled(l.teams);
+      let d = doc;
+      // everyone off, then the bots to their places, then the people after them
+      for (const id of [...l.teams.A, ...l.teams.B])
+        if (!isSeat(id)) d = joinTeam(d, id, null) ?? d;
+      for (const side of ["A", "B"])
+        to[side].forEach((id, i) => {
+          if (isSeat(id)) d = moveComputer(d, id, side, i) ?? d;
+        });
+      for (const side of ["A", "B"])
+        for (const id of to[side])
+          if (!isSeat(id)) d = joinTeam(d, id, side) ?? d;
+      return d === doc ? undefined : d;
+    });
+    if (r) this.lobby.announce(LOBBY_TEXT.shuffled);
+    this.renderLobby();
   }
 
   // The host's MOVE TO TEAM on a player's sheet: that member to the other side, as their
@@ -2596,11 +2655,14 @@ export class Pitch {
       // 2.1: the others' cards and the bot mark (socialOn("pitches"))
       bots: !!this.pitches,
       cardOf: this.pitches ? (id) => this.cardShown(id) : null,
+      // a card's line on its seat card: "Beach king · Göteborg, Sweden"
+      cardLine: this.pitches
+        ? (card) => cardLine(card, this.kingNamesOf())
+        : null,
       // the picture before each name (3.0): a card's avatar, a guest's grey mark
       faceOf: this.pitches ? (id) => this.faceOf(id) : null,
-      // a name opens that player's sheet (the Player board); with social pitches off it
-      // is the name alone, so the host can still move or remove a player
-      player: (id, o) => this.openPlayer(id, { ...o, lobby: true }),
+      // MUTE HOLLERS on a player's card, while hollers show (never with emotes)
+      mutedOf: this.hollersShown() ? (id) => !!this.muted?.has(id) : null,
       // the next match's engine: its options are the rows (the computer's level on 0.9)
       engine: this.roomEngine().engine,
       // the owner may change the scene between games (3.0, server 32)
@@ -3308,6 +3370,8 @@ export class Pitch {
     }
     this.newLog(n, h, meta);
     this.takeFaces(doc.match);
+    // READY is for one game: off again as it starts
+    if (this.room?.me?.ready) this.room.setMe({ ready: null });
     this.enterMatch({
       ...doc.match,
       n,
