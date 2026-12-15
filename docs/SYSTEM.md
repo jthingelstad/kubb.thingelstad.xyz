@@ -243,7 +243,7 @@ The aim, the meter, the verdict, the hand-off and the computer's turn (the build
 items 5 to 10 and 13). `src/game/layout.js` (`layoutFor`, `barParts`, `railParts`,
 `headerBox`, `minimapBox`) has every number; `tests/game/layout.test.mjs` pins them.
 
-- **Match screens** (web 3.1.4; the new look's boards; `layout.js` `tune`, `barParts`,
+- **Match screens** (web 3.1.5; the new look's boards; `layout.js` `tune`, `barParts`,
   `railParts`, `game.css` "the look"):
   - **Score strip**: at 10 px under the safe top and 12 px in, 372 px wide on a wide
     screen (the safe width less MENU upright); faces 40 px with a 3 px ring in the team's

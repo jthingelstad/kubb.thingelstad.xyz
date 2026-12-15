@@ -205,7 +205,7 @@ browserTest(
       assert.deepEqual(m.short, []);
       assert.equal(m.go, 1);
       await page.keyboard.press("Escape");
-      // the end card (the MEnd board, web 3.1.4): PLAY AGAIN the go and first, across,
+      // the end card (the MEnd board, web 3.1.5): PLAY AGAIN the go and first, across,
       // REPLAY and SHARE under it; the pitch undimmed, so the header and MENU stay
       await page.evaluate(() => window.__kubb.game.resign("A"));
       await page.waitForSelector("[data-test=winner]");
