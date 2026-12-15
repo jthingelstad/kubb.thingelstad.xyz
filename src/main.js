@@ -106,7 +106,13 @@ import { accountApi } from "./net/account.js";
 import { badgesApi, knownFrom, momentSelf } from "./net/badges.js";
 import { chipsApi, chipsShown } from "./net/chips.js";
 import { matchPayment } from "./ui/end-chips.jsx";
-import { emotesApi, emotesBought, emotesFavSaved } from "./net/emotes.js";
+import {
+  emoteCatalog,
+  emotesApi,
+  emotesBought,
+  emotesFavSaved,
+} from "./net/emotes.js";
+import { preloadGame } from "./net/preload.js";
 import {
   badgesOnCard,
   engineHasBadges,
@@ -170,6 +176,13 @@ if (config.mode === "home") {
     /* unavailable */
   }
 }
+// What a match needs of the emotes, fetched now with the opening's progress line, the
+// rest on Wi-Fi behind (src/net/preload.js). Never in the embed, which keeps nothing.
+if (config.mode !== "embed")
+  preloadGame({
+    catalog: emoteCatalog(),
+    sound: !prefs.get("muted", false),
+  }).catch(() => {});
 // On play.throwingwood.com, the first time: the settings this browser kept on
 // throwingwood.com (src/net/handoff.js), before anything here reads them. Never in
 // another site's frame (the embed keeps nothing).

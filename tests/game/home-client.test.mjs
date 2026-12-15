@@ -615,7 +615,17 @@ test("cold home plays once over a working list and fades the whole frame", async
     // the list loads behind PLAY, the first tab
     await page.getByText("Kelp Cove").first().waitFor({ state: "attached" });
     assert.ok(asked.length);
-    const check = await intro.evaluate((el) => {
+    // the preload's line under the words fills; the fade waits for it (src/net/preload.js)
+    await page
+      .locator("dialog.opening i b")
+      .waitFor({ state: "attached", timeout: 2000 });
+    const leaving = page.locator("dialog.opening.leaving");
+    await leaving.waitFor({ timeout: 9000 });
+    assert.equal(
+      await page.evaluate(() => window.__kubbPreload?.finished),
+      true,
+    );
+    const check = await leaving.evaluate((el) => {
       const animation = el.getAnimations()[0];
       const frames = animation.effect.getKeyframes();
       return [

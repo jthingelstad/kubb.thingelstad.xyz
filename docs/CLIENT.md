@@ -2394,7 +2394,9 @@ host alone is the app; throwingwood.com's reading pages are not.
   says so; the Backyard still plays.
 - **The worker** (`src/sw/service-worker.js`, written to `dist/sw.js` by the build with
   its `BUILD` filled in by `swSource`): one cache per build, `kubb-<version>`, where the
-  version hashes every page and file it caches. Install fetches the four pages
+  version hashes every page and file it caches, beside one that outlives builds,
+  `emotes-v1`, for the emotes' content-addressed art (docs/EMOTES.md "Kept on the
+  device"). Install fetches the four pages
   (`precachePages`) and every file they load (`precacheFiles`: the client, its CSS, the
   neighbours' worker, the wasm, each carried engine's Lua bundle, the styles, fonts,
   sounds, icons, the home's scripts and the 28 avatars at 128 px, about 350 KB of

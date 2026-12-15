@@ -7660,8 +7660,28 @@ dialog.opening {
   visibility: visible;
   animation: opening-arrive 0.4s ease-out;
 }
-.opening.playing {
-  animation: opening-fade 0.3s ease-in-out 2.65s forwards;
+.opening.leaving {
+  animation: opening-fade 0.3s ease-in-out forwards;
+}
+/* the game's preload (src/net/preload.js), a thin line under the words */
+.opening i {
+  position: absolute;
+  top: calc(52.6% + clamp(28px, 4.6dvh, 48px));
+  left: 50%;
+  translate: -50% 0;
+  width: min(44vw, 220px);
+  height: 3px;
+  border-radius: 2px;
+  overflow: hidden;
+  background: rgb(33 26 18 / 0.16);
+}
+.opening i b {
+  display: block;
+  height: 100%;
+  background: var(--ink);
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 0.2s linear;
 }
 @keyframes opening-arrive {
   from {

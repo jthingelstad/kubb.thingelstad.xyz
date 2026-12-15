@@ -47,7 +47,10 @@ test("the installed game: offline play, the pitch's message, a new build's cache
         timeout: 30000,
       },
     );
-    const first = await page.evaluate(() => caches.keys());
+    // one build's cache, beside the emotes' lasting one (src/net/preload.js)
+    const first = await page.evaluate(async () =>
+      (await caches.keys()).filter((k) => k.startsWith("kubb-")),
+    );
     assert.equal(first.length, 1);
     assert.match(first[0], /^kubb-[0-9a-f]{16}$/);
     const sw = await fs.readFile(`${env.root}/sw.js`, "utf8");
@@ -203,7 +206,19 @@ test("a new build's worker takes over and the older cache goes", async () => {
         timeout: 30000,
       },
     );
-    const [before] = await page.evaluate(() => caches.keys());
+    const [before] = await page.evaluate(async () =>
+      (await caches.keys()).filter((k) => k.startsWith("kubb-")),
+    );
+    // an emote's still, kept in the lasting cache, which a deploy leaves alone
+    const still = await page.evaluate(async () => {
+      const cat = await (await fetch("/art/emotes/catalog.json")).json();
+      const url = new URL(
+        cat.emotes[0].still,
+        location.origin + "/art/emotes/",
+      );
+      await fetch(url);
+      return url.pathname;
+    });
     // a deploy: the same files, a new worker
     const file = `${env.root}/sw.js`;
     const sw = await fs.readFile(file, "utf8");
@@ -217,13 +232,20 @@ test("a new build's worker takes over and the older cache goes", async () => {
     });
     await page.waitForFunction(
       async () => {
-        const keys = await caches.keys();
+        const keys = (await caches.keys()).filter((k) => k.startsWith("kubb-"));
         return keys.length === 1 && keys[0] === "kubb-0000000000000002";
       },
       null,
       { timeout: 30000, polling: 250 },
     );
     assert.notEqual(before, "kubb-0000000000000002");
+    assert.ok(
+      await page.evaluate(
+        async (path) => !!(await (await caches.open("emotes-v1")).match(path)),
+        still,
+      ),
+      "the emotes' art outlives the deploy",
+    );
     await ctx.close();
   } finally {
     await env.close();
