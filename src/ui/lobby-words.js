@@ -1,4 +1,4 @@
-// The lobby's words and the plain rules behind its seats (web 3.1.3, the redesign's
+// The lobby's words and the plain rules behind its seats (web 3.1.4, the redesign's
 // "A pitch with friends" boards LWait to LGuest and LTablet; docs/MULTIPLAYER.md "The
 // lobby"). The screen is src/ui/lobby.jsx; the Lobby class Pitch drives is
 // src/ui/lobby.js. Everything here is plain data and functions, so the node tests and

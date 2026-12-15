@@ -217,8 +217,8 @@ picture to `drawThrowGhost` call for call, and the meter's drawing is gone from 
 | `src/ui/look/settings.jsx`                                                                   | Settings from the gear (`openSettingsTab`).                                                                                                                                                                                                                  |
 | `src/net/pitch-list.js`                                                                      | Pick a pitch's pure half: the list query, reading the answer, a row's title, line and action, the one field, the empty and count words.                                                                                                                      |
 | `src/ui/backyard.js`, `src/game/backyard.js`                                                 | The Backyard lobby and its sheets; the lineup of you and bots, kept with the solo options and turned into the match's teams.                                                                                                                                 |
-| `src/ui/lobby.js`                                                                            | `Lobby`: the shared pitch's lobby card (the 3.0 polish: head, you, team boxes, Watching, This game).                                                                                                                                                         |
-| `src/ui/lobby-sheets.js`                                                                     | The lobby's sheets and pickers: a player, a bot, who is watching, Add a bot, Change scene.                                                                                                                                                                   |
+| `src/ui/lobby.js`                                                                            | `Lobby`: the shared pitch's lobby (web 3.1.4): reads the pitch into one view, runs its cards' actions.                                                                                                                                                       |
+| `src/ui/lobby.jsx`, `lobby-words.js`                                                         | The lobby's screen (seats under Us and Them, PLAY or READY, the seat, menu and options cards); its words and seat rules.                                                                                                                                     |
 | `src/ui/watching.js`                                                                         | `WatchCard`: an observer's card between matches, in place of the lobby (docs/OBSERVER.md).                                                                                                                                                                   |
 | `src/ui/watch-view.js`                                                                       | `WatchView` (WIDE VIEW or THROWER'S VIEW, MENU's View, V) and `CamBar` (the hint, RESET VIEW) for anyone watching.                                                                                                                                           |
 | `src/render/freecam.js`                                                                      | The free camera's orbit and its limits (pure, docs/OBSERVER.md).                                                                                                                                                                                             |
@@ -1498,9 +1498,9 @@ with its `#` and a page shows it as it comes; an address carries the 8 character
 (`src/net/tags.js`, which writes out the engine's `names.tagRules`).
 
 - **The tag line** (`src/ui/tag-line.js`): small under a name, with COPY. On your
-  profile in Settings (`account.tag`), the lobby's player sheet (the card's `t`), the
-  lobby under the pitch's name (the document's `pitchTag`, `pitchTagRow`), the pitch's card (`pitch.tag`; a Quick Pitch has none), each line of THIS PITCH'S GAMES and
-  the replay's bar (the replay answer's `tag`; never in an embed).
+  profile in Settings (`account.tag`), the pitch's card (`pitch.tag`; a Quick Pitch has none), each line of THIS PITCH'S GAMES and
+  the replay's bar (the replay answer's `tag`; never in an embed). The lobby shows a
+  player's tag in their card's line and the pitch's in its head (web 3.1.4), without COPY.
 - **`/t/<TAG>`** (`src/ui/tag-page.js`, served from `/tag/index.html` by the viewer
   request function, a game page on play.): GET `tag/<TAG>`, then the player (name,
   avatar, country, badges, the pitches they play on most), the pitch (its card, JOIN to
@@ -1908,8 +1908,8 @@ convention; `src/replay/games.js`). A fragment never reaches a server, so a game
 previews as the pitch; the page opens game n's replay once the lobby is up
 (`Pitch.openHashGame`), and the embed takes `/e/<code>#<n>` the same way.
 
-- **The lobby and the watch card** list the pitch's games once it has two, in place of
-  WATCH THE LAST MATCH: "Game 2 · Lucky Larch won · 18 turns" with WATCH and SHARE (its
+- **The lobby's pitch menu** (its Last game row, GAMES) **and the watch card** list the
+  pitch's games once it has two, in place of WATCH THE LAST MATCH: "Game 2 · Lucky Larch won · 18 turns" with WATCH and SHARE (its
   link) each (`src/ui/games-list.js`). A game's replay carries its own link, embed and
   score sheet.
 - **Your games** (web 3.0.4, the 3.0 polish's Games board; `src/ui/your-games.js`,

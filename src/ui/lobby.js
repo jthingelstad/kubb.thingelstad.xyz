@@ -1,6 +1,6 @@
 // The lobby on a pitch link (docs/MULTIPLAYER.md "The lobby"), as the redesign's "A pitch
 // with friends" boards draw it (LWait, LSeatOpen, LSeatPerson, LSeatBot, LMenu, LOptions,
-// LGuest, LTablet; web 3.1.3). One thing to do, PLAY (READY for everyone but the host),
+// LGuest, LTablet; web 3.1.4). One thing to do, PLAY (READY for everyone but the host),
 // and the seats, Us and Them, that a tap fills. Everything else is in a card: a seat's
 // (invite, sit, add a bot; a player's profile, MOVE, REMOVE; a bot's level), the pitch
 // menu (Share, Options, Change scene, PIN, Shuffle teams, the last game) and the game's
