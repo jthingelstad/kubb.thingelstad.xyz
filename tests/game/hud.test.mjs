@@ -148,7 +148,7 @@ test("the minimap's spoken summary: the kubbs standing by team, the target", () 
   assert.equal(mapSummary({ need: null }), "Map of the pitch.");
 });
 
-// The hint in the throw tray or the rail (web 3.1.5): one or two words from the timed
+// The hint in the throw tray or the rail (web 3.1.6): one or two words from the timed
 // throw's state, gold while POWER and RELEASE run.
 test("hintFor: the tray's words from the throw's step", () => {
   const me = { mayAct: true, aiming: true };
