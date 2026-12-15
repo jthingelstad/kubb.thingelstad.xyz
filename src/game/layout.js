@@ -59,7 +59,7 @@ export const tune = {
   linearH: 0.47,
   linearHMin: 390,
   linearHMax: 450,
-  // The match screens (the new look, web 3.1.5; the MReady and WPower boards). A
+  // The match screens (the new look, web 3.1.6; the MReady and WPower boards). A
   // tall screen has the throw tray, a dark bar barH tall over the safe bottom: ARC
   // and TILT as two small plates (plateW by plateH), the hint (THROW, POWER,
   // RELEASE ...) and the emote button. A wide one has the rail, railW at the
@@ -377,7 +377,7 @@ function minimapBox(L) {
   return { ...box, width: mw, height: mw * 1.95 };
 }
 
-// The screen's regions in CSS px (the match screens of the new look, web 3.1.5).
+// The screen's regions in CSS px (the match screens of the new look, web 3.1.6).
 // safe = { top, right, bottom, left }. opts.side ("right", the default, or "left":
 // Settings, Meter side) is the edge the throw's bar and the rail stand at.
 // opts.coarse: a touchscreen. opts.header: what the page's corner row holds,
