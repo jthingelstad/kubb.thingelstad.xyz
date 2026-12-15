@@ -1747,6 +1747,9 @@ function onJoin(cx, conn, c, msg) {
           ...(r.card.t ? { t: r.card.t } : {}),
           // the emotes it owns (3.0; card.mjs `e`), read by `emote` and never shown
           ...(r.card.e !== undefined ? { e: r.card.e } : {}),
+          // the build it was made for (server 37; card.mjs `ch`), read by badgeFacts
+          // for the keep push's `beta` and never shown
+          ...(r.card.ch ? { ch: r.card.ch } : {}),
           exp: r.card.exp,
         }
       : null;
@@ -2727,11 +2730,20 @@ function badgeFacts(st, who) {
   const players = st.doc.value?.match?.players;
   if (!isObject(players)) return null;
   const seatIds = {};
+  // each seat played from a TestFlight build, as its card said at the start (server 37:
+  // the card's `ch`, backend/api/API.md "Chips", the beta bonus); null when none was
+  const beta = {};
+  let anyBeta = false;
   for (const side of SIDES) {
     const list = Array.isArray(players[side]) ? players[side] : [];
     seatIds[side] = list.map((p) => {
       const id = typeof p?.id === "string" ? p.id : null;
       return id && st.members.has(id) ? id : null;
+    });
+    beta[side] = seatIds[side].map((id) => {
+      const on = !!id && st.members.get(id)?.card?.ch === "testflight";
+      if (on) anyBeta = true;
+      return on;
     });
   }
   const sr = st.doc.value?.series;
@@ -2749,6 +2761,7 @@ function badgeFacts(st, who) {
     host: st.members.get(who.id)?.card?.acct ?? null,
     series,
     seatIds,
+    ...(anyBeta ? { beta } : {}),
   };
 }
 
@@ -3030,6 +3043,8 @@ export function keptReplay(st, now) {
     // member ids, for the object alone: sealPush puts their keys' commitments in
     // their place (`seats`) before the push goes
     ...(M.badge?.seatIds ? { seatIds: M.badge.seatIds } : {}),
+    // the seats played from a TestFlight build (server 37), for the api's beta bonus
+    ...(M.badge?.beta ? { beta: M.badge.beta } : {}),
   };
 }
 

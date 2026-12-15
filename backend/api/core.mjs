@@ -94,7 +94,7 @@ import {
   shareHash,
   shareProblem,
 } from "./checks.mjs";
-import { accountRoute, createAccounts } from "./accounts.mjs";
+import { accountRoute, createAccounts, isBetaBuild } from "./accounts.mjs";
 import { createWatch } from "./social.mjs";
 import { createBadges, deviceMatchKey } from "./badges.mjs";
 import { matchInfo } from "./push.mjs";
@@ -332,7 +332,12 @@ export function createApi({
       try {
         const acct = owner ?? (await account.sessionAccount(req));
         if (acct) {
-          const kept = await badger.deviceGame({ acct, g });
+          // a match from a TestFlight build earns the beta bonus (API.md "Chips")
+          const kept = await badger.deviceGame({
+            acct,
+            g,
+            beta: isBetaBuild(req),
+          });
           log({ event: "badges", kind: "device", badges: kept });
           if (kept === "kept") {
             const mk = deviceMatchKey(g).slice("match#device#".length);

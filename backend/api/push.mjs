@@ -229,7 +229,8 @@ export function watchedOf(list, max = 50) {
 // What a `keep` carries for badges (PROTOCOL.md "Pushes", API.md "Badges"): `host` the
 // account of the member who started the match, `series` the pitch's best of as the match
 // started ({ of, games: [{ n, win }] }, the games before it), `seats` each seat's key's
-// commitment ({ A: [hex | null], B }, for claiming a match: API.md "Claiming a match").
+// commitment ({ A: [hex | null], B }, for claiming a match: API.md "Claiming a match"),
+// `beta` each seat played from a TestFlight build ({ A: [bool], B }, pitch server 37).
 // Each part that is not that shape is left out (the push is still taken); null when
 // none is there.
 export function badgeOf(body) {
@@ -268,6 +269,21 @@ export function badgeOf(body) {
     [...(seats.A ?? []), ...(seats.B ?? [])].some(Boolean)
   )
     out.seats = { A: [...(seats.A ?? [])], B: [...(seats.B ?? [])] };
+  // the seats played from a TestFlight build (pitch server 37; API.md "Chips", the beta
+  // bonus): { A: [bool], B }, kept only with at least one true
+  const beta = body?.beta;
+  if (
+    isObject(beta) &&
+    Object.keys(beta).every((k) => k === "A" || k === "B") &&
+    ["A", "B"].every(
+      (side) =>
+        Array.isArray(beta[side] ?? []) &&
+        (beta[side] ?? []).length <= 12 &&
+        (beta[side] ?? []).every((b) => typeof b === "boolean"),
+    ) &&
+    [...(beta.A ?? []), ...(beta.B ?? [])].some(Boolean)
+  )
+    out.beta = { A: [...(beta.A ?? [])], B: [...(beta.B ?? [])] };
   return Object.keys(out).length ? out : null;
 }
 

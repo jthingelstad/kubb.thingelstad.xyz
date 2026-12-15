@@ -225,6 +225,7 @@ function setup({
     host = null,
     seats = undefined,
     series = undefined,
+    beta = undefined,
     engine: eng = "2.1.0",
     verify = true,
   }) {
@@ -238,6 +239,7 @@ function setup({
       ...(accounts ? { accounts } : {}),
       ...(host ? { host } : {}),
       ...(series ? { series } : {}),
+      ...(beta ? { beta } : {}),
       seats: seats ?? {
         A: [null],
         B: [seatCommitment(seatProof(CODE, n, GUEST_KEY)), null],
@@ -287,6 +289,15 @@ function setup({
 const rows = async (store, id, prefix) =>
   (await store.query(`acct#${id}`)).filter((r) => r.sk.startsWith(prefix));
 
+// from T0 to past chips' start (src/chips/chips.json `start`), so matches pay
+const CHIPS_FROM = Date.UTC(2026, 11, 14, 6, 0, 0) - T0;
+// each match payment, newest first: [amount, the beta bonus or null]
+const matchPays = async (store, id) =>
+  (await rows(store, id, "chips#"))
+    .filter((r) => r.kind === "match")
+    .sort((x, y) => y.at - x.at)
+    .map((r) => [r.amount, r.parts?.beta ?? null]);
+
 test("a keep's badge parts are read strictly; anything else is left out", () => {
   const c = "a".repeat(64);
   assert.deepEqual(
@@ -309,6 +320,14 @@ test("a keep's badge parts are read strictly; anything else is left out", () => 
   assert.deepEqual(badgeOf({ seats: { C: [c] }, host: "AbCdEfGhIjKlMnOp" }), {
     host: "AbCdEfGhIjKlMnOp",
   });
+  // the seats played from a TestFlight build (pitch server 37): booleans, one true
+  assert.deepEqual(badgeOf({ beta: { A: [true], B: [false, false] } }), {
+    beta: { A: [true], B: [false, false] },
+  });
+  assert.equal(badgeOf({ beta: { A: [false], B: [] } }), null);
+  assert.equal(badgeOf({ beta: { A: ["yes"] } }), null);
+  assert.equal(badgeOf({ beta: { C: [true] } }), null);
+  assert.equal(badgeOf({ beta: [true] }), null);
 });
 
 test("the api's fields beside a seat's facts", () => {
@@ -940,6 +959,144 @@ for (const kind of ["memory", "dynamo"]) {
       await s.call("GET", "/account/badges", { cookie: a.cookie })
     ).json.badges.find((b) => b.id === "tester");
     assert.equal(got?.level, "one");
+  });
+
+  test(`${kind}: a match sent from a TestFlight build pays the beta bonus; a browser's never`, async () => {
+    const s = setup({ kind });
+    s.advance(CHIPS_FROM);
+    const a = await s.signIn("anna@example.com");
+    let n = 0;
+    const send = (opts) =>
+      s.call("POST", "/game", {
+        cookie: a.cookie,
+        ...opts,
+        body: {
+          g: {
+            mode: "solo",
+            engine: "2.1.0",
+            start: `{"n":${++n}}`,
+            actions: [{ type: "throw" }],
+            hashes: ["1"],
+            options: {},
+          },
+        },
+      });
+    const beta = { "x-throwing-wood-channel": "testflight" };
+    assert.equal((await send({ origin: null, headers: beta })).status, 200);
+    s.advance(1000);
+    // a browser saying so is not a test build; an App Store app says nothing
+    assert.equal((await send({ headers: beta })).status, 200);
+    s.advance(1000);
+    assert.equal((await send({ origin: null })).status, 200);
+    // newest first: a beginner bot's win (the fake's) is 15, and 3 more from
+    // TestFlight; the next two add the run of wins (5, 10) and no bonus
+    assert.deepEqual(await matchPays(s.store, a.id), [
+      [25, null],
+      [20, null],
+      [18, 3],
+    ]);
+  });
+
+  test(`${kind}: a pitch match pays the beta bonus to the seats its push says played from TestFlight`, async () => {
+    const s = setup({ kind });
+    s.advance(CHIPS_FROM);
+    const a = await s.signIn("anna@example.com");
+    const b = await s.signIn("bert@example.com");
+    await s.keepMatch({
+      accounts: { A: [a.id], B: [b.id, null] },
+      beta: { A: [true], B: [false, false] },
+      seats: { A: [null], B: [null, null] },
+    });
+    assert.deepEqual(await matchPays(s.store, a.id), [[18, 3]]);
+    assert.deepEqual(await matchPays(s.store, b.id), [[10, null]]);
+    // a push from before server 37 says nothing: no bonus
+    s.advance(1000);
+    await s.keepMatch({
+      n: 2,
+      accounts: { A: [a.id], B: [b.id, null] },
+      seats: { A: [null], B: [null, null] },
+    });
+    assert.deepEqual((await matchPays(s.store, a.id))[0], [20, null]);
+  });
+
+  test(`${kind}: a claimed seat goes by its own build, else the claimer's`, async () => {
+    const s = setup({ kind });
+    s.advance(CHIPS_FROM);
+    const a = await s.signIn("anna@example.com");
+    const g = await s.signIn("guest@example.com");
+    const proof = (n) => seatProof(CODE, n, GUEST_KEY);
+    const claim = (n, opts = {}) =>
+      s.call("POST", "/account/claim", {
+        cookie: g.cookie,
+        ...opts,
+        body: { pitch: CODE, n, proof: proof(n) },
+      });
+    const beta = {
+      origin: null,
+      headers: { "x-throwing-wood-channel": "testflight" },
+    };
+    const seats = (n) => ({
+      A: [null],
+      B: [seatCommitment(proof(n)), null],
+    });
+    // 1: claimed from TestFlight, the seat with no build of its own: 10 and 2
+    await s.keepMatch({ n: 1, accounts: { A: [a.id], B: [null, null] } });
+    assert.equal((await claim(1, beta)).status, 200);
+    assert.deepEqual(await matchPays(s.store, g.id), [[12, 2]]);
+    // 2: claimed from the App Store build: none
+    s.advance(1000);
+    await s.keepMatch({ n: 2, accounts: { A: [a.id], B: [null, null] } });
+    assert.equal((await claim(2, { origin: null })).status, 200);
+    assert.deepEqual((await matchPays(s.store, g.id))[0], [10, null]);
+    // 3: the seat played from TestFlight, as the push says: its own build goes first
+    s.advance(1000);
+    await s.keepMatch({
+      n: 3,
+      accounts: { A: [a.id], B: [null, null] },
+      seats: seats(3),
+      beta: { A: [false], B: [true, false] },
+    });
+    assert.equal((await claim(3, { origin: null })).status, 200);
+    assert.deepEqual((await matchPays(s.store, g.id))[0], [12, 2]);
+    // 4: claimed from TestFlight before the match is verified: kept with it after
+    s.advance(1000);
+    await s.keepMatch({
+      n: 4,
+      accounts: { A: [a.id], B: [null, null] },
+      seats: seats(4),
+      verify: false,
+    });
+    assert.equal((await claim(4, beta)).status, 202);
+    await s.api.verify({ pitch: CODE, made: MADE, n: 4 });
+    assert.deepEqual((await matchPays(s.store, g.id))[0], [12, 2]);
+  });
+
+  test(`${kind}: a card made for a TestFlight build says so to the pitch; a browser's never`, async () => {
+    const s = setup({ kind });
+    const a = await s.signIn("anna@example.com");
+    const made = async (opts) => {
+      const r = await s.call("POST", "/account/card-token", {
+        cookie: a.cookie,
+        ...opts,
+      });
+      assert.equal(r.status, 200, r.body);
+      return readCard(r.json.card, CARD_KEY, T0).card;
+    };
+    const beta = { "x-throwing-wood-channel": "testflight" };
+    assert.equal(
+      (await made({ origin: null, headers: beta })).ch,
+      "testflight",
+    );
+    assert.equal("ch" in (await made({ headers: beta })), false);
+    assert.equal("ch" in (await made({ origin: null })), false);
+    assert.equal(
+      "ch" in
+        (await made({
+          origin: null,
+          headers: { "x-throwing-wood-channel": "beta" },
+        })),
+      false,
+    );
   });
 
   test(`${kind}: making a pitch takes a First 25 makers place at once`, async () => {

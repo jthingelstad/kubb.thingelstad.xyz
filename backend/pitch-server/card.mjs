@@ -103,6 +103,12 @@ function pitchesOf(p, names = NAMES) {
 }
 const TAG = /^#[2-9A-HJKMNP-TV-Z]{8}$/;
 const tagOf = (t) => (typeof t === "string" && TAG.test(t) ? t : null);
+// The build the card was made for (`ch`, server 37): "testflight" when the api made it
+// for a call from a TestFlight app (backend/api/API.md "Chips", the beta bonus), else
+// left off. Never shown to the others on the pitch; only the `keep` push's `beta` says
+// it, to the api.
+export const CARD_CHANNELS = ["testflight"];
+const channelOf = (c) => (CARD_CHANNELS.includes(c) ? c : null);
 // A card's owned emotes (`e`), checked: base64url of at most CARD.emoteBytes bytes (""
 // owns none beyond the free ones), or null (left off the card).
 const emotesOf = (e) => {
@@ -334,6 +340,7 @@ function cardOf(json) {
   const p = pitchesOf(c.p);
   const t = tagOf(c.t);
   const e = emotesOf(c.e);
+  const ch = channelOf(c.ch);
   return {
     acct: c.acct,
     name: c.name,
@@ -345,6 +352,7 @@ function cardOf(json) {
     ...(p ? { p } : {}),
     ...(t ? { t } : {}),
     ...(e !== null ? { e } : {}),
+    ...(ch ? { ch } : {}),
     iat: c.iat,
     exp: c.exp,
   };
@@ -352,7 +360,7 @@ function cardOf(json) {
 
 // The token for a card (the api's side; `mac(key, text)` may be node:crypto's, which
 // must give the same 32 bytes as hmacSha256). `card` is { acct, name, king, country,
-// city: { name, region } | null, adorn?, b?, p?, t?, e?, iat, exp }, times in seconds.
+// city: { name, region } | null, adorn?, b?, p?, t?, e?, ch?, iat, exp }, times in seconds.
 export function signCard(card, key, mac = hmacSha256) {
   const body = {
     v: CARD.version,
@@ -368,6 +376,7 @@ export function signCard(card, key, mac = hmacSha256) {
     ...(pitchesOf(card.p) ? { p: pitchesOf(card.p) } : {}),
     ...(tagOf(card.t) ? { t: card.t } : {}),
     ...(emotesOf(card.e) !== null ? { e: card.e } : {}),
+    ...(channelOf(card.ch) ? { ch: card.ch } : {}),
     iat: card.iat,
     exp: card.exp,
   };

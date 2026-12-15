@@ -90,6 +90,10 @@ test("the balance, the run and the payments with what each was for", () => {
   assert.match(rows[1], /\+50/);
   assert.match(rows[2], /Played a player/);
   assert.equal(chipsPartsLine({ played: 10 }), "10 played");
+  assert.equal(
+    chipsPartsLine({ played: 10, won: 20, standing: 0, streak: 5, beta: 7 }),
+    "10 played + 20 win + 5 streak + 7 beta bonus",
+  );
   assert.equal(CHIPS_TEXT.balance(1), "1 chip");
 });
 

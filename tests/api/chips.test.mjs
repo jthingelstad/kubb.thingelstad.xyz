@@ -115,12 +115,13 @@ function setup({ kind = "memory" } = {}) {
   // an account's tag (no email row: no first-N badge's place in line here)
   const made = store.put({ pk: `acct#${ID}`, sk: "tag", tag: "#S896RT4C" });
   let n = 0;
-  const play = async (extra = {}) => {
+  const play = async (extra = {}, { beta = false } = {}) => {
     await made;
     Object.assign(next, extra);
     t += 60 * 1000; // a minute between matches, so the newest payment sorts first
     return badges.deviceGame({
       acct: ID,
+      beta,
       g: {
         mode: "solo",
         engine: "3.0.5",
@@ -173,6 +174,47 @@ test("a match's chips: played, the win by opponent, kubbs standing, the run", ()
     matchChips({ result: "lost", resigned: true, opponent: "pro" }).amount,
     0,
   );
+});
+
+test("a match from a TestFlight build adds a fifth, rounded up, as its own part", () => {
+  const rec = (extra) => ({
+    result: "won",
+    opponent: "club",
+    beta: true,
+    ...extra,
+  });
+  // 10 + 10 + 6 is 26: a fifth is 5.2, so 6 more
+  const won = matchChips(rec({ standing: 3 }));
+  assert.deepEqual(won.parts, {
+    played: 10,
+    won: 10,
+    standing: 6,
+    streak: 0,
+    beta: 6,
+  });
+  assert.equal(won.amount, 32);
+  // the whole payment, the run included: 10 + 10 + 0 + 25 = 45, and 9 more exactly
+  assert.equal(matchChips(rec({}), 20).parts.beta, 9);
+  // 10 + 5 + 0 + 15 is 30: 6 more
+  assert.equal(
+    matchChips(rec({ opponent: "beginner", standing: 0 }), 3).parts.beta,
+    6,
+  );
+  // integer arithmetic: 10 + 20 + 0 + 5 is 35, 7 more and never 8
+  assert.equal(
+    matchChips({ result: "won", opponent: "pro", standing: 0, beta: true }, 1)
+      .parts.beta,
+    7,
+  );
+  // a loss: 10 and 2
+  assert.equal(matchChips({ result: "lost", beta: true }).amount, 12);
+  // a resignation earns nothing, the bonus included
+  assert.deepEqual(
+    matchChips({ result: "lost", resigned: true, beta: true }).parts,
+    { played: 0, won: 0, standing: 0, streak: 0 },
+  );
+  // anything but true is no beta build
+  assert.equal("beta" in matchChips(rec({ beta: "yes" })).parts, false);
 });
 
 test("chipsFields: a person when the other team has one, kubbs standing on a king win", () => {
@@ -322,6 +364,36 @@ test("the first five matches of the day pay; the run goes on past them", async (
   mine = await s.chips.mine(ID);
   assert.equal(mine.streak, 0);
   assert.equal(mine.recent[0].amount, 10);
+});
+
+test("the beta bonus rides inside the day's five, and only on the matches that earn it", async () => {
+  const s = setup();
+  // a club win with none standing from a TestFlight build: 20, and 4 more
+  await s.play({ knocked: 5 }, { beta: true });
+  let mine = await s.chips.mine(ID);
+  const first = mine.recent.find((r) => r.kind === "match");
+  assert.equal(first.amount, 24);
+  assert.equal(first.parts.beta, 4);
+  // the same player on the App Store build: no bonus
+  await s.play({ knocked: 5 }, { beta: false });
+  mine = await s.chips.mine(ID);
+  assert.equal(mine.recent[0].amount, 25);
+  assert.equal("beta" in mine.recent[0].parts, false);
+  for (let i = 0; i < 3; i++) await s.play({ knocked: 5 }, { beta: true });
+  mine = await s.chips.mine(ID);
+  assert.equal(mine.today.paid, 5);
+  const balance = mine.balance;
+  // past the day's five a beta match pays nothing either
+  await s.play({ knocked: 5 }, { beta: true });
+  mine = await s.chips.mine(ID);
+  assert.equal(mine.today.paid, 5);
+  assert.equal(mine.balance, balance);
+  // the export carries the part
+  const out = await s.chips.exportOf(ID);
+  assert.equal(
+    out.payments.filter((p) => p.kind === "match" && p.parts.beta).length,
+    4,
+  );
 });
 
 test("a resignation pays nothing and leaves the day's kubbs", async () => {

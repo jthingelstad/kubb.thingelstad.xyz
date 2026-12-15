@@ -40,7 +40,7 @@ import {
   timingSafeEqual,
 } from "node:crypto";
 import { ApiError, asciiJson, isObject } from "./checks.mjs";
-import { CARD, signCard } from "../pitch-server/card.mjs";
+import { CARD, CARD_CHANNELS, signCard } from "../pitch-server/card.mjs";
 import { SOCIAL_LIMITS, createSocial, socialRoute } from "./social.mjs";
 import { signinMail } from "./signin-mail.mjs";
 import {
@@ -56,6 +56,20 @@ import { createEmotes, withCardBits } from "./emotes.mjs";
 
 // The sign-in mail (signin-mail.mjs), exported here as before.
 export { signinMail };
+
+// The build channel a request's app says it is (API.md "Badges", the Tester badge, and
+// "Chips", the beta bonus): `x-throwing-wood-channel`, one the api knows
+// ("testflight"), or null. A browser (it sends Origin) is never a test build. A claim,
+// not a proof.
+export function buildChannel(req) {
+  const channel = req?.headers?.["x-throwing-wood-channel"];
+  if (typeof channel !== "string") return null;
+  if (typeof req.headers?.origin === "string" && req.headers.origin !== "")
+    return null;
+  const said = channel.trim().toLowerCase();
+  return CARD_CHANNELS.includes(said) ? said : null;
+}
+export const isBetaBuild = (req) => buildChannel(req) === "testflight";
 
 export const ACCOUNT_LIMITS = Object.freeze({
   bodyBytes: 4 * 1024, // a whole request body to an account route
@@ -1024,6 +1038,9 @@ export function createAccounts({
         // the player's tag (API.md "Tags")
         ...(acct.tag ? { t: acct.tag } : {}),
         ...(owned ? { e: owned } : {}),
+        // the build the card is made for (card.mjs `ch`): the pitch says which seats
+        // played from TestFlight in its keep push, for the beta bonus (API.md "Chips")
+        ...(buildChannel(req) ? { ch: buildChannel(req) } : {}),
         iat,
         exp,
       },
@@ -1272,7 +1289,9 @@ export function createAccounts({
     const { id } = await signedIn(req);
     if (msg.forAccount !== undefined && msg.forAccount !== id)
       throw new ApiError("account-changed", "The signed-in player changed.");
-    const out = await badges.claim(id, msg);
+    // a claim from a TestFlight build earns the beta bonus on a seat with no build of
+    // its own (API.md "Chips")
+    const out = await badges.claim(id, msg, { beta: isBetaBuild(req) });
     // a seat claimed is a game played: it goes in the account's log, with its friends
     // (API.md "Your games"; following a pitch is a tap since the 3.0 polish)
     if ((out.status === 200 || out.status === 202) && out.seat) {

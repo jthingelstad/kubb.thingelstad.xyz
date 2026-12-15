@@ -108,7 +108,9 @@ export function chipsFields(match, rec) {
 }
 
 // One match's chips for a seat record (pure): `streak` the wins in a row before it.
-// -> { amount, parts: { played, won, standing, streak }, streak } (the streak after it)
+// -> { amount, parts: { played, won, standing, streak, beta? }, streak } (the streak
+// after it). A seat played from a TestFlight build (`rec.beta`, API.md "Chips") adds
+// `betaPercent` of the rest, rounded up, as `parts.beta`.
 export function matchChips(rec, streak = 0, rules = RULES) {
   const opp = OPPONENTS.includes(rec?.opponent) ? rec.opponent : "beginner";
   const won = rec?.result === "won";
@@ -124,7 +126,12 @@ export function matchChips(rec, streak = 0, rules = RULES) {
       parts.standing = (rules.standing[opp] ?? 0) * rec.standing;
     parts.streak = Math.min(rules.streak.cap, rules.streak.step * (next - 1));
   }
-  const amount = parts.played + parts.won + parts.standing + parts.streak;
+  let amount = parts.played + parts.won + parts.standing + parts.streak;
+  if (rec?.beta === true && amount > 0) {
+    // integer arithmetic, so 20% of 35 is 7 and never 7.000000000000001 rounded to 8
+    parts.beta = Math.ceil((amount * (rules.betaPercent ?? 0)) / 100);
+    amount += parts.beta;
+  }
   return { amount, parts, streak: next };
 }
 

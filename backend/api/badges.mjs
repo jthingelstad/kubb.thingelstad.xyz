@@ -15,7 +15,7 @@
 //   await b.matchKept({ code, item })   a pitch match verified (core.mjs verify): every
 //                 signed-in seat's facts kept and their badges counted; the seats' facts
 //                 kept a while on the pitch for a guest's claim
-//   await b.deviceGame({ acct, g })     a signed-in player's match on one device (the
+//   await b.deviceGame({ acct, g, beta }) a signed-in player's match on one device (the
 //                 `game` call): Throws and Matches only (the engine's `where`)
 //   await b.mine(acct)                  GET account/badges's answer
 //   await b.claim(acct, msg)            POST account/claim's answer
@@ -586,6 +586,9 @@ export function createBadges({
       const rec = { ...seat, ...chipsFields(out.match, seat) };
       const i = rec.seat - 1;
       const id = seated[rec.side]?.[i] ?? null;
+      // played from a TestFlight build, as the seat's card said at the start (pitch
+      // server 37; API.md "Chips", the beta bonus). A push without it pays none.
+      if (badge.beta?.[rec.side]?.[i] === true) rec.beta = true;
       people.push({
         ...rec,
         commit: seats?.[rec.side]?.[i] ?? null,
@@ -625,7 +628,7 @@ export function createBadges({
           claimKey(item.made, item.n, p.side, p.seat),
         );
         if (c?.acct) {
-          await keepClaimed(c.acct, code, item, p);
+          await keepClaimed(c.acct, code, item, p, null, c.beta === true);
           kept.push(c.acct);
         }
       }
@@ -635,9 +638,20 @@ export function createBadges({
   }
 
   // A claimed guest seat kept for the account that claimed it: as a signed-in seat's,
-  // with the claimer counted among the players seated.
-  async function keepClaimed(id, code, item, rec, facts = null) {
+  // with the claimer counted among the players seated. `claimerBeta`: the claim came
+  // from a TestFlight build; the seat's own record of its build (`beta`) goes first, and
+  // the claimer's build where it has none (API.md "Chips", the beta bonus).
+  async function keepClaimed(
+    id,
+    code,
+    item,
+    rec,
+    facts = null,
+    claimerBeta = false,
+  ) {
     const { commit: _c, acct: _a, ...plain } = rec;
+    if (plain.beta !== true) delete plain.beta;
+    if (plain.beta !== true && claimerBeta === true) plain.beta = true;
     const seated = {
       A: [...(facts?.seated?.A ?? item.accounts?.A ?? [])],
       B: [...(facts?.seated?.B ?? item.accounts?.B ?? [])],
@@ -661,7 +675,8 @@ export function createBadges({
 
   // ---------- a match on one device ----------
 
-  async function deviceGame({ acct, g }) {
+  // `beta`: the match came from a TestFlight build (API.md "Chips", the beta bonus)
+  async function deviceGame({ acct, g, beta = false }) {
     if (!ACCOUNT.test(acct ?? "")) return "none";
     if (g?.mode !== "solo") return "none";
     if (g?.options?.rules === "kid") return "kid";
@@ -687,7 +702,11 @@ export function createBadges({
       (s) => isObject(s) && s.bot !== true && s.kid !== true,
     );
     if (!seat) return "none";
-    const rec = { ...seat, ...chipsFields(out.match, seat) };
+    const rec = {
+      ...seat,
+      ...chipsFields(out.match, seat),
+      ...(beta === true ? { beta: true } : {}),
+    };
     // keyed by the match itself, not the time it came in, so the same match sent again
     // (a retry, a replayed request) is kept once and earns once (keep is ifAbsent)
     await keep(acct, deviceMatchKey(g), rec, t);
@@ -733,7 +752,9 @@ export function createBadges({
     return { adorn: sum.adornment ?? 0, b: sum.b ?? {} };
   }
 
-  async function claim(id, msg) {
+  // `beta`: the claim came from a TestFlight build, for a seat with no build of its own
+  // (keepClaimed), kept on the claim row for a match not verified yet
+  async function claim(id, msg, { beta = false } = {}) {
     const code =
       typeof msg.pitch === "string" && PITCH_CODE.test(msg.pitch)
         ? msg.pitch
@@ -789,7 +810,15 @@ export function createBadges({
         fail("claimed", "That match is kept already.");
       if (
         !(await store.put(
-          { pk, sk, acct: id, at: t, exp: t + limits.factsTtl, pending: true },
+          {
+            pk,
+            sk,
+            acct: id,
+            at: t,
+            exp: t + limits.factsTtl,
+            pending: true,
+            ...(beta === true ? { beta: true } : {}),
+          },
           { ifAbsent: true, guard: openGate(id) },
         ))
       )
@@ -806,7 +835,7 @@ export function createBadges({
         seat: { code, item, side, seat },
       };
     }
-    await keepClaimed(id, code, item, rec, facts);
+    await keepClaimed(id, code, item, rec, facts, beta === true);
     await recount([id]);
     log({ event: "badges", badges: "claimed" });
     return {

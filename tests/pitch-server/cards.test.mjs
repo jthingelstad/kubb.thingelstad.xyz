@@ -465,3 +465,59 @@ test("a card's tag (3.0, engine 3.0.2): the one form alone; shown as `tag`", () 
     "#K7QM3RXT",
   );
 });
+
+test("a card's build (`ch`, server 37): read and signed when known, never shown", () => {
+  const beta = readCard(card({ ch: "testflight" }), KEY, NOW).card;
+  assert.equal(beta.ch, "testflight");
+  assert.equal(
+    card({ ch: "testflight" }),
+    signCard(beta, KEY),
+    "the pitch's own signer keeps it",
+  );
+  // a build the pitch does not know is left off, as is none
+  assert.equal("ch" in readCard(card({ ch: "beta" }), KEY, NOW).card, false);
+  assert.equal("ch" in readCard(card(), KEY, NOW).card, false);
+  // the others on the pitch never see it
+  assert.equal("ch" in publicCard(beta, { city: true }), false);
+  assert.doesNotMatch(JSON.stringify(publicCard(beta)), /testflight/);
+});
+
+test("the keep push says which seats played from a TestFlight build (server 37)", () => {
+  const h = new Harness({ options });
+  h.join("a", "anna", rev3({ card: card({ ch: "testflight" }) }));
+  h.join(
+    "b",
+    "bert",
+    rev3({ card: card({ acct: "BeRtAcCoUnT00001", name: "Calm Cedar" }) }),
+  );
+  h.join("c", "cara");
+  const players = {
+    A: [{ id: id("anna") }, { id: id("cara") }],
+    B: [{ id: id("bert") }, { id: "cpu:1", cpu: true }],
+  };
+  const doc = {
+    teams: { A: [], B: [] },
+    started: true,
+    n: 1,
+    match: { n: 1, players },
+  };
+  h.send("a", start(h.state.doc.v, 1, { doc }));
+  // anna's card going mid-match does not change the start's
+  h.join("a2", "anna", rev3());
+  h.send("a2", act(1, { over: true }));
+  const keep = h.pushes.find((p) => p.topic === "keep");
+  assert.deepEqual(keep.body.beta, { A: [true, false], B: [false, false] });
+  assert.deepEqual(h.store.match.badge.beta, keep.body.beta);
+  // only the keep carries it, and no frame says it
+  for (const p of h.pushes.filter((p) => p.topic !== "keep"))
+    assert.equal("beta" in p.body, false, p.topic);
+  assert.doesNotMatch(everything(h), /testflight/);
+
+  // nobody on a TestFlight build: no `beta`, the keep as before
+  const g = new Harness({ options });
+  g.join("a", "anna", rev3({ card: card() }));
+  g.join("b", "bert");
+  g.send("a", start(g.state.doc.v, 1, { doc }));
+  g.send("a", act(1, { over: true }));
+  assert.equal("beta" in g.pushes.find((p) => p.topic === "keep").body, false);
+});
