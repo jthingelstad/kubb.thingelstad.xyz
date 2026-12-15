@@ -9020,8 +9020,14 @@ dialog.opening {
   background: var(--grass);
 }
 .lk-shop-stage .emote-art {
-  max-width: 360px;
+  /* smaller on a short screen (a phone on its side), so the card fits */
+  max-width: min(360px, calc(40dvh * 164 / 124));
   margin: 0 auto;
+}
+/* a card taller than the page still scrolls to its close and BUY (as the lobby's) */
+.lk-locker .lk-scrim {
+  overflow-y: auto;
+  align-items: safe center;
 }
 .lk-shop-card-head {
   display: flex;
