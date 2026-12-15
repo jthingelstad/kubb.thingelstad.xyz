@@ -7265,6 +7265,9 @@ button.you-row {
   gap: 8px;
   overflow-x: auto;
   scroll-snap-type: x proximity;
+  /* room for the picked king's ring, which the scroller would clip (web 3.1.19) */
+  padding: 2px;
+  scroll-padding-inline: 2px;
 }
 .you-kings .avatar-tiles > .tile {
   flex: 0 0 56px;
