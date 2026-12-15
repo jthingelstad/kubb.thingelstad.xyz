@@ -224,9 +224,8 @@ export class Tray {
           this.setOpen(key);
           p.opened = true;
         }
-        // from here, with no jump: the slop is not counted
-        p.x = e.clientX;
-        p.y = e.clientY;
+        // from here, with no jump: the slop is not counted, the travel past it is
+        p.skip = Math.sign(along) * SLIDE_SLOP;
         p.f0 = ctl.at();
         p.span = ctl.span();
         if (!ctl.grab(e.pointerId, p.f0)) {
@@ -236,9 +235,8 @@ export class Tray {
         }
         p.on = true;
         this.el.setAttribute("data-sliding", "");
-        return;
       }
-      this.controls[key].glide(slideTo(p.f0, along, p.span));
+      this.controls[key].glide(slideTo(p.f0, along - p.skip, p.span));
     });
     const end = (e, cancel) => {
       const p = this.press;
