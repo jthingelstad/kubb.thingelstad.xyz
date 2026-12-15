@@ -1719,7 +1719,7 @@ sent with the cookie (`sendGame`), carries the browser's time zone as
 
 ## Kept answers
 
-Web 3.1.7 (the owner, 2026-12-14: "there is noticable lag from when I open a page before
+Web 3.1.11 (the owner, 2026-12-14: "there is noticable lag from when I open a page before
 the API responses fill in… seems slower than it should be and also seems like no
 caching"): the read calls a tab opens on are kept (`src/net/read-cache.js`, one cache a
 page, `reads()`), so the home, You, Badges and the Locker draw what they last heard at
