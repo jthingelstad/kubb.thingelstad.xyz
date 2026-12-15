@@ -32,8 +32,6 @@ const device = (over = {}) => ({
   },
   meterSide: "right",
   setMeterSide() {},
-  oneKey: false,
-  setOneKey() {},
   ...over,
 });
 

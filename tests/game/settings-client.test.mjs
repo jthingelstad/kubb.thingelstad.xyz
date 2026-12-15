@@ -355,12 +355,7 @@ browserTest(
         "BACK TO THE PITCH",
       );
       await practice.click("[data-test=menu-settings]");
-      for (const t of [
-        "settings-name-row",
-        "menu-side",
-        "menu-one-key",
-        "mute",
-      ])
+      for (const t of ["settings-name-row", "menu-side", "mute"])
         assert.ok(await has(practice, t), `Settings has ${t}`);
       assert.equal(
         await practice.textContent("[data-test=settings-name-text]"),

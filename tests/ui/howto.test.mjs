@@ -147,7 +147,7 @@ test("the old meter's drawing is gone: nothing draws it, the dialog included", a
 
 test("the words: every input, short, in the game's own words", () => {
   for (const s of STEPS)
-    for (const k of ["touch", "mouse", "oneKey"]) {
+    for (const k of ["touch", "mouse"]) {
       const [title, text] = s[k];
       assert.ok(title && text, k);
       // the 1.x bar's words: a knob, a dial, a clock, a slot
@@ -158,17 +158,17 @@ test("the words: every input, short, in the game's own words", () => {
   // the prompt the bar shows over the release is the step's title, and its words name
   // the same mark in every input: "solid", the bar's own word, which holds in every
   // scene (Black & White draws it light, not yellow)
-  for (const k of ["touch", "mouse", "oneKey"]) {
+  for (const k of ["touch", "mouse"]) {
     const [title] = STEPS[1][k];
     assert.equal(title.toUpperCase(), GHOST_WORDS.power, k);
   }
-  for (const k of ["touch", "mouse", "oneKey"]) {
+  for (const k of ["touch", "mouse"]) {
     const [title, text] = STEPS[2][k];
     assert.equal(title, "Release", k);
     assert.equal(title.toUpperCase(), GHOST_WORDS.tap, k);
     assert.match(text, /\bthe solid mark\b/, k);
   }
   for (const s of STEPS)
-    for (const k of ["touch", "mouse", "oneKey"])
+    for (const k of ["touch", "mouse"])
       assert.doesNotMatch(s[k].join(" "), /yellow/i, k);
 });

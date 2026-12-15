@@ -44,10 +44,6 @@ function gameDevice(game, sound) {
       return game.meterSide;
     },
     setMeterSide: (v) => game.setMeterSide(v),
-    get oneKey() {
-      return game.oneKey;
-    },
-    setOneKey: (on) => game.setOneKey(on),
     get throwLevel() {
       return game.throwLevel;
     },

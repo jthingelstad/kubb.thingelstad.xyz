@@ -117,7 +117,7 @@ browserTest("the menu's rows say what they set and show it", async () => {
     );
     // no Hollers row: emotes are on (/versions.json's social.emotes, web 3.0.25) and
     // they replace the Holler, its setting too (docs/EMOTES.md "No more Holler")
-    assert.deepEqual(device, ["Sound", "Throw", "Throw side", "One key"]);
+    assert.deepEqual(device, ["Sound", "Throw", "Throw side"]);
     assert.equal(await page.locator("[data-test=hollers]").count(), 0);
     const sound = () =>
       page.$$eval("[data-test=mute] [role=radio]", (els) =>
