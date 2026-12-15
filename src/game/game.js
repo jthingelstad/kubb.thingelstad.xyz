@@ -37,6 +37,7 @@
 // Solo is only this: the local seat owns team A and runs the computer, B.
 // The computer against itself: the seat owns no side and runs the computer,
 // and `unattended` is set, so the match goes on in a hidden tab too.
+import { kingMoment } from "./king-moment.js";
 import { GameLoop } from "./game-loop.js";
 import { sideNamesOf, botName } from "../ui/bot-words.js";
 import { soloSides } from "./end-sides.js";
@@ -2144,6 +2145,19 @@ export class Game {
         if (b.realAt === null && p.t >= b.start) {
           b.realAt = now;
           if (b.kind === "king") this.sound?.king(this.viewData?.scene);
+          // the king toppled: the pitch shakes, KING!, a buzz (src/game/king-moment.js);
+          // not one taken back (it stood up again), nor in the throw to go
+          if (
+            b.kind === "king" &&
+            !b.takenBack &&
+            !p.rec?.result?.togo &&
+            !this.quiet
+          )
+            kingMoment({
+              canvas: this.canvas,
+              host: this.ui,
+              reduced: this.reduced,
+            });
         }
       }
       if (s.done) {

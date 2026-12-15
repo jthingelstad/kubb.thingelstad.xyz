@@ -21,6 +21,7 @@ import { profileName, onProfile } from "../game/profile.js";
 import { faceImg } from "./art.js";
 import { youSheet } from "./you.js";
 import { emotesOn } from "../net/emotes.js";
+import { canVibrate, hapticsOn } from "../game/king-moment.js";
 
 // The words (docs/SYSTEM.md "Words", Settings and the profile).
 export const SETTINGS_TEXT = {
@@ -148,7 +149,8 @@ export const SOUND = [
 
 // The rows for a device:
 //   { names, name, setName(t), profile, meterSide, setMeterSide(v),
-//     muted, setMuted(on), hollers, setHollers(on) }
+//     muted, setMuted(on), haptics, setHaptics(on) (null where nothing vibrates),
+//     hollers, setHollers(on) }
 // render() draws them again after a pick. `profile`: the signed-in player's profile
 // name (src/game/profile.js), or null; with one there is no name row (the name is the
 // profile's, changed with EDIT PROFILE).
@@ -208,6 +210,24 @@ export function deviceRows(
             },
             "sound",
             "Sound",
+          ),
+        )
+      : null,
+    // Haptics (web 3.1.29): the king's buzz (src/game/king-moment.js), only on a
+    // device that can vibrate
+    dev.setHaptics
+      ? row(
+          "haptics",
+          "Haptics",
+          seg(
+            SOUND,
+            dev.haptics ? "on" : "off",
+            (v) => {
+              dev.setHaptics(v === "on");
+              render();
+            },
+            "haptics",
+            "Haptics",
           ),
         )
       : null,
@@ -293,6 +313,14 @@ export function prefsDevice(store = prefs, names) {
       this.muted = !!on;
       store.set("muted", this.muted);
     },
+    // Haptics: the king's buzz, where the device can vibrate (src/game/king-moment.js)
+    haptics: hapticsOn(store),
+    setHaptics: canVibrate()
+      ? function (on) {
+          this.haptics = !!on;
+          store.set("haptics", on ? "on" : "off");
+        }
+      : null,
     // Hollers (the Hollers board): off, no HOLLER and no holler shown on this device
     hollers: store.get("hollers", "on") !== "off",
     setHollers(on) {

@@ -8,8 +8,12 @@
 //                                         the section, from account/chips's answer
 //   chipsPartsLine(parts)                 "10 played + 10 win + 6 standing + 5 streak",
 //                                         "+ 7 beta bonus" for a TestFlight build's match
+//   kubbsToFall(today, seen)              which of the five fall as they are shown
+//   kubbsSeen() / seeKubbs(today)         the day's count this device last showed
 import { h } from "./dom.js";
 import { LEVEL_NAMES } from "../net/badges.js";
+import { prefs } from "../game/prefs.js";
+import { reducedMotion } from "./motion.js";
 
 // how many payments the profile lists
 export const CHIPS_RECENT = 5;
@@ -61,6 +65,45 @@ export function chipsPartsLine(parts) {
   return bits.join(" + ");
 }
 
+// Today's five kubbs falling (web 3.1.29; Jamie, 2026-12-15: "after a match that pays,
+// one of the five kubbs in the Locker falls over, so the daily limit is easy to see").
+// The device keeps the day's count it last showed, { until, paid } (the api's
+// `today.until`, when the player's day ends); each match paid since then knocks its
+// kubb down as the five are shown, once. Standing kubbs are on the left, so the n-th
+// match paid knocks kubb `of - n`; they fall in the order they were paid. A new day (or
+// nothing kept) counts from none paid.
+export const KUBBS_FALL = {
+  key: "chipsKubbsSeen", // prefs, on this device
+  wait: 400, // ms before the first falls, so it is seen standing
+  each: 250, // ms between two falling
+  ms: 650, // ms one takes to fall
+};
+
+export function kubbsToFall(today, seen) {
+  const of = Number.isInteger(today?.of) ? today.of : 5;
+  const paid = Math.min(of, Math.max(0, Number(today?.paid) || 0));
+  const until = Number(today?.until);
+  if (!paid || !Number.isFinite(until)) return [];
+  const same = seen && Number(seen.until) === until;
+  const before = same ? Math.min(of, Math.max(0, Number(seen.paid) || 0)) : 0;
+  const out = [];
+  for (let n = before + 1; n <= paid; n++) out.push(of - n);
+  return out;
+}
+
+export function kubbsSeen(store = prefs) {
+  return store.get(KUBBS_FALL.key, null);
+}
+
+export function seeKubbs(today, store = prefs) {
+  const until = Number(today?.until);
+  if (!Number.isFinite(until)) return;
+  store.set(KUBBS_FALL.key, {
+    until,
+    paid: Math.max(0, Number(today?.paid) || 0),
+  });
+}
+
 function paymentRow(p, badgeName, emoteName) {
   let name;
   let line = "";
@@ -95,9 +138,11 @@ function paymentRow(p, badgeName, emoteName) {
   );
 }
 
+// fall: the kubbs to knock down as the section is shown (kubbsToFall); under Reduce
+// Motion they are simply down
 export function chipsSection(
   answer,
-  { badgeName = () => null, emoteName = () => null } = {},
+  { badgeName = () => null, emoteName = () => null, fall = [] } = {},
 ) {
   const of = Number.isInteger(answer?.today?.of) ? answer.today.of : 5;
   const paid = Math.min(of, Math.max(0, answer?.today?.paid ?? 0));
@@ -107,8 +152,41 @@ export function chipsSection(
     CHIPS_RECENT,
   );
   const kubbs = [];
-  for (let i = 0; i < of; i++)
-    kubbs.push(h(i < left ? "span.chips-kubb" : "span.chips-kubb.down"));
+  const moving = reducedMotion() ? [] : fall;
+  for (let i = 0; i < of; i++) {
+    const k = moving.indexOf(i);
+    if (i < left) kubbs.push(h("span.chips-kubb"));
+    else if (k < 0) kubbs.push(h("span.chips-kubb.down"));
+    else
+      kubbs.push(
+        h("span.chips-kubb.down.falling", {
+          "data-test": "chips-kubb-falling",
+          style: {
+            animationDelay: `${KUBBS_FALL.wait + k * KUBBS_FALL.each}ms`,
+          },
+        }),
+      );
+  }
+  // the fall waits until the five are on the screen (a short window may show them only
+  // once scrolled to)
+  const row = h(
+    "span.chips-kubbs",
+    {
+      role: "img",
+      "aria-label": T.kubbs(left, of),
+      "data-test": "chips-kubbs",
+    },
+    kubbs,
+  );
+  if (moving.length && typeof globalThis.IntersectionObserver === "function") {
+    row.classList.add("waiting");
+    const seen = new IntersectionObserver((entries) => {
+      if (!entries.some((e) => e.isIntersecting)) return;
+      row.classList.remove("waiting");
+      seen.disconnect();
+    });
+    seen.observe(row);
+  }
   const streak = answer?.streak ?? 0;
   return h(
     "section.you-section.chips",
@@ -125,15 +203,7 @@ export function chipsSection(
     ),
     h(
       "div.chips-today",
-      h(
-        "span.chips-kubbs",
-        {
-          role: "img",
-          "aria-label": T.kubbs(left, of),
-          "data-test": "chips-kubbs",
-        },
-        kubbs,
-      ),
+      row,
       h(
         "span.you-muted",
         paid === 0 ? T.fresh(of) : left > 0 ? T.left(left) : T.down(of),

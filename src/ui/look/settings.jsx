@@ -5,7 +5,7 @@
 // below):
 //
 //   a guest     Your name for now: the guest's face, the generated name, SHUFFLE
-//   This device Sound, Throw side
+//   This device Sound, Haptics (on a device that can vibrate: web 3.1.29), Throw side
 //   Your games  Throw (the meter's bars)
 //   Account     signed in: who, the newsletter, DOWNLOAD MY DATA; SIGN OUT, EVERYWHERE,
 //               and DELETE ACCOUNT quiet at the end (src/ui/account.js accountModel)
@@ -37,6 +37,7 @@ export const SETTINGS_TAB_TEXT = {
   games: "Your games",
   account: "Account",
   sound: "Sound",
+  haptics: "Haptics",
   side: "Throw side",
   throw: "Throw",
   signedInAs: "Signed in as",
@@ -151,6 +152,13 @@ export function Settings({ dev, model, release, onBack }) {
       value: dev.muted ? "off" : "on",
       onPick: set((v) => dev.setMuted(v === "off")),
     },
+    haptics: dev.setHaptics && {
+      label: T.haptics,
+      test: "haptics",
+      choices: SOUND,
+      value: dev.haptics ? "on" : "off",
+      onPick: set((v) => dev.setHaptics(v === "on")),
+    },
     side: {
       label: T.side,
       test: "menu-side",
@@ -194,6 +202,7 @@ export function Settings({ dev, model, release, onBack }) {
         {dev.profile ? null : <GuestName dev={dev} redraw={redraw} />}
         <Section title={T.device} test="settings-device">
           {row(rows.sound)}
+          {rows.haptics ? row(rows.haptics) : null}
           {row(rows.side)}
         </Section>
         <Section title={T.games} test="settings-games">

@@ -783,6 +783,23 @@ GTray). `layout.js` `layoutFor` has every place, `hud.js` draws the parts, `game
   since web 3.1.26), says Yours!, then flies the emote to the way back to the Locker,
   where it is marked NEW. Under Reduce Motion the numbers are simply the new ones and
   nothing moves.
+- **Today's five kubbs fall** (web 3.1.29, `src/ui/chips.js` `kubbsToFall`, `KUBBS_FALL`;
+  Jamie, 2026-12-15): the device keeps `{ until, paid }`, the day's count it last showed
+  (prefs `chipsKubbsSeen`, `today.until` from account/chips). When the Locker shows the
+  five, each match paid since then tips its kubb over, once, in the order paid (the n-th
+  match paid is kubb `of - n`; a new day counts from none): 400 ms standing, then 650 ms
+  to fall (rocks back 7 degrees, tips right on its corner, bounces 9 degrees, lies down
+  and greys), 250 ms between two. The end card does not show the five. Reduce Motion:
+  simply down.
+- **The king topples** (web 3.1.29, `src/game/king-moment.js` `KING_MOMENT`; Jamie,
+  2026-12-15): when a playback reaches a king burst not taken back (not the throw to go),
+  for everyone who sees the throw, replays too: the canvas shakes 320 ms through six
+  small offsets (6 px at most, grown 3% so no edge shows; the controls stay still), KING!
+  stands over the pitch for 1 s (a flag in the display face, 56 to 112 px, popping in
+  over 140 ms, fading over the last 200), and a device with `navigator.vibrate` buzzes
+  35 ms, 50 off, 25 ms (the iPhone's two king pulses at 0 and 85 ms) while Haptics is on
+  (Settings' "Haptics" row, shown only where the device can vibrate; prefs `haptics`).
+  Reduce Motion: no shake, KING! simply shows for the second.
 
 The iPhone's caption strip beside HOLLER has no web counterpart. On
 a short screen only the newest holler shows.

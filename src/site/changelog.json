@@ -1,6 +1,16 @@
 [
   {
     "part": "web",
+    "version": "3.1.29",
+    "date": "2026-12-15",
+    "engine": "3.1.1",
+    "notes": [
+      "A game that pays you knocks over one of today's five kubbs in your Locker.",
+      "Topple the king and the pitch shakes: KING! On a phone that can buzz, it buzzes too (Haptics in Settings)."
+    ]
+  },
+  {
+    "part": "web",
     "version": "3.1.28",
     "date": "2026-12-15",
     "engine": "3.1.1",
