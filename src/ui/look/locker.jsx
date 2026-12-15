@@ -18,6 +18,8 @@
 //     chips     account/chips's answer, or null
 //     mostUsed  the account's most used emotes ([{ id, count }]), or null
 //     sound     the game's Sound (src/game/sound.js) for the card's emote sounds, or null
+//     muted     () -> the sound setting now (Settings, opened over the Locker, may change
+//               it): read again before each play
 //   -> { el, close(why), update({ chips, mostUsed }) }
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import {
@@ -214,6 +216,7 @@ export function Locker({
   badgeName,
   sound = null,
   sounds = null,
+  muted = null,
   reducedMotion = reduced,
 }) {
   useModel(model);
@@ -225,8 +228,14 @@ export function Locker({
   useCardFocus(root, open, opener);
   const ready = model.cat && model.mine;
   const shown = ready && open ? model.cat.byId.get(open) : null;
-  // a tap is the gesture that lets the browser start the card's sound
-  const unlock = () => sound?.unlock?.();
+  // a tap is the gesture that lets the browser start the card's sound; the sound
+  // setting is read again first (turned off, what plays stops)
+  const unlock = () => {
+    const off = muted?.();
+    if (sound && off != null && !!off !== !!sound.muted)
+      sound.setMuted?.(!!off);
+    sound?.unlock?.();
+  };
   const onOpen = (id, el) => {
     unlock();
     opener.current = { id, el };
@@ -351,6 +360,7 @@ export function openLockerTab(
     badgeName = () => null,
     sound = null,
     sounds = null,
+    muted = null,
     reducedMotion = reduced,
     onChanged = null,
     onClose = null,
@@ -368,6 +378,7 @@ export function openLockerTab(
       badgeName={badgeName}
       sound={sound}
       sounds={sounds}
+      muted={muted}
       reducedMotion={reducedMotion}
     />
   );
