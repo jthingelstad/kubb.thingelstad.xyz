@@ -789,8 +789,9 @@ GTray). `layout.js` `layoutFor` has every place, `hud.js` draws the parts, `game
   five, each match paid since then tips its kubb over, once, in the order paid (the n-th
   match paid is kubb `of - n`; a new day counts from none): 400 ms standing, then 650 ms
   to fall (rocks back 7 degrees, tips right on its corner, bounces 9 degrees, lies down
-  and greys), 250 ms between two. The end card does not show the five. Reduce Motion:
-  simply down.
+  and greys), 250 ms between two. The falls wait until the five are on the screen, and
+  the count is kept only then (`onSeen`), so one not scrolled to falls next time. The
+  end card does not show the five. Reduce Motion: simply down.
 - **The king topples** (web 3.1.29, `src/game/king-moment.js` `KING_MOMENT`; Jamie,
   2026-12-15): when a playback reaches a king burst not taken back (not the throw to go),
   for everyone who sees the throw, replays too: the canvas shakes 320 ms through six
