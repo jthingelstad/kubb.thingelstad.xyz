@@ -223,8 +223,9 @@ test("a falling kubb is drawn down, with its delay; Reduce Motion: simply down",
   }
 });
 
-test("the fall waits until the five are on the screen", () => {
+test("the fall waits until the five are on the screen, and only then are they seen", () => {
   let seen = null;
+  let told = 0;
   const before = globalThis.IntersectionObserver;
   globalThis.IntersectionObserver = class {
     constructor(fn) {
@@ -238,16 +239,27 @@ test("the fall waits until the five are on the screen", () => {
   try {
     const el = chipsSection(
       { balance: 0, today: { paid: 1, of: 5, until: 1 }, recent: [] },
-      { fall: [4] },
+      { fall: [4], onSeen: () => (told += 1) },
     );
     const row = byTest(el, "chips-kubbs");
     assert.ok(row.classList.contains("waiting"));
     seen([{ isIntersecting: false }]);
     assert.ok(row.classList.contains("waiting"));
+    assert.equal(told, 0, "not seen while off the screen");
     seen([{ isIntersecting: true }]);
     assert.equal(row.classList.contains("waiting"), false);
+    assert.equal(told, 1, "seen once on the screen");
     assert.equal(seen, null, "it stops watching");
   } finally {
     globalThis.IntersectionObserver = before;
   }
+});
+
+test("where the screen cannot be watched, the five are seen at once", () => {
+  let told = 0;
+  chipsSection(
+    { balance: 0, today: { paid: 1, of: 5, until: 1 }, recent: [] },
+    { fall: [4], onSeen: () => (told += 1) },
+  );
+  assert.equal(told, 1);
 });
