@@ -15,6 +15,8 @@ import {
   VIEWPORTS,
   played,
   signedOutAsk,
+  sit,
+  lobbyOptions,
 } from "./browser.mjs";
 import { startPitchServer } from "../../tools/pitch-dev.mjs";
 import { makePitchCode } from "../../src/net/pitch-client.js";
@@ -150,7 +152,10 @@ browserTest(
           .count(),
         0,
       );
-      await host.click("[data-test=join-A]");
+      await sit(host, "A");
+      // the options card (the pitch menu's OPTIONS) on both
+      await lobbyOptions(host);
+      await lobbyOptions(guest);
       await host.waitForSelector("[data-test=lobby-opt-computer] .seg");
       await host.click("[data-test=lobby-opt-computer] [data-value=pro]");
       await guest.waitForFunction(
@@ -189,6 +194,8 @@ browserTest(
         ),
         "pro",
       );
+      await host.click("[data-test=lobby-options-done]");
+      await guest.click("[data-test=lobby-options-done]");
       await host.click("[data-test=lobby-start]");
       await guest.waitForFunction(
         () => window.__kubb.pitch.mode === "match",

@@ -700,3 +700,110 @@ export const drawnPicture = (sel) => {
     img.src.startsWith("data:image/png")
   );
 };
+
+// ---------- the pitch's lobby (web 3.1.3, src/ui/lobby.jsx) ----------
+// Seats are tapped: an open seat opens "Fill this seat" (SIT HERE, INVITE, a bot by
+// level); your own seat opens your card (MOVE TO THEM, SIT OUT); the rest of the lobby
+// is in the pitch menu (the burger at the top right).
+
+// Take a seat on `side`: an open seat's SIT HERE, else your card's MOVE TO.
+export async function sit(page, side) {
+  const here = page.locator(`[data-test=join-${side}]`);
+  if (!(await here.isVisible())) {
+    const seat = page.locator(`[data-test=seat-open-${side}]`).first();
+    if (await seat.count()) await seat.click();
+    else await page.click("[data-test=lobby-you]");
+  }
+  await here.click();
+  await page.waitForSelector(
+    "[data-test=lobby-seat-open], [data-test=lobby-you-card]",
+    { state: "detached" },
+  );
+  // seated once the document says so, and the lobby has drawn it
+  await page.waitForFunction((s) => {
+    const p = window.__kubb.pitch;
+    return (
+      !!p.room?.doc?.teams?.[s]?.includes(p.you) &&
+      !!document.querySelector(`[data-test=team-${s}] [data-test=lobby-you]`)
+    );
+  }, side);
+}
+
+// Your own card (the LGuest board's you): your seat, or, with no seat, your row
+// under Watching.
+export async function youCard(page) {
+  if (await page.locator("[data-test=lobby-you-card]").isVisible()) return;
+  if (await page.locator("[data-test=lobby-you]").count())
+    await page.click("[data-test=lobby-you]");
+  else {
+    await page.click("[data-test=watchers]");
+    await page.click("[data-test=watcher][data-you]");
+  }
+  await page.waitForSelector("[data-test=lobby-you-card]");
+}
+
+// The host's bot on `side`: an open seat, then the level. A side already at the
+// pitch's size takes the next size first (Sides, in the options card).
+export async function addBot(page, side, level) {
+  const open = page.locator(`[data-test=seat-open-${side}]`);
+  if (!(await open.count())) {
+    const [n, other] = await page.evaluate((s) => {
+      const t = window.__kubb.pitch.room.doc?.teams ?? {};
+      return [t[s]?.length ?? 0, t[s === "A" ? "B" : "A"]?.length ?? 0];
+    }, side);
+    await setSides(
+      page,
+      [1, 2, 3, 6].find((x) => x > n && x >= other),
+    );
+  }
+  await open.first().click();
+  const before = await page.evaluate(
+    (s) => window.__kubb.pitch.room.doc?.teams?.[s]?.length ?? 0,
+    side,
+  );
+  await page.click(`[data-test=add-computer-${side}-${level}]`);
+  await page.waitForSelector("[data-test=lobby-seat-open]", {
+    state: "detached",
+  });
+  await page.waitForFunction(
+    ([s, n]) =>
+      (window.__kubb.pitch.room.doc?.teams?.[s]?.length ?? 0) > n &&
+      document.querySelectorAll(`[data-test=team-${s}] .lb-seat-taken`).length >
+        n,
+    [side, before],
+  );
+}
+
+// One row of the pitch menu (`lobby-options-open`, `lobby-scene-change`, `share`,
+// `lobby-shuffle`, `lobby-replay` ...).
+export async function lobbyMenu(page, row) {
+  if (!(await page.locator("[data-test=lobby-menu-card]").isVisible()))
+    await page.click("[data-test=lobby-menu]");
+  await page.click(`[data-test=lobby-menu-card] [data-test=${row}]`);
+}
+
+// The game's options card, open (the menu's OPTIONS).
+export async function lobbyOptions(page) {
+  if (await page.locator("[data-test=lobby-options-sheet]").isVisible()) return;
+  await lobbyMenu(page, "lobby-options-open");
+  await page.waitForSelector("[data-test=lobby-options-sheet]");
+}
+
+// The host sets the pitch's size (Sides: 1 v 1 ... 6 v 6), then closes the card.
+export async function setSides(page, n) {
+  await lobbyOptions(page);
+  await page.click(`[data-test=lobby-opt-sides] .seg-btn[data-value="${n}"]`);
+  await page.waitForFunction(
+    (x) => (window.__kubb.pitch.room.doc?.sides ?? 1) === x,
+    n,
+  );
+  await page.click("[data-test=lobby-options-done]");
+  await page.waitForSelector("[data-test=lobby-options-sheet]", {
+    state: "detached",
+  });
+}
+
+// Close the card open over the lobby (its DONE, or its close button).
+export async function closeLobbyCard(page) {
+  await page.keyboard.press("Escape");
+}

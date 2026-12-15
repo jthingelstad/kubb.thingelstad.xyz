@@ -19,6 +19,8 @@ import {
   VIEWPORTS,
   played,
   signedOutAsk,
+  sit,
+  lobbyOptions,
 } from "./browser.mjs";
 import { startPitchServer } from "../../tools/pitch-dev.mjs";
 import { makePitchCode } from "../../src/net/pitch-client.js";
@@ -191,8 +193,8 @@ browserTest(
     const guest = await join(code, "Lucky Larch");
     const watcher = await join(code, "Kind Oak");
     try {
-      await host.click("[data-test=join-A]");
-      await guest.click("[data-test=join-B]");
+      await sit(host, "A");
+      await sit(guest, "B");
       await waitFor(
         host,
         () => window.__kubb.pitch.room.doc?.teams.B.length === 1,
@@ -212,7 +214,9 @@ browserTest(
       assert.equal(await roomEngine(host), "3.1");
       assert.equal(await host.isHidden("[data-test=lobby-engine]"), true);
       // the options are drawn (the Computer row shows only while a side is empty)
+      await lobbyOptions(host);
       await host.waitForSelector("[data-test=lobby-opt-raising]");
+      await host.click("[data-test=lobby-options-done]");
       await host.click("[data-test=lobby-start]");
       await waitFor(guest, () => window.__kubb.pitch.mode === "match");
       for (const p of [host, guest])
@@ -243,9 +247,9 @@ browserTest(
     const guest = await join(code, "Lucky Larch");
     const friend = await join(code, "Bold Birch");
     try {
-      await host.click("[data-test=join-A]");
-      await guest.click("[data-test=join-B]");
-      await friend.click("[data-test=join-A]");
+      await sit(host, "A");
+      await sit(guest, "B");
+      await sit(friend, "A");
       await waitFor(
         host,
         () =>

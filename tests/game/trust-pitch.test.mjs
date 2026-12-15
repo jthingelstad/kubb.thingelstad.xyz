@@ -19,6 +19,7 @@ import {
   played,
   signedOutAsk,
   socialOff,
+  sit,
 } from "./browser.mjs";
 import { startPitchServer } from "../../tools/pitch-dev.mjs";
 import { makePitchCode } from "../../src/net/pitch-client.js";
@@ -133,8 +134,8 @@ async function started(mm = NEWEST) {
   const host = await join(code, "Happy Hazel");
   const guest = await join(code, "Gentle Ginkgo", { kind: "portrait" });
   if (mm !== NEWEST) for (const p of [host, guest]) await only(p, [mm]);
-  await host.click("[data-test=join-A]");
-  await guest.click("[data-test=join-B]");
+  await sit(host, "A");
+  await sit(guest, "B");
   if (mm !== NEWEST)
     await waitFor(
       host,
@@ -412,24 +413,27 @@ browserTest(
     const host = await join(code, "Happy Hazel");
     const guest = await join(code, "Gentle Ginkgo", { kind: "portrait" });
     try {
-      await host.click("[data-test=join-A]");
-      await guest.click("[data-test=join-B]");
-      // the player's sheet (the LobbySheets board): the host's band has REMOVE FROM
-      // PITCH; nobody else's sheet has it, and the host's own line opens no band
+      await sit(host, "A");
+      await sit(guest, "B");
+      // a player's seat opens their card (the LSeatPerson board): the host's has
+      // REMOVE FROM PITCH; nobody else's has it, and the host's own seat is their own
+      // card, with none
       const sheetOf = (page, name) =>
         page
           .locator("[data-member] [data-test=player-name]", { hasText: name })
           .click();
       await sheetOf(guest, "Happy Hazel");
-      await guest.waitForSelector("[data-test=player-sheet]");
+      await guest.waitForSelector("[data-test=lobby-person]");
       assert.equal(await guest.$("[data-test=member-kick]"), null);
-      await guest.click("[data-test=player-close]");
+      await guest.click("[data-test=lobby-person-close]");
       await sheetOf(host, "Happy Hazel");
-      await host.waitForSelector("[data-test=player-sheet]");
+      await host.waitForSelector("[data-test=lobby-you-card]");
       assert.equal(await host.$("[data-test=member-kick]"), null);
-      await host.click("[data-test=player-close]");
+      await host.click("[data-test=lobby-you-card-close]");
       await sheetOf(host, "Gentle Ginkgo");
-      await host.waitForSelector("[data-test=player-sheet-band]");
+      await host.waitForSelector(
+        "[data-test=lobby-person] [data-test=member-kick]",
+      );
       assert.equal(
         await host.textContent("[data-test=member-kick]"),
         KICK_WORDS.yes,
@@ -466,18 +470,22 @@ browserTest(
       social: false,
     });
     try {
-      await host.click("[data-test=join-A]");
-      await guest.click("[data-test=join-B]");
+      await sit(host, "A");
+      await sit(guest, "B");
       await host
         .locator("[data-member] [data-test=player-name]", {
           hasText: "Gentle Ginkgo",
         })
         .click();
-      await host.waitForSelector("[data-test=player-sheet-band]");
-      // no profiles with the switch off: no guest mark, no profile line, no VIEW PROFILE
-      assert.equal(await host.$(".lobby-sheet .lobby-guest"), null);
-      assert.equal(await host.$(".lobby-sheet-line"), null);
-      assert.equal(await host.$("[data-test=player-view]"), null);
+      await host.waitForSelector(
+        "[data-test=lobby-person] [data-test=member-kick]",
+      );
+      // no profiles with the switch off: no guest mark, no VIEW PROFILE
+      assert.doesNotMatch(
+        await host.textContent("[data-test=lobby-person]"),
+        /guest/,
+      );
+      assert.equal(await host.$("[data-test=lobby-view-profile]"), null);
       await host.click("[data-test=member-kick]");
       await host.click(
         `[data-test=kick-ask] button >> text="${KICK_WORDS.yes}"`,

@@ -10,7 +10,14 @@ import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import { chromium } from "playwright";
-import { serve, VIEWPORTS, played, pickName } from "./browser.mjs";
+import {
+  serve,
+  VIEWPORTS,
+  played,
+  pickName,
+  sit,
+  lobbyOptions,
+} from "./browser.mjs";
 import { startPitchServer } from "../../tools/pitch-dev.mjs";
 import { makePitchCode } from "../../src/net/pitch-client.js";
 
@@ -73,7 +80,7 @@ async function join(code, name) {
 }
 
 const names = (page, side) =>
-  page.$$eval(`[data-test=team-${side}] .member-name`, (els) =>
+  page.$$eval(`[data-test=team-${side}] [data-test=player-name]`, (els) =>
     els.map((e) => e.textContent),
   );
 const close = (...pages) => Promise.all(pages.map((p) => p.context().close()));
@@ -89,8 +96,8 @@ browserTest(
     const host = await join(code, "Happy Hazel");
     const old = await join(code, "Lucky Larch");
     try {
-      await host.click("[data-test=join-A]");
-      await old.click("[data-test=join-B]");
+      await sit(host, "A");
+      await sit(old, "B");
       await until(
         host,
         () => window.__kubb.pitch.room.doc?.teams.B.length === 1,
@@ -109,7 +116,11 @@ browserTest(
         await until(
           p,
           () =>
-            [...document.querySelectorAll("[data-test=team-B] .member-name")]
+            [
+              ...document.querySelectorAll(
+                "[data-test=team-B] [data-test=player-name]",
+              ),
+            ]
               .map((e) => e.textContent)
               .join() === "Player 1",
         );
@@ -153,14 +164,15 @@ browserTest(
     const a = await join(code, "Mighty Maple");
     const b = await join(code, "Mighty Maple");
     try {
-      await a.click("[data-test=join-A]");
-      await b.click("[data-test=join-A]");
+      await sit(a, "A");
+      await sit(b, "A");
       await until(a, () => window.__kubb.pitch.room.doc?.teams.A.length === 2);
       await until(
         b,
         () =>
-          document.querySelectorAll("[data-test=team-A] .member-name")
-            .length === 2,
+          document.querySelectorAll(
+            "[data-test=team-A] [data-test=player-name]",
+          ).length === 2,
       );
       for (const p of [a, b])
         assert.deepEqual(await names(p, "A"), [
@@ -191,9 +203,9 @@ browserTest(
     const mate = await join(code, "Lucky Larch");
     const other = await join(code, "Kind Oak");
     try {
-      await host.click("[data-test=join-A]");
-      await mate.click("[data-test=join-A]");
-      await other.click("[data-test=join-B]");
+      await sit(host, "A");
+      await sit(mate, "A");
+      await sit(other, "B");
       // the host rolls the side's name once it has two players
       await until(host, () => !!window.__kubb.pitch.room.doc?.teamNames?.A);
       const rolled = await host.evaluate(
@@ -207,7 +219,9 @@ browserTest(
         true,
         rolled,
       );
-      // the host's name row; everyone else reads it
+      // the host's name row in the options card (the pitch menu's OPTIONS); everyone
+      // else reads it there
+      for (const p of [host, mate, other]) await lobbyOptions(p);
       await host.waitForSelector("[data-test=team-A-name]");
       await until(
         host,
@@ -244,6 +258,7 @@ browserTest(
         picked,
       );
       // the match carries it
+      await host.click("[data-test=lobby-options-done]");
       await host.click("[data-test=lobby-start]");
       await until(other, () => window.__kubb.pitch.mode === "match");
       const teams = await other.evaluate(
@@ -389,8 +404,8 @@ browserTest(
     const host = await join(code, "Happy Hazel");
     const other = await join(code, "Lucky Larch");
     try {
-      await host.click("[data-test=join-A]");
-      await other.click("[data-test=join-B]");
+      await sit(host, "A");
+      await sit(other, "B");
       await until(
         host,
         () => window.__kubb.pitch.room.doc?.teams.B.length === 1,

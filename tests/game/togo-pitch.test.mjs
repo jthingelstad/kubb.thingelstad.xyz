@@ -17,6 +17,8 @@ import {
   played,
   signedOutAsk,
   socialOff,
+  sit,
+  lobbyOptions,
 } from "./browser.mjs";
 import { startPitchServer } from "../../tools/pitch-dev.mjs";
 import { makePitchCode } from "../../src/net/pitch-client.js";
@@ -163,40 +165,35 @@ for (const mm of carriedEngines().map((e) => e.mm))
       const guest = await join(code, "Gentle Ginkgo", "portrait");
       try {
         if (mm !== NEWEST) for (const p of [host, guest]) await only(p, [mm]);
-        await host.click("[data-test=join-A]");
-        await guest.click("[data-test=join-B]");
+        await sit(host, "A");
+        await sit(guest, "B");
         // the host wrote the throw to go on; both read it
         for (const p of [host, guest])
-          await waitFor(
-            p,
-            () =>
-              document
-                .querySelector(
-                  ".lobby-options [data-key=togo] [aria-checked=true]",
-                )
-                ?.getAttribute("data-value") === "on" ||
-              /Throw for first\s*On/.test(
-                document.querySelector(".lobby-options")?.textContent || "",
-              ),
+          await waitFor(p, () =>
+            /throw for first/.test(
+              document.querySelector("[data-test=lobby-game-line]")
+                ?.textContent || "",
+            ),
           );
-        // the Throw row, and each person's throw beside their name
+        // the Throw row on your own seat's card, and each person's throw on their
+        // seat (the LSeatPerson board: "Easy throw")
+        await host.click("[data-test=lobby-you]");
         assert.equal(
           await host.locator("[data-test=lobby-opt-throw]").isVisible(),
           true,
         );
+        await host.keyboard.press("Escape");
         await waitFor(guest, () => {
-          const w = [...document.querySelectorAll("[data-test=member-throw]")]
-            .map((e) => e.textContent)
+          const w = [...document.querySelectorAll("[data-throw]")]
+            .map((e) => e.dataset.throw)
             .join("|");
-          // the short words on each line (the Lobby board)
-          return w.includes("Easy") && w.includes("Std");
+          return w.includes("easy") && w.includes("standard");
         });
-        const words = await guest.$$eval("[data-test=member-throw]", (els) =>
-          els.map((e) => e.textContent.trim()),
-        );
-        assert.ok(
-          words.some((w) => w === "Std"),
-          `words: ${words}`,
+        assert.match(
+          await guest.textContent(
+            "[data-test=lobby-you] [data-test=seat-line]",
+          ),
+          /Standard throw/,
         );
 
         await host.click("[data-test=lobby-start]");
@@ -301,11 +298,12 @@ browserTest(
     const host = await join(code, "Happy Hazel");
     const guest = await join(code, "Gentle Ginkgo", "portrait");
     try {
-      await host.click("[data-test=join-A]");
-      await guest.click("[data-test=join-B]");
+      await sit(host, "A");
+      await sit(guest, "B");
       await waitFor(host, () =>
-        /Throw for first\s*On/.test(
-          document.querySelector(".lobby-options")?.textContent || "",
+        /throw for first/.test(
+          document.querySelector("[data-test=lobby-game-line]")?.textContent ||
+            "",
         ),
       );
       await host.click("[data-test=lobby-start]");
@@ -371,11 +369,12 @@ browserTest(
     const host = await join(code, "Happy Hazel");
     const guest = await join(code, "Gentle Ginkgo", "portrait");
     try {
-      await host.click("[data-test=join-A]");
-      await guest.click("[data-test=join-B]");
+      await sit(host, "A");
+      await sit(guest, "B");
       await waitFor(host, () =>
-        /Throw for first\s*On/.test(
-          document.querySelector(".lobby-options")?.textContent || "",
+        /throw for first/.test(
+          document.querySelector("[data-test=lobby-game-line]")?.textContent ||
+            "",
         ),
       );
       await host.click("[data-test=lobby-start]");
@@ -429,11 +428,12 @@ browserTest(
     const host = await join(code, "Happy Hazel");
     const guest = await join(code, "Gentle Ginkgo", "portrait");
     try {
-      await host.click("[data-test=join-A]");
-      await guest.click("[data-test=join-B]");
+      await sit(host, "A");
+      await sit(guest, "B");
       await waitFor(host, () =>
-        /Throw for first\s*On/.test(
-          document.querySelector(".lobby-options")?.textContent || "",
+        /throw for first/.test(
+          document.querySelector("[data-test=lobby-game-line]")?.textContent ||
+            "",
         ),
       );
       await host.click("[data-test=lobby-start]");
@@ -523,12 +523,14 @@ browserTest(
     let guest = null;
     const togoRow = () => host.locator("[data-test=lobby-opt-togo]").count();
     try {
-      await host.click("[data-test=join-A]");
+      await sit(host, "A");
       await waitFor(host, () =>
-        /Throw for first\s*On/.test(
-          document.querySelector(".lobby-options")?.textContent || "",
+        /throw for first/.test(
+          document.querySelector("[data-test=lobby-game-line]")?.textContent ||
+            "",
         ),
       );
+      await lobbyOptions(host);
       const levels = () =>
         host.$$eval("[data-test=lobby-opt-computer] [data-value]", (bs) =>
           bs.map((b) => b.dataset.value),
@@ -559,7 +561,7 @@ browserTest(
       assert.equal(await togoRow(), 0, "a Kid match: no row");
       // a person takes the other side: no computer plays, Kid touches nothing
       guest = await join(code, "Gentle Ginkgo", "portrait", {}, { off: true });
-      await guest.click("[data-test=join-B]");
+      await sit(guest, "B");
       await waitFor(
         host,
         () => !!document.querySelector("[data-test=lobby-opt-togo]"),

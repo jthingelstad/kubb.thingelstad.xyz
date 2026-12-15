@@ -14,6 +14,7 @@ import {
   VIEWPORTS,
   played,
   signedOutAsk,
+  sit,
 } from "./browser.mjs";
 import { startPitchServer } from "../../tools/pitch-dev.mjs";
 import { makePitchCode } from "../../src/net/pitch-client.js";
@@ -185,7 +186,7 @@ browserTest(
     const code = makePitchCode();
     const host = await join(code, "Happy Hazel", { query: "&open=1" });
     await host.waitForSelector("[data-test=lobby]");
-    await host.click("[data-test=join-A]");
+    await sit(host, "A");
     await waitFor(host, () => window.__kubb.pitch.state().side === "A");
     await host.click("[data-test=lobby-start]");
     await waitFor(host, () => window.__kubb.pitch.state().mode === "match");
@@ -375,7 +376,7 @@ browserTest(
     const code = makePitchCode();
     const host = await join(code, "Happy Hazel");
     await host.waitForSelector("[data-test=lobby]");
-    await host.click("[data-test=join-A]");
+    await sit(host, "A");
     await waitFor(host, () => window.__kubb.pitch.state().side === "A");
     const obs = await join(code, "Lively Linden", {
       query: "&observe=1",
@@ -430,7 +431,7 @@ browserTest(
     const code = makePitchCode();
     const host = await join(code, "Happy Hazel");
     await host.waitForSelector("[data-test=lobby]");
-    await host.click("[data-test=join-A]");
+    await sit(host, "A");
     await waitFor(host, () => window.__kubb.pitch.state().side === "A");
     const before = await pst(host);
     // the same browser (one localStorage, so one player id), a second tab
@@ -590,7 +591,7 @@ browserTest(
     const pages = [host];
     try {
       await host.waitForSelector("[data-test=lobby]");
-      await host.click("[data-test=join-A]");
+      await sit(host, "A");
       await waitFor(host, () => window.__kubb.pitch.state().side === "A");
       await host.click("[data-test=lobby-start]");
       await waitFor(host, () => window.__kubb.pitch.state().mode === "match");

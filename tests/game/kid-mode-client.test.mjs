@@ -7,7 +7,7 @@ import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import { chromium } from "playwright";
-import { serve, open, VIEWPORTS } from "./browser.mjs";
+import { serve, open, VIEWPORTS, sit, lobbyOptions } from "./browser.mjs";
 import { startPitchServer } from "../../tools/pitch-dev.mjs";
 import { makePitchCode } from "../../src/net/pitch-client.js";
 
@@ -126,7 +126,8 @@ browserTest(
         ),
         "beginner",
       );
-      await page.click("[data-test=join-A]");
+      await sit(page, "A");
+      await lobbyOptions(page);
       await page.waitForSelector("[data-test=lobby-opt-computer] .seg");
       assert.deepEqual(
         await page.$$eval("[data-test=lobby-opt-computer] [data-value]", (bs) =>

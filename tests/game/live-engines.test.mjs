@@ -24,6 +24,7 @@ import {
   VIEWPORTS,
   played,
   signedOutAsk,
+  sit,
 } from "./browser.mjs";
 import { startPitchServer } from "../../tools/pitch-dev.mjs";
 import { makePitchCode } from "../../src/net/pitch-client.js";
@@ -204,8 +205,8 @@ async function calmLobby(page, { host = true } = {}) {
 const close = (...pages) => Promise.all(pages.map((p) => p.context().close()));
 
 async function seat(host, guest) {
-  await host.click("[data-test=join-A]");
-  await guest.click("[data-test=join-B]");
+  await sit(host, "A");
+  await sit(guest, "B");
   await waitFor(host, () => window.__kubb.pitch.room.doc?.teams.B.length === 1);
 }
 
