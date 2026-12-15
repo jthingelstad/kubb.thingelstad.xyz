@@ -1,5 +1,5 @@
 // The end of a game (the 3.0 polish's MatchEnd board, Jamie, 2026-12-11: "one card in
-// place of three"; since web 3.1.3 the MEnd and WEnd boards of the new look): one card
+// place of three"; since web 3.1.4 the MEnd and WEnd boards of the new look): one card
 // in the middle of the pitch. The head is the pitch's name (a Quick Pitch says "Quick
 // Pitch · today only", the Backyard "Backyard") with a quiet FOLLOW for a signed-in
 // player on a pitch they do not follow; then the result as a pop title ("You win!",

@@ -1,7 +1,7 @@
 // The tray (the Throwing Wood 1.0 design, "Aim layout", the owner's choice
 // of 2026-11-21: "the set-up tray (ARC, TILT, STAND as three equal plates)
 // stays visible at the edge away from the meter; SIDE VIEW is no longer a
-// button"). Since the new look (web 3.1.3, the GTray board) the plates are small,
+// button"). Since the new look (web 3.1.4, the GTray board) the plates are small,
 // in a row in the throw tray or at the rail's foot: each its control's word over
 // its value (its small picture is kept for the open plate's band). A tap opens that plate: it grows
 // up from its place into the control (ARC's slider, TILT's or SPIN's, STAND's
