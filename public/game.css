@@ -149,7 +149,7 @@ body.game {
 #ui .hud {
   pointer-events: none;
 }
-/* The score strip (the new look, web 3.1.3; the GScore board, src/game/hud.js):
+/* The score strip (the new look, web 3.1.4; the GScore board, src/game/hud.js):
    one paper plate with your face, your name and the kubbs standing in your half as
    pips, "vs", the other side's, then MENU round beside it, and under them the
    label: the status pill and the turn's line with the thrower's name, light on
@@ -540,7 +540,7 @@ body.game {
   white-space: nowrap;
 }
 
-/* The throw tray and the rail's parts (the new look, web 3.1.3; the GTray, MReady
+/* The throw tray and the rail's parts (the new look, web 3.1.4; the GTray, MReady
    and WPower boards; hud.js updateLook, layout.js barParts and railParts). Their
    dark ground is the canvas's (Game.drawLookBack). The hint: one or two words,
    paper, gold while the throw is under way. The steps: THROW, POWER, RELEASE as
@@ -1627,7 +1627,7 @@ html.look-on #ui:has(> .tray:not([hidden])) > .emote-bar {
 .winner .stats {
   font-weight: 800;
 }
-/* The end of a game (src/ui/end-card.js; the MEnd and WEnd boards, web 3.1.3): one lk
+/* The end of a game (src/ui/end-card.js; the MEnd and WEnd boards, web 3.1.4): one lk
    card in the middle of the pitch, no dim, MENU live above it. The head's label and
    FOLLOW, the result as a pop title, the winners' faces beside how; the chips row and
    the badge levels (or a guest's wood strip); PLAY AGAIN across, REPLAY and SHARE. */
@@ -4539,7 +4539,7 @@ button.games-pitch {
 
 /* ---------- the Backyard (3.0 polish; src/ui/backyard.js) ----------
    Your own pitch's set-up as one lk card over the scene it will be played in (the
-   MSetup board, web 3.1.3): BACK, the scene with CHANGE SCENE, Team A (marigold) and
+   MSetup board, web 3.1.4): BACK, the scene with CHANGE SCENE, Team A (marigold) and
    Team B (violet) as boxes of seat rows, SIDES, the "This game" line, and PLAY, the one
    go button. A wide screen sets the teams side by side and shows the options open. Its
    sheets come up from the foot (.pick-sheet). */
