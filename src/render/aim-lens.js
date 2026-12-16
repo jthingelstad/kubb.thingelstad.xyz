@@ -19,6 +19,19 @@ export function lensCamera({ axes, r }, m) {
   );
 }
 
+// Point at the last obstruction. Keep the warning inside the glass and
+// clear of the crosshair, even when the wood is outside the crop.
+export function blockerPoint(cam, marker, radius) {
+  const b = marker.blocker;
+  if (!b) return null;
+  const p = project(cam, b.x, b.y, 0);
+  if (!p) return null;
+  const d = Math.hypot(p[0], p[1]);
+  if (d < 0.001) return [0, 27];
+  const scale = Math.min(radius - 14, Math.max(27, d)) / d;
+  return [p[0] * scale, p[1] * scale];
+}
+
 export function drawAimLens(ctx, lens, aim, items, alpha, set) {
   const { x, y, r, axes } = lens,
     m = aim.marker,
@@ -80,6 +93,22 @@ export function drawAimLens(ctx, lens, aim, items, alpha, set) {
       line((7 * a) / d, (7 * b) / d, (r * a) / d, (r * b) / d, "#fff7be", 2);
       ctx.setLineDash([]);
     }
+  }
+  const warning = blockerPoint(cam, m, r);
+  if (warning) {
+    ctx.save();
+    ctx.translate(...warning);
+    ctx.beginPath();
+    ctx.arc(0, 0, 10, 0, 2 * Math.PI);
+    ctx.fillStyle = "#ffbd42";
+    ctx.fill();
+    ring(10, "#20211c", 2);
+    line(0, -6, 0, 1, "#20211c", 3);
+    ctx.beginPath();
+    ctx.arc(0, 5, 1.7, 0, 2 * Math.PI);
+    ctx.fillStyle = "#20211c";
+    ctx.fill();
+    ctx.restore();
   }
   for (const [color, width] of [
     ["#142925", 4],
