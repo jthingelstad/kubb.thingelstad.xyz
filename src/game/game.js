@@ -150,6 +150,8 @@ import { NudgeTrigger } from "./nudge.js";
 import { withKing } from "./coach.js";
 import { holdEnd } from "./held-end.js";
 import { cuesOf } from "./sound.js";
+import { aimScale, aimAxes, lensPlace } from "./precision.js";
+import { drawAimLens } from "../render/aim-lens.js";
 import { targetRing, onRing, zoneNarrows } from "./target-ring.js";
 import {
   gainFor,
@@ -2007,6 +2009,7 @@ export class Game {
       heldEnd: null,
     };
     this.stage.watch(rec);
+    this.lens = null;
     this.phase = "play";
     this.planOff();
     this.slide = null;
@@ -2939,7 +2942,10 @@ export class Game {
     const W = Math.max(1, Math.round(r.width || window.innerWidth));
     const H = Math.max(1, Math.round(r.height || window.innerHeight));
     const dpr = Math.min(3, window.devicePixelRatio || 1);
-    if (W !== this.W || H !== this.H) this.cancelSwipe();
+    if (W !== this.W || H !== this.H) {
+      this.lens = null;
+      this.cancelSwipe();
+    }
     this.W = W;
     this.H = H;
     this.dpr = dpr;
@@ -3401,6 +3407,15 @@ export class Game {
       // which brings the words up to where the ring can be
       kingBox: coach?.king ? this.coachAvoid() : null,
     });
+    if (this.lens) {
+      const alpha =
+        this.lens.until == null
+          ? 1
+          : Math.min(1, (this.lens.until - performance.now()) / 180);
+      if (!marker || covered || watching || this.timedSwing || alpha <= 0)
+        this.lens = null;
+      else drawAimLens(this.ctx, this.lens, aim, this.items, alpha);
+    }
     // the Kid or advantage line's chip under the header: the verdict stands under it
     const adv = !wide && !!aim?.advText;
     if (adv !== !!this.advShown) {
@@ -3881,10 +3896,19 @@ export class Game {
     } else if (this.phase === "play") kind = "none";
     if (!kind) return;
     e.preventDefault();
-    // a finger moves the circle relatively, at half its own travel, from
-    // where the circle was: it never jumps under the finger and the finger
-    // never hides it (relAim). Kept: the circle's screen point and the camera
-    // at the press. A mouse drags the circle itself, as before.
+    // Keep the original ground projection for inkasts. Baton drags use
+    // a fixed pair of ground axes, even as the aim camera turns.
+    this.lens = null;
+    const aim = this.out?.aim;
+    const dragCamera = this.aimCameraShown();
+    const axes =
+      (kind === "target" || (touch && kind === "tap")) &&
+      aim?.marker &&
+      aim.marker.shown !== false &&
+      aim.projectile === "baton" &&
+      !this.wide &&
+      dragCamera &&
+      aimAxes(dragCamera);
     let rel = null;
     if (touch && (kind === "target" || kind === "tap")) {
       const at = this.screenOf(this.out?.aim?.marker);
@@ -3899,6 +3923,8 @@ export class Game {
       y,
       moved: false,
       rel,
+      axes,
+      lastTime: e.timeStamp,
       raiseShape,
       stroke,
       t0: e.timeStamp / 1000,
@@ -4021,9 +4047,52 @@ export class Game {
     if (p?.kind === "two") return this.twoMove(p, e);
     if (!p || p.id !== e.pointerId) return;
     const { x, y } = this.pos(e);
+    const dx = x - p.x,
+      dy = y - p.y,
+      dt = e.timeStamp - p.lastTime;
+    p.lastTime = e.timeStamp;
     p.x = x;
     p.y = y;
-    if (Math.hypot(x - p.x0, y - p.y0) > tune.tapSlop) p.moved = true;
+    const travel = Math.hypot(x - p.x0, y - p.y0);
+    const starting = !p.moved;
+    if (travel > tune.tapSlop) p.moved = true;
+    if (p.axes) {
+      if (
+        !p.moved ||
+        this.phase !== "aim" ||
+        !this.mayAct() ||
+        !this.out?.aim?.marker
+      )
+        return;
+      p.kind = "target";
+      const m = this.out.aim.marker;
+      const delta = Math.hypot(dx, dy);
+      const speed = (delta * 1000) / Math.max(1, dt);
+      const scale =
+        aimScale(this.items, m, speed) *
+        (starting ? Math.min(1, (travel - tune.tapSlop) / delta) : 1);
+      const a = p.axes;
+      this.aimResult(
+        this.engine.setTarget(
+          m.x + (dx * a.x + dy * a.y) * scale,
+          m.y + (dx * a.y - dy * a.x) * scale,
+          false,
+        ),
+      );
+      const at = this.screenOf(this.out.aim.marker);
+      if (
+        at &&
+        (!this.lens ||
+          Math.hypot(x - this.lens.x, y - this.lens.y) < this.lens.r + 30 ||
+          Math.hypot(at.x - this.lens.x, at.y - this.lens.y) < this.lens.r + 34)
+      ) {
+        this.lens = {
+          ...lensPlace(this.W, this.H, at, p, this.L.pitch),
+          axes: a,
+        };
+      }
+      return;
+    }
     if (p.kind === "tap" && p.moved && p.rel) {
       // a finger's drag anywhere on the pitch moves the circle (relAim)
       p.kind = "target";
@@ -4053,6 +4122,13 @@ export class Game {
     }
     if (!p || p.id !== e.pointerId) return;
     this.ptr = null;
+    if (p.axes && p.moved) {
+      // The engine already has the last point drawn. Never recast the
+      // release through a camera that moved, or snap a deliberate offset.
+      if (cancelled) this.lens = null;
+      else if (this.lens) this.lens.until = performance.now() + 350;
+      return;
+    }
     if (p.kind === "target" && !cancelled) {
       // a finger's tap on the circle places it there, as any tap does
       const g = p.rel && p.moved ? this.relAim(p) : this.ground(p.x, p.y);
@@ -4193,7 +4269,9 @@ export class Game {
     if (e.pointerType !== "touch" || e.pointerId === this.ptr.id) return false;
     if (!this.standWanted()) return false;
     const first = this.ptr;
-    if (first.kind !== "tap") return false;
+    if (first.kind !== "tap" && !(first.kind === "target" && first.axes))
+      return false;
+    this.lens = null;
     e.preventDefault();
     const { x, y } = this.pos(e);
     const at = new Map([
@@ -4234,6 +4312,7 @@ export class Game {
   }
 
   releaseAll() {
+    this.lens = null;
     this.freeCam.cancel();
     this.cancelSwipe();
     this.keys.clear();

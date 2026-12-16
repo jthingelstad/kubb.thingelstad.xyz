@@ -93,7 +93,7 @@ export const SIZES = {
 };
 
 // The six stakes (core/pitch): drawn when the scene gives no stake items.
-const DEFAULT_STAKES = [
+export const DEFAULT_STAKES = [
   [-2.5, 0],
   [2.5, 0],
   [-2.5, 4],
@@ -199,7 +199,7 @@ function matrix(qw, qx, qy, qz) {
 }
 
 // 2D convex hull (monotone chain) of flat points [x0, y0, x1, y1, ...].
-function hull(pts) {
+export function hull(pts) {
   const n = pts.length / 2;
   const idx = [];
   for (let i = 0; i < n; i++) idx.push(i);

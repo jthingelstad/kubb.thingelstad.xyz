@@ -524,13 +524,12 @@ wide canvas a finger grabs the bar's knob across its channel only, and the rest 
 body is throw zone (a tap aims, a drag pulls): `linearFirst` and `inLinearZone` in
 `src/game/layout.js`, "What the old meters left" below.
 
-- **The target**: drag the circle, tap the pitch, or the arrow keys. A finger aims as on
-  the iPhone (a tester, 2026-11-19: aiming is "very touchy and hard to place"): a tap
-  places the circle, and a drag from the circle or from anywhere on the pitch moves it
-  relatively at half the finger's travel (`tune.touchAim` 0.5, finger 2 : circle 1),
-  measured under the camera of the press (`Game.relAim`), so it never jumps under the
-  finger and the finger never hides it. A mouse drags the circle itself, as before. The
-  throw's presses come first: a tap in the throw zone still aims and a pull there throws.
+- **The target**. Tap to centre on nearby wood. Drag the circle with a mouse, or
+  drag anywhere on the pitch with a finger. A baton drag keeps the final marker
+  coordinates on lift. Its overhead lens shows 35 cm across and the direction
+  from the stance. Slow moves near standing wood ease down to 2 mm per pixel,
+  fast moves travel 10 mm per pixel. The axes stay fixed from the press through
+  lift. Inkasts retain the half-travel touch projection. Arrow keys still nudge.
 - **Standing**: STAND in the plan, a drag on a picture of the line ("Standing", below).
   Or A/D and W/S, or STAND's arrow keys. There is no WALK.
 - **The plan**: the ARC and TILT (a baton) or SPIN (a kubb) sliders and STAND, each a
