@@ -526,7 +526,8 @@ body is throw zone (a tap aims, a drag pulls): `linearFirst` and `inLinearZone` 
 
 - **The target**. Tap to centre on nearby wood. Drag the circle with a mouse, or
   drag anywhere on the pitch with a finger. A baton drag keeps the final marker
-  coordinates on lift. Its overhead lens shows 35 cm across and the direction
+  coordinates on lift. Its lens looks down at 65° from the player's side.
+  The view spans 45 cm at the aim point. A dashed line shows the approach
   from the stance. Slow moves near standing wood ease down to 2 mm per pixel,
   fast moves travel 10 mm per pixel. The axes stay fixed from the press through
   lift. Inkasts retain the half-travel touch projection. Arrow keys still nudge.

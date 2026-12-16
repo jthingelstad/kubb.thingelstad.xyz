@@ -12,7 +12,7 @@ export function aimScale(items, m, speed) {
   return 0.002 + 0.008 * t * t * (3 - 2 * t);
 }
 
-// Same basis for moving the marker and drawing the overhead inset. Freeze
+// Same basis for moving the marker and drawing the angled inset. Freeze
 // it on press so the following camera cannot steer the player's drag.
 export function aimAxes(cam) {
   const d = Math.hypot(cam.rx, cam.ry);

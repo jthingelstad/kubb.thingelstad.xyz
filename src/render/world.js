@@ -93,7 +93,7 @@ export const SIZES = {
 };
 
 // The six stakes (core/pitch): drawn when the scene gives no stake items.
-export const DEFAULT_STAKES = [
+const DEFAULT_STAKES = [
   [-2.5, 0],
   [2.5, 0],
   [-2.5, 4],
@@ -199,7 +199,7 @@ function matrix(qw, qx, qy, qz) {
 }
 
 // 2D convex hull (monotone chain) of flat points [x0, y0, x1, y1, ...].
-export function hull(pts) {
+function hull(pts) {
   const n = pts.length / 2;
   const idx = [];
   for (let i = 0; i < n; i++) idx.push(i);
@@ -1961,6 +1961,50 @@ export function drawWorld(ctx, view, camera, scene) {
   if (scene.kidY != null)
     drawKidCones(ctx, cam, k, B, scene.kidY, lk?.cone, terrain);
 
+  drawSolids(ctx, cam, k, B, solids, {
+    scene,
+    lk,
+    paint,
+    set,
+    lt,
+    terrain,
+    reflect: lk ? (G.reflect ?? lk.reflect ?? 0) : 0,
+  });
+  if (scene.arc) drawArc(ctx, cam, k, scene.arc);
+  ctx.restore();
+}
+
+// The magnifier uses the same wood, occlusion and shadows as the pitch.
+// Limit the close camera to nearby pieces, including fallen wood and posts.
+export function drawLensWood(ctx, cam, r, items, set) {
+  const pieces = items.some((p) => p.kind === "stake")
+    ? items
+    : items.concat(DEFAULT_STAKES);
+  const solids = pieces
+    .filter((p) => Math.hypot(p.x - cam.lx, p.y - cam.ly) < 0.5)
+    .map((p) => solid(p));
+  drawSolids(ctx, cam, 1, { left: -r, right: r, top: -r, bottom: r }, solids, {
+    set: setOf(set),
+    lt: { ...DAYLIGHT, shadowX: 0.18, shadowY: -0.1, shadowFill: "#214738" },
+  });
+}
+
+function drawSolids(
+  ctx,
+  cam,
+  k,
+  B,
+  solids,
+  {
+    scene,
+    lk,
+    paint = DAY_PAINT,
+    set,
+    lt = DAYLIGHT,
+    terrain = null,
+    reflect = 0,
+  },
+) {
   // every shadow, one fill, over the marks (the Playdate casts none for
   // the stakes)
   // (a scene's soft shadows: the path drawn far off the canvas, its blurred
@@ -2014,7 +2058,6 @@ export function drawWorld(ctx, view, camera, scene) {
     else drawBox(ctx, cam, k, s, P, kind === "kubb" ? set : null, paint, lt);
   };
   // a glossy floor (the Techno grid) mirrors what stands on it, faintly
-  const reflect = lk ? (G.reflect ?? lk.reflect ?? 0) : 0;
   if (reflect > 0) drawReflections(ctx, cam, k, B, shown, drawPiece, reflect);
   if (lk?.beforePieces) lk.beforePieces(ctx, cam, k, shown, projs, set, scene);
   const order = depthOrder(shown, cam, boxes);
@@ -2040,7 +2083,4 @@ export function drawWorld(ctx, view, camera, scene) {
     } else drawPiece(s, projs[i]);
   }
   if (lk?.afterPieces) lk.afterPieces(ctx, cam, k, B, scene);
-
-  if (scene.arc) drawArc(ctx, cam, k, scene.arc);
-  ctx.restore();
 }

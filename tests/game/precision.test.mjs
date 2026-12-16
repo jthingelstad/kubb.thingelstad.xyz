@@ -1,6 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { aimScale, aimAxes, lensPlace } from "../../src/game/precision.js";
+import { lensCamera } from "../../src/render/aim-lens.js";
+import { project } from "../../src/render/camera.js";
 
 test("fine aim slows continuously near standing wood, with full travel away from it", () => {
   const items = [{ kind: "kubb", x: 0, y: 4.25 }];
@@ -39,5 +41,36 @@ test("lens stays off the controls on either side in landscape", () => {
     const at = { x: x0 === 0 ? 730 : 285, y: 396 };
     const { x, r } = lensPlace(1024, 768, at, at, pitch);
     assert.ok(x - r > pitch.x0 && x + r < pitch.x1);
+  }
+});
+
+test("angled lens centres the ground point and leaves the back row visible", () => {
+  const marker = { x: 1.24, y: 4.26 };
+  for (const axes of [
+    { x: 1, y: 0 },
+    { x: -1, y: 0 },
+    { x: 0.6, y: 0.8 },
+  ]) {
+    const r = 75,
+      cam = lensCamera({ r, axes }, marker);
+    const at = (x, y, z) =>
+      project(
+        cam,
+        marker.x + x * axes.x - y * axes.y,
+        marker.y + x * axes.y + y * axes.x,
+        z,
+      );
+    const [x, y] = at(0, 0, 0);
+    assert.ok(Math.hypot(x, y) < 1e-9);
+    assert.ok(at(0, 0, 0.15)[1] < -20, "visible upright face");
+    assert.ok(
+      at(0, 0.085, 0.15)[1] < at(0, 0, 0.15)[1],
+      "rear tops are higher",
+    );
+    for (const offset of [-0.075, 0.115]) {
+      const [u, v] = at(offset, 0.12, 0.15);
+      assert.ok(Math.hypot(u, v) < r, "far corner inside the rim");
+    }
+    assert.ok(at(0, -0.1, 0)[1] > 0, "near edge below the crosshair");
   }
 });

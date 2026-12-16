@@ -1,15 +1,35 @@
-import { solid, hull, DEFAULT_STAKES } from "./world.js";
+import { drawLensWood } from "./world.js";
+import { lookAt } from "./freecam.js";
+import { project } from "./camera.js";
 
-// Draw the actual footprints at a fixed scale. The centre is the player's
-// aim, never a predicted hit. No second camera or readback from the canvas.
-export function drawAimLens(ctx, lens, aim, items, alpha) {
+// A steep view from the thrower's side. Keep the selected point on the
+// ground under the reticle at every distance. Same camera as AimLens.swift.
+export function lensCamera({ axes, r }, m) {
+  const pitch = (65 * Math.PI) / 180,
+    distance = 2;
+  const back = distance * Math.cos(pitch);
+  return lookAt(
+    { f: (2 * r * distance) / 0.45, cx: 0, cy: 0 },
+    m.x + back * axes.y,
+    m.y - back * axes.x,
+    distance * Math.sin(pitch),
+    m.x,
+    m.y,
+    0,
+  );
+}
+
+export function drawAimLens(ctx, lens, aim, items, alpha, set) {
   const { x, y, r, axes } = lens,
     m = aim.marker,
-    k = (2 * r) / 0.35;
-  const point = (u, v) => [
-    k * ((u - m.x) * axes.x + (v - m.y) * axes.y),
-    k * ((u - m.x) * axes.y - (v - m.y) * axes.x),
-  ];
+    cam = lensCamera(lens, m);
+  const point = (u, v) =>
+    project(
+      cam,
+      m.x + u * axes.x - v * axes.y,
+      m.y + u * axes.y + v * axes.x,
+      0,
+    );
   ctx.save();
   ctx.globalAlpha *= alpha;
   ctx.translate(x, y);
@@ -40,50 +60,24 @@ export function drawAimLens(ctx, lens, aim, items, alpha) {
     ctx.lineWidth = width;
     ctx.stroke();
   };
-  for (let i = -3; i <= 3; i++) {
-    const q = i * k * 0.05;
-    line(q, -r, q, r, "#ffffff1c", 1);
-    line(-r, q, r, q, "#ffffff1c", 1);
+  const grid = (a, b) => line(a[0], a[1], b[0], b[1], "#ffffff1c", 1);
+  for (let i = -5; i <= 5; i++) {
+    const q = i * 0.05;
+    grid(point(q, -0.3), point(q, 0.3));
+    grid(point(-0.3, q), point(0.3, q));
   }
-  const all = items.some((p) => p.kind === "stake")
-    ? items
-    : items.concat(DEFAULT_STAKES);
-  ctx.lineJoin = "round";
-  for (const p of all) {
-    if (Math.hypot(p.x - m.x, p.y - m.y) > 0.36) continue;
-    const { W } = solid(p),
-      pts = [];
-    for (let i = 0; i < 24; i += 3) pts.push(...point(W[i], W[i + 1]));
-    const outline = hull(pts);
-    ctx.beginPath();
-    for (const i of outline) ctx.lineTo(pts[2 * i], pts[2 * i + 1]);
-    ctx.closePath();
-    ctx.fillStyle =
-      p.kind === "stake"
-        ? "#ef6246"
-        : p.kind === "king"
-          ? "#ffb344"
-          : p.toppled || p.kind === "baton"
-            ? "#c09264"
-            : "#ffe0a0";
-    ctx.fill();
-    ctx.strokeStyle = "#222720";
-    ctx.lineWidth = 1.8;
-    ctx.stroke();
-    if (p.kind === "king") {
-      const [u, v] = point(p.x, p.y);
-      ctx.fillStyle = "#382315";
-      ctx.textAlign = "center";
-      ctx.font = "bold 15px sans-serif";
-      ctx.fillText("K", u, v + 5);
-    }
-  }
+  drawLensWood(ctx, cam, r, items, set);
   if (aim.thrower) {
-    const [a, b] = point(aim.thrower.x, aim.thrower.y);
+    // Direction on the ground plane through the optical centre. The
+    // thrower's feet can be behind this close camera.
+    const dx = aim.thrower.x - m.x,
+      dy = aim.thrower.y - m.y;
+    const a = dx * axes.x + dy * axes.y,
+      b = (dx * axes.y - dy * axes.x) * -cam.fz;
     const d = Math.hypot(a, b);
-    if (d > 7) {
+    if (d > 0) {
       ctx.setLineDash([4, 4]);
-      line((7 * a) / d, (7 * b) / d, a, b, "#fff7be", 2);
+      line((7 * a) / d, (7 * b) / d, (r * a) / d, (r * b) / d, "#fff7be", 2);
       ctx.setLineDash([]);
     }
   }
