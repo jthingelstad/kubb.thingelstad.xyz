@@ -140,6 +140,28 @@ test("the catalog is fetched once, and the last good one kept", async () => {
   assert.ok(next.byId.has("new-one"));
 });
 
+test("a redrawn emote keeps its id and fetches the new animation", async () => {
+  let answer = RAW;
+  const catalog = createEmoteCatalog({
+    fetch: async (url) => ({
+      ok: true,
+      json: async () => answer,
+      blob: async () => url,
+    }),
+  });
+  const old = (await catalog.load()).list[0];
+  assert.equal(await catalog.blob(old), old.anim);
+  answer = {
+    ...RAW,
+    catalogRevision: "next",
+    emotes: [{ ...RAW.emotes[0], asset: "animations/again.abcdefabcdef.png" }],
+  };
+  const next = (await catalog.load({ again: true })).list[0];
+  assert.equal(old.id, next.id);
+  assert.notEqual(next.anim, old.anim);
+  assert.equal(await catalog.blob(next), next.anim);
+});
+
 test("art: the still at once, the animation fetched once and kept", async () => {
   const fetched = [];
   const fetch = async (url) => {

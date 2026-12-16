@@ -155,6 +155,16 @@ export function addPending(id, message, store = prefs) {
   return m[id].tries;
 }
 
+// A first account lookup may still be in flight at the winner card.
+// Attach its resolved owner to this attempt without spending another try.
+export function bindPending(id, owner, store = prefs) {
+  const m = pendingMap(store);
+  const p = m[id];
+  if (!owner || !p?.message || p.message.forAccount) return;
+  p.message.forAccount = owner;
+  store.set(PENDING_KEY, m);
+}
+
 export function dropPending(id, store = prefs) {
   const m = pendingMap(store);
   if (!(id in m)) return;

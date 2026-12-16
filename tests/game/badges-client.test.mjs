@@ -85,6 +85,10 @@ function fakeApi() {
           { "set-cookie": "tw_session=s1; HttpOnly; Path=/; SameSite=Lax" },
         );
       case "GET /api/account":
+        if (state.failProfile) {
+          state.failProfile = false;
+          return send(503, { error: "unavailable" });
+        }
         return signedIn
           ? send(200, { account })
           : send(401, { error: "signed-out" });
@@ -312,6 +316,37 @@ browserTest(
     );
     await page.context().close();
     api.state.session = false;
+  },
+);
+
+browserTest(
+  "a failed first profile lookup still binds the solo result to its player",
+  async () => {
+    api.state.session = true;
+    api.state.failProfile = true;
+    api.state.owner = null;
+    api.state.mine = { badges: [], levels: 0, adornment: 0 };
+    const page = await open(
+      env,
+      "/p/abcdefgh?solo=1&nohowto=1&social=accounts,badges",
+      "desktop",
+      {
+        prefs: { testMoment: "on" },
+        init: () => {
+          document.cookie = "tw_session=s1; Path=/";
+        },
+      },
+    );
+    try {
+      await playAndResign(page);
+      await page.waitForSelector("[data-test=end-chips-paid]", {
+        timeout: 12000,
+      });
+      assert.equal(api.state.owner, "a1");
+      assert.equal(await page.locator("[data-test=end-signin]").count(), 0);
+    } finally {
+      await page.context().close();
+    }
   },
 );
 
