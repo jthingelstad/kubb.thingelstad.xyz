@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { aimScale, aimAxes, lensPlace } from "../../src/game/precision.js";
-import { lensCamera } from "../../src/render/aim-lens.js";
+import { blockerPoint, lensCamera } from "../../src/render/aim-lens.js";
 import { project } from "../../src/render/camera.js";
 
 test("fine aim slows continuously near standing wood, with full travel away from it", () => {
@@ -72,5 +72,17 @@ test("angled lens centres the ground point and leaves the back row visible", () 
       assert.ok(Math.hypot(u, v) < r, "far corner inside the rim");
     }
     assert.ok(at(0, -0.1, 0)[1] > 0, "near edge below the crosshair");
+  }
+});
+
+test("fallen wood is marked in the lane, clear of the reticle and inside the lens", () => {
+  const marker = { x: 1, y: 4.6 };
+  const cam = lensCamera({ axes: { x: 1, y: 0 }, r: 75 }, marker);
+  assert.equal(blockerPoint(cam, marker, 75), null);
+  for (const delta of [0.01, 0.14, 0.55]) {
+    marker.blocker = { id: "b2", x: 1, y: marker.y - delta, z: 0.035 };
+    const [x, y] = blockerPoint(cam, marker, 75);
+    assert.ok(Math.abs(x) < 1e-8 && y >= 27 - 1e-8 && y <= 61 + 1e-8);
+    if (delta === 0.14) assert.ok(y > 27 && y < 61);
   }
 });

@@ -528,7 +528,10 @@ body is throw zone (a tap aims, a drag pulls): `linearFirst` and `inLinearZone` 
   drag anywhere on the pitch with a finger. A baton drag keeps the final marker
   coordinates on lift. Its lens looks down at 65° from the player's side.
   The view spans 45 cm at the aim point. A dashed line shows the approach
-  from the stance. Slow moves near standing wood ease down to 2 mm per pixel,
+  from the stance. On 3.2 an amber ! marks a fallen kubb the last miss hit
+  first if it still crosses the approach. It moves to the rim for a blocker
+  outside the lens. Walk sideways or change ARC to try a different shot.
+  Slow moves near standing wood ease down to 2 mm per pixel,
   fast moves travel 10 mm per pixel. The axes stay fixed from the press through
   lift. Inkasts retain the half-travel touch projection. Arrow keys still nudge.
 - **Standing**: STAND in the plan, a drag on a picture of the line ("Standing", below).
