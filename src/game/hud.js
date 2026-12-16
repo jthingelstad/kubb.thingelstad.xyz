@@ -278,8 +278,9 @@ export class Hud {
     }
     // the throw's steps (THROW, POWER, RELEASE: the MReady and WPower boards) and
     // the hint in the throw tray or the rail: one or two words for what to do now,
-    // gold while the throw is under way. The tray's and the rail's dark ground is
-    // the canvas's (Game.drawLookBack), so a press there still reaches the bar.
+    // gold while the throw is under way. The tray and the rail have no ground of
+    // their own since web 3.1.30: the pitch runs on under them, and each control
+    // carries its own dark plate.
     // Preact components (look-parts.jsx), rendered again on a change (updateLook)
     this.stepsV = element(LookSteps, {});
     this.steps = this.stepsV.el;

@@ -3328,7 +3328,6 @@ export class Game {
     // a card that dims the pitch (the hand-off, the lobby, the options card):
     // nothing of the aim's controls round it, the meter included
     const covered = this.modal > 0 || !!(this.cards?.open && this.cards.dims);
-    if (!wide && !this.scenery && !covered) this.drawLookBack();
     if (this.scenery) {
       this.meterShown = null;
     } else if (!wide && covered) {
@@ -3419,24 +3418,6 @@ export class Game {
     return now < this.slidePeekUntil ? this.slideLast : null;
   }
 
-  // The throw tray's or the rail's dark ground (the new look, web 3.1.8; layout.js
-  // L.bar, L.rail), drawn on the canvas under the bar so a press there still reaches
-  // the throw; the page's plates, hint, steps and emote button stand over it.
-  drawLookBack() {
-    const L = this.L;
-    const r = L?.bar || L?.rail;
-    if (!r) return;
-    const ctx = this.ctx;
-    ctx.save();
-    ctx.fillStyle = "#16130f";
-    ctx.beginPath();
-    if (L.bar && ctx.roundRect)
-      ctx.roundRect(r.x, r.y, r.width, r.height, [18, 18, 0, 0]);
-    else ctx.rect(r.x, r.y, r.width, r.height);
-    ctx.fill();
-    ctx.restore();
-  }
-
   drawMap(aim, pieces, extra = {}) {
     // not drawn where a narrow wide canvas has no room for it (layout.js planAt)
     if (!this.L.minimap || this.scenery) return;
@@ -3478,7 +3459,6 @@ export class Game {
     const wide = !!this.wide;
     // a card over the flight (MENU) covers the minimap too
     const covered = this.modal > 0 || !!(this.cards?.open && this.cards.dims);
-    if (!wide && !this.scenery && !covered) this.drawLookBack();
     if (!wide && !this.scenery && !covered) {
       const pid = p.rec.projectile && p.rec.projectile.id;
       const proj = s.items.find((it) => it.id === pid);
