@@ -65,7 +65,16 @@ function fakeApi() {
     switch (key) {
       case "POST /api/game":
         state.games.push({ signedIn, mode: body.g.mode });
-        return send(200, { ok: true });
+        if (signedIn) {
+          state.owner = body.forAccount;
+          state.raced = !!state.reading;
+        }
+        return send(200, {
+          ok: true,
+          ...(signedIn
+            ? { reward: { amount: 40, balance: 120, preview: true } }
+            : {}),
+        });
       case "POST /api/account/start":
         return send(202, { sent: true });
       case "POST /api/account/verify":
@@ -80,6 +89,11 @@ function fakeApi() {
           ? send(200, { account })
           : send(401, { error: "signed-out" });
       case "GET /api/account/badges":
+        if (signedIn) {
+          state.reading = true;
+          await new Promise((done) => setTimeout(done, 100));
+          state.reading = false;
+        }
         return signedIn
           ? send(200, state.mine)
           : send(401, { error: "signed-out" });
@@ -256,6 +270,7 @@ browserTest(
     // signed in, the next game: its new badge levels in one row; a tap opens the badge
     await page.click("[data-test=rematch]");
     await page.waitForSelector("[data-test=start]");
+    api.state.owner = null;
     // the bot resigns: a resignation is no Played (engine 3.0.4), but the win counts
     await playAndResign(page, { side: "B" });
     await page.waitForSelector("[data-test=end-badge]", { timeout: 60000 });
@@ -267,6 +282,13 @@ browserTest(
     assert.match(
       await page.textContent("[data-test=end-badge-row]"),
       /Winner\s*Beginner/,
+    );
+    await page.waitForSelector("[data-test=end-chips-paid]");
+    assert.equal(api.state.owner, "a1");
+    assert.equal(api.state.raced, false);
+    assert.equal(
+      await page.textContent("[data-test=end-chips-paid]"),
+      "+40 chips",
     );
     // REPLAY and back: the card made again keeps the row
     await replayAndBack(page);

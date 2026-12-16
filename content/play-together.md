@@ -22,7 +22,7 @@ The host can add bots to either side, each at its own level: Beginner, Club or P
 ## While you play
 
 - **Watch every throw.** When it is someone else's turn, you see their aim move as they line up, then the throw itself.
-- **Holler.** A panel of cheers, groans, banter and calls, plus a row of emoji, to send with one tap. Nobody can type a message.
+- **Emotes.** Guests can see them. Sign in to send one back with a tap. Nobody can type a message.
 - **Drop out and back.** Lose the signal and the page reconnects by itself, without losing a throw. Close it and open the link again on the same device, and you are back in your seat.
 
 ## Watching

@@ -246,6 +246,13 @@ export function Locker({
   const preview = usePreview(model, sound, sounds, reducedMotion);
   useCardFocus(root, open, opener);
   const ready = model.cat && model.mine;
+  const waiting = model.failed ? (
+    <BigButton kind="go" onClick={model.retry} test="locker-retry">
+      TRY AGAIN
+    </BigButton>
+  ) : (
+    <p class="lk-help">{T.loading}</p>
+  );
   // today's kubbs paid down since this device last showed them fall, once (chips.js
   // kubbsToFall): worked out when the day's count first shows here, which is then kept;
   // a newer answer with the same count (the kept answer, then the fresh one) changes
@@ -330,11 +337,7 @@ export function Locker({
           }}
         >
           {said}
-          {ready ? (
-            <Market model={model} onOpen={onOpen} />
-          ) : (
-            <p class="lk-help">{T.loading}</p>
-          )}
+          {ready ? <Market model={model} onOpen={onOpen} /> : waiting}
         </TabPage>
       ) : (
         <TabPage
@@ -386,7 +389,7 @@ export function Locker({
                 <NewInShop model={model} onOpen={onOpen} />
               </>
             ) : (
-              <p class="lk-help">{model.failed ? "" : T.loading}</p>
+              waiting
             )}
             {mostUsed ? (
               <Art

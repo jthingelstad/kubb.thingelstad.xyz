@@ -1830,6 +1830,13 @@ sent with the cookie (`sendGame`), carries the browser's time zone as
 `x-throwing-wood-tz`. `tests/ui/chips.test.mjs` holds it; the api's side is
 `tests/api/chips.test.mjs`.
 
+On a signed-in solo finish the client stores the pending recording with its
+`forAccount` before waiting for the badge baseline. The POST waits for that read
+so the preview cannot count the game twice. A failed recording retries for that
+account alone. On a pitch the client starts the baseline with the match log.
+Only a positive `reward.amount` on the recording response puts chips on the end
+card. A ledger entry from another match cannot supply that amount.
+
 ## Kept answers
 
 Web 3.1.11 (the owner, 2026-12-14: "there is noticable lag from when I open a page before

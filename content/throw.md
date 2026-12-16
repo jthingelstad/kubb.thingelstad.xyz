@@ -2,23 +2,21 @@
 path: /throw/
 tab: How the throw works
 title: How the throw works
-description: In Kubb: Throwing Wood every throw is your own. Pull back for distance, let go to swing, tap on time. No dice, no random error: real physics does the rest.
-lede: Every throw is your own. How far you pull and when you tap decide where the wood goes. There is no dice roll, and real physics does the rest.
+description: Aim and time three taps to throw in Kubb: Throwing Wood. Real physics takes it from there.
+lede: Your aim and timing decide where the wood goes. There is no dice roll.
 ---
 
-## Pull, let go, tap
+## Throw, power, release
 
-Every throw in the browser is the same three moves, with a finger, a mouse or the keyboard.
+1. **THROW.** Tap THROW or click the bar. The ring drops on its own.
+2. **POWER.** Tap or click again in the stripes. Lower throws farther.
+3. **RELEASE.** Tap or click once more on the solid mark.
 
-1. **Pull back for distance.** Press anywhere on the pitch and pull down. A light bar comes up beside your finger. How far you pull is how far the throw goes, and the bar shows the distance in metres.
-2. **Let go to swing.** The knob swings up the bar at a steady pace, the same for every throw.
-3. **Tap on the solid mark.** Tap anywhere as the knob crosses it. Early or late, the throw goes where your timing sent it.
-
-With the keyboard, hold Space to pull back, let go to swing and press Space on the mark. **One key** in Settings makes each a single press, for a switch or anyone who cannot hold a key. **Throw side** moves the bar to the hand you use.
+On a keyboard, press Space once for each step. **Throw side** moves the bar to the hand you use.
 
 ## Easy, Standard and Hard
 
-Your throw setting, in Settings or the lobby, changes only how wide the marks are. The swing is the same speed for everyone, so Easy is more forgiving and Hard asks for better timing. In a pitch with friends, everyone can see each other's setting.
+Easy gives you more time. Hard makes the targets smaller. Choose your throw setting in Settings or the lobby. Everyone on the pitch can see each other’s setting.
 
 ## Aim, arc and tilt
 

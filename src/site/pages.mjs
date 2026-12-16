@@ -85,7 +85,7 @@ ${fragment("rules-in-full", config)}
 </section>
 <section class="frame prose" aria-labelledby="throw">
   <h2 class="display" id="throw">How to throw</h2>
-  <p>Pull back for distance, let go to swing, and tap on the solid mark. <a href="/throw/">How the throw works</a> has the whole of it: the keyboard, aim, arc and tilt, and what the physics does after you let go. New to kubb? Start with <a href="/kubb/">What is kubb?</a></p>
+  <p>Tap THROW, tap in the stripes for POWER and tap on the solid mark for RELEASE. <a href="/throw/">How the throw works</a> has the whole of it: the keyboard, aim, arc and tilt, and what the physics does after you let go. New to kubb? Start with <a href="/kubb/">What is kubb?</a></p>
 </section>
 ${signup()}`;
   return page({

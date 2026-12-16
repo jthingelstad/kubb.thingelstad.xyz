@@ -1,6 +1,16 @@
 [
   {
     "part": "web",
+    "version": "3.1.31",
+    "date": "2026-12-16",
+    "engine": "3.1.1",
+    "notes": [
+      "The end card shows the chips that match earned, even when you play two games close together.",
+      "The Locker keeps your latest favorites when an earlier save fails. You can try again if the emotes don’t load."
+    ]
+  },
+  {
+    "part": "web",
     "version": "3.1.30",
     "date": "2026-12-15",
     "engine": "3.1.1",

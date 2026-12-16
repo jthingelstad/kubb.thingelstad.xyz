@@ -352,7 +352,107 @@ test("the api's fields beside a seat's facts", () => {
   });
 });
 
+import { Engine } from "../../src/engine/index.js";
+import { bundleLua } from "../../tools/lua-bundle.mjs";
+
 for (const kind of ["memory", "dynamo"]) {
+  test(
+    kind + " pending and verified guest claims count the same three countries",
+    async (t) => {
+      const lua = await Engine.create({ sources: bundleLua() });
+      t.after(() => lua.close?.());
+      const s = setup({ kind });
+      s.advance(CHIPS_FROM);
+      const a = await s.signIn("anna@example.com"),
+        b = await s.signIn("bert@example.com"),
+        g = await s.signIn("guest@example.com");
+      for (const [x, country] of [
+        [a, "Sweden"],
+        [b, "Canada"],
+        [g, "United States"],
+      ]) {
+        const pk = "acct#" + x.id;
+        await s.store.put({
+          ...(await s.store.get(pk, "card")),
+          pk,
+          sk: "card",
+          country,
+        });
+      }
+      const seats = await s.engine.runBadges({
+        facts: { date: "2026-12-16", where: "pitch" },
+      });
+      seats.seats[2].bot = false;
+      s.engine.rule.facts = seats;
+      for (const n of [1, 2]) {
+        await s.keepMatch({
+          n,
+          accounts: { A: [a.id], B: [null, b.id] },
+          verify: n === 2,
+        });
+        const r = await s.call("POST", "/account/claim", {
+          cookie: g.cookie,
+          body: { pitch: CODE, n, proof: seatProof(CODE, n, GUEST_KEY) },
+        });
+        assert.equal(r.status, n === 1 ? 202 : 200);
+        await s.api.verify({ pitch: CODE, made: MADE, n });
+        const kept = await rows(s.store, g.id, "match#");
+        assert.equal(kept.length, n);
+        const rec = kept.at(-1).rec;
+        const badge = lua
+          .call("badges.count", { matches: [rec] })
+          .badges.find((d) => d.id === "threeCountries");
+        assert.equal(badge?.count, 1);
+        assert.equal((await matchPays(s.store, g.id)).length, n);
+        s.advance(2000);
+      }
+    },
+  );
+  test(
+    kind +
+      " signed recordings recover from a failed commit and return the exact payment on retry",
+    async () => {
+      const s = setup({ kind });
+      s.advance(CHIPS_FROM);
+      const a = await s.signIn("anna@example.com");
+      const send = (n) =>
+        s.call("POST", "/game", {
+          cookie: a.cookie,
+          body: {
+            forAccount: a.id,
+            g: {
+              mode: "solo",
+              engine: "2.1.0",
+              start: JSON.stringify({ n }),
+              actions: [{ type: "throw" }],
+              hashes: ["1"],
+              options: {},
+            },
+          },
+        });
+      const atomic = s.store.atomic;
+      s.store.atomic = async (ops) => {
+        if (ops.some((op) => op.put?.sk.startsWith("match#device#")))
+          throw new Error("offline");
+        return atomic.call(s.store, ops);
+      };
+      assert.equal((await send(1)).status, 503);
+      s.store.atomic = atomic;
+      const first = (await send(1)).json.reward;
+      assert.ok(first.amount > 0 && first.balance >= first.amount);
+      for (let n = 2; n <= 5; n++)
+        assert.ok((await send(n)).json.reward.amount > 0);
+      const sixth = (await send(6)).json.reward;
+      assert.equal(sixth.amount, 0);
+      assert.deepEqual((await send(1)).json.reward, {
+        ...first,
+        balance: sixth.balance,
+      });
+      assert.equal((await matchPays(s.store, a.id)).length, 5);
+      assert.equal((await rows(s.store, a.id, "log#")).length, 6);
+    },
+  );
+
   test(`${kind}: a verified pitch match keeps each signed-in seat's facts and counts their badges`, async () => {
     const s = setup({ kind });
     const a = await s.signIn("anna@example.com");

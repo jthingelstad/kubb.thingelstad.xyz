@@ -239,10 +239,12 @@ export function createBadges({
     if (!list.length) return;
     const recs = [];
     const generations = new Map();
+    const matches = [];
     for (const id of list) {
       const state = await store.get(gate(id).pk, "state");
       generations.set(id, state?.generation);
       const rows = await store.query(`acct#${id}`, "match#");
+      matches.push(rows);
       recs.push(keptOrder(rows).map((r) => r.rec));
     }
     const out = await ask({ count: { players: recs } });
@@ -271,7 +273,7 @@ export function createBadges({
           generations.get(id),
         );
       }
-      await settle(id, steps);
+      await settle(id, steps, matches[i]);
     }
   }
 
@@ -394,7 +396,7 @@ export function createBadges({
 
   // The served badges counted again, then the summary the card and the list read: every
   // badge row's count and level, the levels summed, the adornment's step.
-  async function settle(id, steps = [10, 30, 60]) {
+  async function settle(id, steps = [10, 30, 60], matches = null) {
     if (await closed(store, id)) return;
     let rows = await groups(
       store,
@@ -405,8 +407,10 @@ export function createBadges({
       "channel#",
       "played#",
       "made#",
-      "match#",
+      ...(matches ? [] : ["match#"]),
     );
+    // During recount the engine already read the complete match history.
+    if (matches) rows = rows.concat(matches);
     const t = now();
 
     for (const def of SERVED) {
@@ -613,7 +617,7 @@ export function createBadges({
     // match"); claims made before the facts were in are kept now
     const waiting = people.filter((p) => !p.acct && p.commit);
     if (waiting.length) {
-      await store.put({
+      const facts = {
         pk: `pitch#${code}`,
         sk: factsKey(item.made, item.n),
         seats: waiting.map(({ acct: _a, key: _k, ...rec }) => rec),
@@ -621,14 +625,15 @@ export function createBadges({
         host: badge.host ?? null,
         countries: countryList,
         exp: seconds() + limits.factsTtl,
-      });
+      };
+      await store.put(facts);
       for (const p of waiting) {
         const c = await store.get(
           `pitch#${code}`,
           claimKey(item.made, item.n, p.side, p.seat),
         );
         if (c?.acct) {
-          await keepClaimed(c.acct, code, item, p, null, c.beta === true);
+          await keepClaimed(c.acct, code, item, p, facts, c.beta === true);
           kept.push(c.acct);
         }
       }

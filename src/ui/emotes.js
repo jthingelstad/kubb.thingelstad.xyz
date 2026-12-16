@@ -625,6 +625,7 @@ export function lockerModel({
   let said = "";
   let failed = false;
   let saving = Promise.resolve();
+  let confirmed = [];
   let wantFav = null; // the newest favorites not yet saved
   let stopped = false;
   // counts this page's saves and purchases: a background answer asked before one is old
@@ -662,14 +663,18 @@ export function lockerModel({
       if (sent == null) return;
       try {
         const r = await api.setFav(sent);
+        confirmed = r?.fav ?? sent;
         if (wantFav === sent) wantFav = null;
         // only the favorites from this answer: a purchase made while it was out stays
-        mine = { ...mine, fav: wantFav ?? r?.fav ?? mine?.fav ?? [] };
-        onChanged?.(mine, { bought: false });
+        mine = { ...mine, fav: wantFav ?? confirmed };
+        onChanged?.({ ...mine, fav: confirmed }, { bought: false });
       } catch {
+        // A later tap already queued the next save. Roll back only the
+        // failed list, preserving purchases and their balance.
+        if (wantFav !== sent) return;
         wantFav = null;
+        mine = { ...mine, fav: confirmed };
         said = T.failed;
-        mine = (await api.mine().catch(() => null)) ?? mine;
       }
       changed();
     });
@@ -685,10 +690,10 @@ export function lockerModel({
       // the favorites stay this page's (only a favorites save changes them), so an
       // answer that left before a save finished cannot undo it
       mine = { ...r, fav: wantFav ?? mine?.fav ?? r?.fav ?? [] };
-      fresh.add(e.id);
+      if (r?.bought) fresh.add(e.id);
       changed();
-      onChanged?.(r, { bought: r?.bought === true, id: e.id });
-      return { ok: true };
+      onChanged?.(mine, { bought: r?.bought === true, id: e.id });
+      return { ok: true, bought: r?.bought };
     } catch (err) {
       return {
         ok: false,
@@ -707,32 +712,44 @@ export function lockerModel({
 
   // the kept answer at once (src/net/read-cache.js); a newer one redraws, unless a
   // save or a purchase on this page has answered since
-  const firstAsk = ++mineFrom;
-  // a newer answer heard before the catalog is in is the one the Locker opens with
-  let latest = null;
-  Promise.all([
-    catalog.load(),
-    api.mine({
-      cached: true,
-      onFresh: (m) => {
-        if (!m || stopped || mineFrom !== firstAsk || wantFav) return;
-        latest = m;
-        mine = m;
+  function load() {
+    failed = false;
+    said = "";
+    const firstAsk = ++mineFrom;
+    // a newer answer heard before the catalog is in is the one the Locker opens with
+    let latest = null;
+    Promise.all([
+      catalog.load(),
+      api.mine({
+        cached: true,
+        onFresh: (m) => {
+          if (!m || stopped || mineFrom !== firstAsk || wantFav) return;
+          latest = m;
+          confirmed = m.fav ?? [];
+          mine = m;
+          changed();
+        },
+      }),
+    ])
+      .then(([c, m]) => {
+        if (stopped || firstAsk !== mineFrom) return;
+        if (!c || !(latest ?? m)) throw new Error("Locker unavailable");
+        cat = c;
+        confirmed = (latest ?? m).fav ?? [];
+        // a save or purchase since then has set mine itself
+        if (mineFrom === firstAsk) mine = latest ?? m;
         changed();
-      },
-    }),
-  ])
-    .then(([c, m]) => {
-      cat = c;
-      // a save or purchase since then has set mine itself
-      if (mineFrom === firstAsk) mine = latest ?? m;
-      changed();
-    })
-    .catch(() => {
-      failed = true;
-      say(T.failed);
-    });
+      })
+      .catch(() => {
+        if (stopped || firstAsk !== mineFrom) return;
+        failed = true;
+        say(T.failed);
+      });
+    changed();
+  }
+  load();
   return {
+    retry: load,
     get cat() {
       return cat;
     },

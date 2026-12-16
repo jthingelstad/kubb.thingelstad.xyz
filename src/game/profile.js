@@ -27,6 +27,11 @@
 let name = null;
 let king = null;
 let signedIn = null;
+let id = null;
+
+export function profileId() {
+  return id;
+}
 const watch = new Set();
 const arrivals = new Set();
 
@@ -44,8 +49,11 @@ export function profileSignedIn() {
 
 export function setProfile(account) {
   const was = signedIn;
+  const previous = id;
+  id = account?.id ?? null;
   signedIn = !!account;
-  if (signedIn && was !== true) for (const f of [...arrivals]) f(account);
+  if (signedIn && (was !== true || previous !== id))
+    for (const f of [...arrivals]) f(account);
   const k = account?.card?.king;
   king = typeof k === "string" && k ? k : null;
   const n = account?.card?.name;

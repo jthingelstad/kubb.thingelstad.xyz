@@ -72,9 +72,18 @@ if (
 if (part === "browser") {
   nodeTest(
     "browser smoke",
+    "--test-concurrency=2",
+    "tests/game/badges-client.test.mjs",
+    "tests/game/home-client.test.mjs",
     "tests/game/browser-smoke.test.mjs",
     "tests/game/share-client.test.mjs",
     "tests/game/offline-client.test.mjs",
+  );
+  // The two full multiplayer matches belong in the long run.
+  nodeTest(
+    "lobby browser smoke",
+    "--test-name-pattern=^the lobby:",
+    "tests/game/computer-seats-client.test.mjs",
   );
   process.exit(0);
 }

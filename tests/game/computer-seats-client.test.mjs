@@ -693,7 +693,12 @@ browserTest(
       (s) => !window.__kubb.pitch.room.doc.computers?.[s],
       s2,
     );
-    for (let i = 0; i < 6; i++) await addSeat(host, "B");
+    // Each seat can take multiple lobby writes. Stay within the server's
+    // four writes per second after the burst of edits above.
+    for (let i = 0; i < 6; i++) {
+      await host.waitForTimeout(500);
+      await addSeat(host, "B");
+    }
     await shot(host, "lobby-host-390x844-two-full-teams", { fullPage: false });
     const fit = await host.evaluate(() => {
       const card = document.querySelector("[data-test=lobby]");

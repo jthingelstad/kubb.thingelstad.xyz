@@ -218,7 +218,12 @@ export function createChips({
             },
           ]
         : [];
-      if (await store.atomic([...ops, rowOp(id, had, next), ...ledger])) {
+      // Keep the actual payment (including zero) on this match. Recompute it
+      // on each contested write and never infer it from neighboring ledger rows.
+      const writes = ops.map((op) =>
+        record && op.put === record ? { ...op, put: { ...record, paid } } : op,
+      );
+      if (await store.atomic([...writes, rowOp(id, had, next), ...ledger])) {
         log({ event: "chips", chips: paid ? "match" : "match-unpaid" });
         return true;
       }
@@ -338,18 +343,28 @@ export function createChips({
 
   // GET account/chips: the balance, today's matches paid, the run of wins, the newest
   // payments, and whether this player sees chips before the switch (`preview`)
+  async function preview(id) {
+    const tag = (await store.get(pk(id), "tag"))?.tag ?? null;
+    const bare = typeof tag === "string" ? tag.replace(/^#/, "") : null;
+    return !!bare && (rules.preview ?? []).includes(bare);
+  }
+
+  async function receipt(id, amount) {
+    if (!Number.isSafeInteger(amount)) return null;
+    const had = await store.get(pk(id), "chips");
+    return { amount, balance: had?.balance ?? 0, preview: await preview(id) };
+  }
+
   async function mine(id) {
     const had = await store.get(pk(id), "chips");
     const recent = await store.page(pk(id), LEDGER, { limit: RECENT });
-    const tag = (await store.get(pk(id), "tag"))?.tag ?? null;
-    const bare = typeof tag === "string" ? tag.replace(/^#/, "") : null;
     return {
       balance: had?.balance ?? 0,
       today: today(had),
       streak: had?.streak ?? 0,
       zone: had?.tz ?? DEFAULT_ZONE,
       recent: recent.map(shown),
-      preview: !!bare && (rules.preview ?? []).includes(bare),
+      preview: await preview(id),
     };
   }
 
@@ -363,5 +378,5 @@ export function createChips({
     };
   }
 
-  return { keep, payBadges, noteZone, mine, exportOf, start };
+  return { keep, payBadges, noteZone, mine, receipt, exportOf, start };
 }
