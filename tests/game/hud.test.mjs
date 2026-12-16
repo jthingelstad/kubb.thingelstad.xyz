@@ -101,6 +101,8 @@ test("each off word has its arrow, and every arrow is drawn", () => {
     "PULLED RIGHT": "right",
     SHAKY: "wavy",
     SLOW: "clock",
+    EARLY: "clock",
+    LATE: "clock",
   });
   for (const icon of new Set(Object.values(VERDICT_ICON))) {
     const svg = verdictIconSvg(icon);
@@ -199,4 +201,14 @@ test("pipsFor: the kubbs standing, in five places at least", () => {
   assert.ok(pipsFor(7).every(Boolean));
   assert.deepEqual(pipsFor(null), []);
   assert.deepEqual(pipsFor(-1), []);
+});
+
+test("ARC throws report timing while older replays keep their arc verdict", () => {
+  assert.deepEqual(verdictChips({ release: "ON TIME" }), [
+    { text: "ON TIME", off: false },
+  ]);
+  for (const text of ["EARLY", "LATE"])
+    assert.deepEqual(verdictChips({ release: text }), [
+      { text, off: true, icon: "clock" },
+    ]);
 });

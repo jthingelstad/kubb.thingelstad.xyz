@@ -87,7 +87,13 @@ test("the tap's moment is the release; too late lets the throw down", () => {
   assert.deepEqual(timedRelease(s, 0.9), { why: "early" });
 });
 
-test("the engine takes the samples unchanged: early goes low and right, late high and left", async () => {
+test("only the opening sample identifies a generated sweep", () => {
+  const samples = timedSamples({ back: 120, stop: 60 });
+  assert.equal(samples[0].timed, true);
+  assert.equal(samples.filter((s) => s.timed).length, 1);
+});
+
+test("3.1 takes the samples unchanged: early goes low and right, late high and left", async () => {
   const engine = await Engine.create({ sources: bundleLua() });
   const verdict = (off) => {
     engine.newPractice({ surface: "grass" });

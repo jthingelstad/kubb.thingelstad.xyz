@@ -1,8 +1,8 @@
 // The timed release (a practice-only trial, 2026-12-03; the throwingwood repository's
 // trials/timed-release). Round 2 (Jamie, 2026-12-04: "pull back for distance and then
 // release to start the throw and tap again to release"): the pull is the power, letting
-// go starts the swing at a fixed tempo, and a tap is the release. Nothing new reaches
-// the engine: the stroke becomes the same touch samples a finger on the clock would make
+// go starts the swing at a fixed tempo, and a tap is the release. The stroke becomes
+// touch samples marked as timed on the opening point for engine 3.2
 // (session/touch.lua), a clean full flick from the pulled backswing to the arm angle the
 // sweep had reached at the tap. So the release's error is the player's timing alone.
 //
@@ -171,7 +171,9 @@ export function timedSamples({ back, stop }) {
   const { flickDps, hz } = timedTune;
   const deg = 600; // session/touch.lua: one short edge is 600 arm degrees
   const out = [
-    { phase: "down", x: 0, y: 0, t: 0 },
+    // The fixed-speed sweep has no hand shake. Engine 3.2 skips
+    // interpreting a fractional last sample as a change of pace.
+    { phase: "down", timed: true, x: 0, y: 0, t: 0 },
     { x: 0, y: back / deg, t: 0.3 },
     { x: 0, y: back / deg, t: 0.4 },
   ];
