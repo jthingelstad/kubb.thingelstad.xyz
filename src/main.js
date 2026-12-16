@@ -87,23 +87,20 @@ import {
   readSave,
   clearSave,
   matchId,
-  addPending,
-  dropPending,
-  pendingRecords,
-  RECORD_TRIES,
   RESUME_WORDS,
   YIELD_WORDS,
   OLD_SAVE_WORDS,
 } from "./game/solo-save.js";
 import { holdMatch, matchHeld } from "./game/match-lock.js";
 import { goTo, guardLeave, inPlay, reload } from "./game/leave-guard.js";
-import { resendGame, sendGame } from "./net/record.js";
+import { resendGame } from "./net/record.js";
+import { finishSolo, resendPending } from "./net/solo-recording.js";
 import { takeOldStorage } from "./net/handoff.js";
 import { takeServedLook } from "./render/look.js";
 import { loadBadgeList, badgeList } from "./net/badge-list.js";
 import { startSocial, socialReady, socialOn } from "./net/social.js";
 import { accountApi } from "./net/account.js";
-import { badgesApi, knownFrom, momentSelf } from "./net/badges.js";
+import { badgesApi, knownFrom } from "./net/badges.js";
 import { chipsApi, chipsShown } from "./net/chips.js";
 import { matchPayment } from "./ui/end-chips.jsx";
 import {
@@ -147,11 +144,7 @@ import {
   profileId,
   setProfile,
 } from "./game/profile.js";
-import {
-  keepGuestGame,
-  sendGuestGames,
-  guestGamesToday,
-} from "./net/guest-games.js";
+import { sendGuestGames, guestGamesToday } from "./net/guest-games.js";
 import { bootTagPage } from "./ui/tag-page.js";
 import { tagApi, tagInPath } from "./net/tags.js";
 import { kingChoices } from "./ui/king-picker.js";
@@ -1011,7 +1004,7 @@ let gamesAgain = () => {};
 // guest-games.js): each time the page learns someone is signed in.
 onSignedIn((account) => {
   if (!socialOn("accounts") || !apiUrl()) return;
-  if (account.id) resendPending(account.id);
+  if (account.id) resendPending(apiUrl(), account.id);
   sendGuestGames({
     forAccount: account.id,
     url: apiUrl(),
@@ -1477,47 +1470,14 @@ function startSolo(
         ? badgesEnv(game.engine)
         : null;
       const trail = game.trail;
-      // Capture the baseline before the write. Persist the recording immediately,
-      // even if the badges request stalls or the player starts another game.
-      const owner = badges ? profileId() : null;
-      const before =
-        badges && trail?.kind === "match"
-          ? momentSelf(badges.api, profileSignedIn())
-          : null;
-      let reward = null;
-      let sentMessage = null;
-      // the api's answer to the match's record: the chips it paid are read only after
-      // it has counted the match (false when it was not sent or not kept)
-      let recorded = Promise.resolve(false);
-      if (!recording) {
-        clearSave(id);
-        letGo(id);
-      } else {
-        const sent = record({
-          forAccount: owner,
-          send: async (opts) => {
-            if (owner) await before;
-            return sendGame({
-              ...opts,
-              onReward: (r) => {
-                reward = r;
-              },
-            });
-          },
-          onMessage: (message) => {
-            sentMessage = message;
-            // a guest's game of today, kept to go with them when they sign in
-            if (profileSignedIn() !== true) keepSoloGuest(need, message);
-            addPending(id, message);
-            clearSave(id);
-          },
-        });
-        recorded = Promise.resolve(sent).then((ok) => {
-          settlePending(id, ok);
-          letGo(id);
-          return !!ok;
-        });
-      }
+      const { message, recorded, baseline } = finishSolo({
+        id,
+        record: recording ? record : null,
+        badges: trail?.kind === "match" ? badges : null,
+        profileAsked,
+        guest: (msg) => soloGuest(need, msg),
+        release: letGo,
+      });
       share?.destroy();
       share =
         apiUrl() && shareable({ trail: game.trail, need })
@@ -1543,31 +1503,20 @@ function startSolo(
         // badges call says so
         const strip = () => {
           if (extras.guest) return;
-          extras.guest = () => keepSolo(badges, () => sentMessage);
+          extras.guest = () => keepSolo(badges, () => message);
           card.setGuest(extras.guest);
         };
         if (profileSignedIn() === false) strip();
-        recorded.then((ok) => {
-          if (
-            !ok ||
-            !owner ||
-            owner !== profileId() ||
-            !chipsShown(reward, socialOn("chips"))
-          )
-            return;
+        recorded.then((reward) => {
+          if (!chipsShown(reward, socialOn("chips"))) return;
           extras.chips = matchPayment(reward);
           if (extras.chips) card.setChips(extras.chips);
         });
         badgesOnCard(
           async ({ open }) => {
-            const self = await before;
-            if (
-              !self ||
-              (!self.guest &&
-                (!owner || !(await recorded) || owner !== profileId()))
-            )
-              return null;
-            return soloMoment(badges, trail, () => sentMessage, open, self);
+            const self = await baseline;
+            if (!self) return null;
+            return soloMoment(badges, trail, () => message, open, self);
           },
           (changes, list, me) => {
             if (me.guest) return strip();
@@ -1673,19 +1622,19 @@ function startSolo(
   };
   // A guest's game on this device, for Your games and to send again at sign-in
   // (src/net/guest-games.js): the result from the person's side, the bots by name.
-  const keepSoloGuest = (need, message) => {
+  const soloGuest = (need, message) => {
     const sides = soloSides(game.trail?.start, { name: game.playerName });
     const me = sides.me ?? "A";
     const them = me === "A" ? "B" : "A";
     const w = need?.winner?.winner;
-    keepGuestGame({
+    return {
       kind: "device",
       won: w === "A" || w === "B" ? w === me : null,
       vs: sides[them].map((p) => p.name),
       with: sides[me].filter((p) => p.bot).map((p) => p.name),
       scene: startScene(game.trail?.start),
       message,
-    });
+    };
   };
   // A guest's SIGN IN on the end card: signed in, the match goes again with the cookie
   // for the api to keep and count.
@@ -1785,7 +1734,7 @@ function startSolo(
   };
   // records a finished match left unsent (a closed tab, a failed send), not live in
   // another tab: tried once more, in the background
-  if (recording) resendPending();
+  if (recording) resendPending(apiUrl());
   // a match in progress kept on this device: RESUME or NEW MATCH (PLAY NOW too); never
   // one being played in another tab
   // (the newest engine or a live older one: one kept for replays alone is not played on)
@@ -1843,32 +1792,6 @@ function startSolo(
       },
     });
   });
-}
-
-// A finished match's record (solo-save.js "pending"): kept, it is dropped; not kept,
-// it waits for a later load, which tries it once more (resendPending), then it is
-// dropped with a warning. Only ever its own entry, by id.
-function settlePending(id, ok) {
-  if (ok) return dropPending(id);
-  const p = pendingRecords().find((r) => r.id === id);
-  if (p && p.tries >= RECORD_TRIES) {
-    console.warn(
-      `This match could not be recorded (${p.tries} tries); it is not kept to try again.`,
-    );
-    dropPending(id);
-  }
-}
-
-async function resendPending(owner = null) {
-  for (const p of pendingRecords()) {
-    if ((p.message?.forAccount ?? null) !== owner) continue;
-    if (await matchHeld(p.id)) continue;
-    if (owner && profileId() !== owner) return;
-    addPending(p.id, p.message); // the try counts before it is made
-    resendGame({ url: apiUrl(), message: p.message }).then((ok) =>
-      settlePending(p.id, ok),
-    );
-  }
 }
 
 // ---------- the computer against itself ----------

@@ -12,6 +12,7 @@ import {
   clearSave,
   matchId,
   addPending,
+  bindPending,
   dropPending,
   pendingRecords,
   RESUME_WORDS,
@@ -147,6 +148,17 @@ test("the old save's words are the old replay's, said of a match to continue", (
     OLD_SAVE_WORDS.text,
     OLD_REPLAY.replace("replayed", "continued"),
   );
+});
+
+test("an owner resolved after saving binds once and the retry is still available", () => {
+  const store = memory();
+  addPending("a", { g: 1 }, store);
+  bindPending("a", "anna", store);
+  bindPending("a", "bert", store);
+  bindPending("other", "bert", store);
+  assert.deepEqual(pendingRecords(store), [
+    { id: "a", message: { g: 1, forAccount: "anna" }, tries: 1 },
+  ]);
 });
 
 test("records waiting: by id, the try counted before each send", () => {
