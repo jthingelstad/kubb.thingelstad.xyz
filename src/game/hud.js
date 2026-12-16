@@ -47,6 +47,8 @@ export const VERDICT_ICON = {
   "PULLED RIGHT": "right",
   SHAKY: "wavy",
   SLOW: "clock",
+  EARLY: "clock",
+  LATE: "clock",
 };
 
 // The arrows, 14 by 14, drawn in the chip's own type colour.
@@ -74,7 +76,9 @@ export function verdictChips(vs) {
   for (const [key, v] of Object.entries(VERDICT_ON)) {
     const word = vs[key];
     if (!word) continue;
-    if (word === v.on)
+    if (key === "release" && word === "ON TIME")
+      on.push({ text: word, off: false });
+    else if (word === v.on)
       on.push({ text: v.label ? `${v.label} ${word}` : word, off: false });
     else off.push({ text: word, off: true, icon: VERDICT_ICON[word] || null });
   }

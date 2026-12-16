@@ -14,6 +14,9 @@ test("fine aim slows continuously near standing wood, with full travel away from
     aimScale(items, m, v),
   );
   assert.ok(speeds.slice(1).every((v, i) => v > speeds[i]));
+  // A Kubb standing on its other end still gets the slow drag.
+  Object.assign(items[0], { toppled: false, qx: 1, qy: 0, qz: 0, qw: 0 });
+  assert.equal(aimScale(items, m, 0), 0.002);
   items[0].toppled = true;
   assert.equal(aimScale(items, m, 0), 0.01);
   assert.deepEqual(aimAxes({ rx: 0, ry: -0.9 }), { x: 0, y: -1 });
