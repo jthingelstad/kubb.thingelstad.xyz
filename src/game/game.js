@@ -3414,7 +3414,7 @@ export class Game {
           : Math.min(1, (this.lens.until - performance.now()) / 180);
       if (!marker || covered || watching || this.timedSwing || alpha <= 0)
         this.lens = null;
-      else drawAimLens(this.ctx, this.lens, aim, this.items, alpha);
+      else drawAimLens(this.ctx, this.lens, aim, this.items, alpha, v.set);
     }
     // the Kid or advantage line's chip under the header: the verdict stands under it
     const adv = !wide && !!aim?.advText;
