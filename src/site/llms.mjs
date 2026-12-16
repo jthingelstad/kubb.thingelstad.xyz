@@ -38,7 +38,7 @@ ${
 - [Play in your browser](${play}): a full match against a bot at Beginner, Club or Pro, in nine scenes; a pitch with friends on a link, up to six a side, where a bot can fill an empty side; the practice pitch, where nothing counts; or the computer playing itself.
 - [The practice pitch](${gameOrigin}/practice/): throw batons, no match around it.
 - A pitch is shared by its link, at ${gameOrigin}/p/<code>. Those pages are one group's game and are not indexed.
-- The throw in the browser: press on the pitch and pull back for distance, let go to start the swing, then tap as the knob crosses the solid mark. The keyboard works too (Space).
+- The throw in the browser: tap THROW, tap in the stripes for POWER and tap on the solid mark for RELEASE. On a keyboard press Space for each step.
 
 `
     : ""
@@ -51,7 +51,7 @@ ${rules}
 - [Home](${ORIGIN}/): what the game is, the ways to start, and the newsletter.
 - [What is kubb?](${ORIGIN}/kubb/): the game in a minute, what you need, where it is played, and the words players use.
 - [How to play](${ORIGIN}/rules/): the rules of kubb in five short cards, then in full.
-- [How the throw works](${ORIGIN}/throw/): pull, let go, tap; Easy, Standard and Hard; aim, arc and tilt; and the physics after you let go.
+- [How the throw works](${ORIGIN}/throw/): THROW, POWER and RELEASE, difficulty settings, aim, arc, tilt and physics.
 - [Playing with friends](${ORIGIN}/play-together/): a pitch on a link, bots, watching, replays and embeds.
 - [The nine scenes](${ORIGIN}/scenes/): Park, Beach, Camping, Tournament, Court, Snow, Black & White, Techno and Mars, and how each ground changes the wood.
 - [Questions](${ORIGIN}/faq/): is it free, which rules, phones and browsers together, the bots' levels, who makes it.

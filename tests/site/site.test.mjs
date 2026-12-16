@@ -120,6 +120,8 @@ test("the throw page and HOW TO THROW name the controls the game has", () => {
   for (const gone of ["SIDE VIEW", "SEND FEEDBACK", "MENU, Meter"])
     assert.ok(!rules.includes(gone), `rules: ${gone}`);
   assert.match(rules, /ARC open, or hold Shift/);
+  assert.match(rules, /THROW.*POWER.*RELEASE/s);
+  assert.doesNotMatch(rules, /hold Space|pull back/i);
   // a tap on the meter throws nothing (the nudge counts it as a fumble): the circle
   // starting on a good target is what the old line meant
   assert.ok(!rules.includes("only touch the meter"));
@@ -1940,6 +1942,8 @@ test("/: chips, emotes and badges, numbers from the game's own files", async () 
   const home = PAGES.find((p) => p.path === "/").render({ config: {} });
   assert.ok(home.includes(`<h3>${HOME_COUNTS.emotes} emotes</h3>`));
   assert.ok(home.includes(`>+${HOME_COUNTS.clubWin}<`));
+  assert.ok(home.includes(`first ${chips.perDay} eligible matches each day`));
+  assert.doesNotMatch(home, /every match pays|chips for every match/i);
   // every picture it names is in public/
   for (const [, src] of home.matchAll(/ src="(\/(?:art|landing)\/[^"]+)"/g))
     await fs.access(`public${src}`);

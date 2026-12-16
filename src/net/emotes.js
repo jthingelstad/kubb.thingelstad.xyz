@@ -304,7 +304,7 @@ export function createEmoteCatalog({
 } = {}) {
   let good = null;
   let asking = null;
-  const kept = new Map(); // id -> Promise<Blob|null>
+  const kept = new Map(); // animation URL -> Promise<Blob|null>
   const heard = new Map(); // id -> Promise<ArrayBuffer|null>, a sound's checked bytes
   let index = null; // { revision, map }: the sound index read for that catalog
   let indexAsk = null;
@@ -318,7 +318,19 @@ export function createEmoteCatalog({
         const res = await fetch(url, { credentials: "omit" });
         if (!res.ok) return good;
         const next = readCatalog(await res.json(), url);
-        if (next) good = next;
+        if (next) {
+          if (
+            good &&
+            (good.revision !== next.revision ||
+              good.soundIndex !== next.soundIndex)
+          ) {
+            kept.clear();
+            heard.clear();
+            index = null;
+            indexAsk = null;
+          }
+          good = next;
+        }
       } catch {
         // offline or not JSON: the last good one stays
       } finally {
@@ -332,7 +344,7 @@ export function createEmoteCatalog({
   // The animation's Blob, fetched once (null when it cannot be had: the still stays)
   function blobOf(emote) {
     if (!emote) return Promise.resolve(null);
-    let p = kept.get(emote.id);
+    let p = kept.get(emote.anim);
     if (!p) {
       p = (async () => {
         try {
@@ -340,11 +352,11 @@ export function createEmoteCatalog({
           if (!res.ok) throw new Error(String(res.status));
           return await res.blob();
         } catch {
-          kept.delete(emote.id); // asked again next time
+          if (kept.get(emote.anim) === p) kept.delete(emote.anim); // asked again next time
           return null;
         }
       })();
-      kept.set(emote.id, p);
+      kept.set(emote.anim, p);
     }
     return p;
   }
@@ -365,7 +377,11 @@ export function createEmoteCatalog({
         if (good === cat) index = { revision: cat.revision, map };
         return map;
       } finally {
-        indexAsk = null;
+        if (
+          good?.revision === cat.revision &&
+          good?.soundIndex === cat.soundIndex
+        )
+          indexAsk = null;
       }
     })();
     return indexAsk;
@@ -389,7 +405,7 @@ export function createEmoteCatalog({
         if ((await sha256Hex(bytes)) !== s.sha256) throw new Error("sha256");
         return bytes;
       })().catch(() => {
-        heard.delete(key); // asked again next time
+        if (heard.get(key) === p) heard.delete(key); // asked again next time
         return null;
       });
       heard.set(key, p);
@@ -424,7 +440,7 @@ export function createEmoteCatalog({
         if (sounds) soundOf(e);
       }
     },
-    has: (id) => kept.has(id),
+    has: (id) => kept.has(good?.byId.get(id)?.anim),
   };
 }
 

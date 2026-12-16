@@ -38,7 +38,7 @@ There are three levels: Beginner, Club and Pro. Pro was measured against 150 tou
 
 ### Is it real physics?
 
-Yes. Nothing about a throw is decided by a dice roll. Your pull and your timing set the release, and the engine works out how the wood flies, lands, tumbles and knocks into other pieces. [How the throw works](/throw/) explains it.
+Yes. Nothing about a throw is decided by a dice roll. Your aim and timing set the release, and the engine works out how the wood flies, lands, tumbles and knocks into other pieces. [How the throw works](/throw/) explains it.
 
 ### Can I choose where to play?
 

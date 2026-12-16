@@ -18,6 +18,7 @@ import {
   gameMessage,
   matchRecord,
   recordMatch,
+  resendGame,
 } from "../../src/net/record.js";
 import { Engine } from "../../src/engine/index.js";
 import { bundleLua } from "../../tools/lua-bundle.mjs";
@@ -291,6 +292,33 @@ test("the web client says it is the web, and which engine played", async () => {
     config,
   });
   assert.equal(quiet.engine, null);
+});
+
+test("a pending signed recording retains its account on disk and across a retry", async () => {
+  const game = await playedMatch();
+  const sends = [];
+  const send = async (opts) => {
+    sends.push(opts);
+  };
+  let pending;
+  await recordMatch({
+    game,
+    mode: "solo",
+    config,
+    url: "/api",
+    forAccount: "a1",
+    onMessage: (m) => {
+      pending = JSON.stringify(m);
+    },
+    send,
+  });
+  await resendGame({ url: "/api", message: JSON.parse(pending), send });
+  assert.equal(sends.length, 2);
+  for (const attempt of sends) {
+    assert.equal(attempt.credentials, "same-origin");
+    assert.equal(attempt.forAccount, "a1");
+    assert.equal(attempt.message.g.forAccount, undefined);
+  }
 });
 
 test("recordMatch sends once, never for practice, and never throws", async () => {

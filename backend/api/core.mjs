@@ -327,7 +327,8 @@ export function createApi({
     // with the session's cookie, never a Kid match; a failure is logged and the match
     // is kept all the same. A match the account keeps gets its tag (API.md "Tags").
     let tag = null;
-    let logged = false;
+    let logged = null;
+    let reward = null;
     if (badger && account) {
       try {
         const acct = owner ?? (await account.sessionAccount(req));
@@ -350,6 +351,8 @@ export function createApi({
                 gameFacts(g).level,
                 typeof record === "string" ? record : null,
               );
+              if (transfer && logged)
+                reward = await badger.chips.receipt(acct, logged.paid);
             } catch (error) {
               failed("games log", error);
             }
@@ -364,7 +367,11 @@ export function createApi({
         "unavailable",
         "The game could not be added to Your games yet.",
       );
-    return json(200, { ok: true, ...(tag ? { tag } : {}) });
+    return json(200, {
+      ok: true,
+      ...(tag ? { tag } : {}),
+      ...(reward ? { reward } : {}),
+    });
   }
 
   // ---------- kept replays ----------

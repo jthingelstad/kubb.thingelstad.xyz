@@ -318,8 +318,8 @@ function rewards(base) {
     "flag-us",
   ];
   return `<section class="frame rewards" id="rewards" aria-labelledby="rewards-title">
-  <h2 class="display rewards__title" id="rewards-title">Every match pays chips</h2>
-  <p class="section__lede rewards__lede">Spend them on emotes. Your best moments earn badges that show on your profile.</p>
+  <h2 class="display rewards__title" id="rewards-title">Earn chips as you play</h2>
+  <p class="section__lede rewards__lede">Sign in to earn chips for your first ${CHIPS.perDay} eligible matches each day. Each new badge level earns extra chips. Spend them on emotes.</p>
   <ul class="rewards__list">
     <li class="rewards__one">
       <div class="rewards__art"><img class="rewards__chip" src="/art/emotes/chips/counter.png" width="72" height="72" alt="" loading="lazy" decoding="async"><span class="rewards__plus">+${HOME_COUNTS.clubWin}</span></div>
@@ -482,7 +482,7 @@ function backSection(base) {
     </div>
     <ul class="back__list">
       <li>A new throw: tap THROW, then time the swing.</li>
-      <li>Chips for every match, and emotes to spend them on.</li>
+      <li>Chips for your first ${CHIPS.perDay} eligible matches each day, and emotes to spend them on.</li>
       <li>Badges to earn, at Beginner, Club and Pro.</li>
       <li>Your own name, and a name for your pitch.</li>
     </ul>

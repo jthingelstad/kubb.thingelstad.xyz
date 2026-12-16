@@ -609,35 +609,53 @@ test("cold home plays once over a working list and fades the whole frame", async
       reducedMotion: "no-preference",
     });
     const asked = await mockList(page, answerAll);
-    await page.goto(env.base + "/play/");
-    const intro = page.locator("dialog.opening.playing");
-    await intro.waitFor({ timeout: 2000 });
-    // the list loads behind PLAY, the first tab
-    await page.getByText("Kelp Cove").first().waitFor({ state: "attached" });
-    assert.ok(asked.length);
-    // the preload's line under the words fills; the fade waits for it (src/net/preload.js)
-    await page
-      .locator("dialog.opening i b")
-      .waitFor({ state: "attached", timeout: 2000 });
-    const leaving = page.locator("dialog.opening.leaving");
-    await leaving.waitFor({ timeout: 9000 });
-    assert.equal(
-      await page.evaluate(() => window.__kubbPreload?.finished),
-      true,
-    );
-    const check = await leaving.evaluate((el) => {
-      const animation = el.getAnimations()[0];
-      const frames = animation.effect.getKeyframes();
-      return [
-        el.matches(":modal"),
-        el.querySelector("img").naturalWidth,
-        animation.effect.getTiming().duration,
-        frames.at(-1).opacity,
-        el.getBoundingClientRect().width,
-      ];
+    // Observe the 300ms fade in the page. The test process may not run
+    // between its first and last frames on a busy runner.
+    await page.addInitScript(() => {
+      document.addEventListener(
+        "animationstart",
+        (event) => {
+          const el = event.target;
+          if (
+            event.animationName !== "opening-fade" ||
+            !el.matches("dialog.opening.leaving")
+          )
+            return;
+          const animation = el
+            .getAnimations()
+            .find((a) => a.animationName === event.animationName);
+          window.openingCheck = [
+            el.matches(":modal"),
+            el.querySelector("img").naturalWidth,
+            animation.effect.getTiming().duration,
+            animation.effect.getKeyframes().at(-1).opacity,
+            el.getBoundingClientRect().width,
+            window.__kubbPreload?.finished,
+            !!el.querySelector("i b"),
+            document.body.textContent.includes("Kelp Cove"),
+          ];
+        },
+        true,
+      );
     });
-    assert.deepEqual(check, [true, 1200, 300, "0", 390]);
-    await intro.waitFor({ state: "detached", timeout: 4500 });
+    await page.goto(env.base + "/play/");
+    await page.waitForFunction(() => window.openingCheck, undefined, {
+      timeout: 15000,
+    });
+    assert.ok(asked.length);
+    assert.deepEqual(await page.evaluate(() => window.openingCheck), [
+      true,
+      1200,
+      300,
+      "0",
+      390,
+      true,
+      true,
+      true,
+    ]);
+    await page
+      .locator("dialog.opening")
+      .waitFor({ state: "detached", timeout: 4500 });
     assert.ok(await page.locator("[data-test=look-play]").isVisible());
     await page.click("[data-test=tab-pitches]");
     await page.locator("[data-test=pick-field]").fill("Kelp");

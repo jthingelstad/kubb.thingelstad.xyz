@@ -97,7 +97,7 @@ import {
 } from "./game/solo-save.js";
 import { holdMatch, matchHeld } from "./game/match-lock.js";
 import { goTo, guardLeave, inPlay, reload } from "./game/leave-guard.js";
-import { resendGame } from "./net/record.js";
+import { resendGame, sendGame } from "./net/record.js";
 import { takeOldStorage } from "./net/handoff.js";
 import { takeServedLook } from "./render/look.js";
 import { loadBadgeList, badgeList } from "./net/badge-list.js";
@@ -144,6 +144,7 @@ import {
   profileName,
   profileSignedIn,
   onSignedIn,
+  profileId,
   setProfile,
 } from "./game/profile.js";
 import {
@@ -775,9 +776,9 @@ async function bootHome() {
             locker = null;
             onClose?.(why);
           },
-          onChanged: (mine, { bought } = {}) => {
-            if (!bought) return emotesFavSaved(mine);
-            emotesBought();
+          onChanged: (mine, { id } = {}) => {
+            if (!id) return emotesFavSaved(mine);
+            emotesBought(id);
             // the top bar's balance is the page's one: it counts down at once from
             // the purchase's own answer, then the chips call settles it
             if (earned && Number.isFinite(mine?.balance)) {
@@ -1010,6 +1011,7 @@ let gamesAgain = () => {};
 // guest-games.js): each time the page learns someone is signed in.
 onSignedIn((account) => {
   if (!socialOn("accounts") || !apiUrl()) return;
+  if (account.id) resendPending(account.id);
   sendGuestGames({
     forAccount: account.id,
     url: apiUrl(),
@@ -1475,6 +1477,14 @@ function startSolo(
         ? badgesEnv(game.engine)
         : null;
       const trail = game.trail;
+      // Capture the baseline before the write. Persist the recording immediately,
+      // even if the badges request stalls or the player starts another game.
+      const owner = badges ? profileId() : null;
+      const before =
+        badges && trail?.kind === "match"
+          ? momentSelf(badges.api, profileSignedIn())
+          : null;
+      let reward = null;
       let sentMessage = null;
       // the api's answer to the match's record: the chips it paid are read only after
       // it has counted the match (false when it was not sent or not kept)
@@ -1484,7 +1494,16 @@ function startSolo(
         letGo(id);
       } else {
         const sent = record({
-          ...(badges ? { credentials: "same-origin" } : {}),
+          forAccount: owner,
+          send: async (opts) => {
+            if (owner) await before;
+            return sendGame({
+              ...opts,
+              onReward: (r) => {
+                reward = r;
+              },
+            });
+          },
           onMessage: (message) => {
             sentMessage = message;
             // a guest's game of today, kept to go with them when they sign in
@@ -1528,9 +1547,28 @@ function startSolo(
           card.setGuest(extras.guest);
         };
         if (profileSignedIn() === false) strip();
-        const overAt = Date.now();
+        recorded.then((ok) => {
+          if (
+            !ok ||
+            !owner ||
+            owner !== profileId() ||
+            !chipsShown(reward, socialOn("chips"))
+          )
+            return;
+          extras.chips = matchPayment(reward);
+          if (extras.chips) card.setChips(extras.chips);
+        });
         badgesOnCard(
-          ({ open }) => soloMoment(badges, trail, () => sentMessage, open),
+          async ({ open }) => {
+            const self = await before;
+            if (
+              !self ||
+              (!self.guest &&
+                (!owner || !(await recorded) || owner !== profileId()))
+            )
+              return null;
+            return soloMoment(badges, trail, () => sentMessage, open, self);
+          },
           (changes, list, me) => {
             if (me.guest) return strip();
             extras.badges = [
@@ -1541,29 +1579,10 @@ function startSolo(
               },
             ];
             card.setBadges(...extras.badges);
-            // the chips this match paid, once the api has kept the match's record
-            // (the MEnd board): the newest payment, if a match's made since it ended
-            recorded.then((ok) => ok && chipsOnCard(card, extras, overAt));
           },
         );
       }
     }
-  };
-  const chipsOnCard = async (card, extras, since) => {
-    if (!apiUrl()) return;
-    let answer = null;
-    try {
-      answer = await chipsApi({ base: apiUrl() }).mine();
-    } catch {
-      return;
-    }
-    if (!chipsShown(answer, socialOn("chips"))) return;
-    // this match's payment, past newer badge payments (end-chips.jsx matchPayment)
-    const paid = matchPayment(answer.recent, since);
-    // nothing paid (today's five are down): no row
-    if (!(paid?.amount > 0)) return;
-    extras.chips = { amount: paid.amount, balance: answer.balance ?? 0 };
-    card.setChips(extras.chips);
   };
   // The end card of a match on this device (src/ui/end-card.js): the Backyard's head,
   // the sides from the match's start, SHARE (the share card, which makes the match's
@@ -1672,10 +1691,10 @@ function startSolo(
   // for the api to keep and count.
   const keepSolo = async (b, message) => {
     if (!(await b.signIn())) return null;
-    if (!message() || !apiUrl()) return null;
+    if (!message() || !apiUrl() || !profileId()) return null;
     const ok = await resendGame({
       url: apiUrl(),
-      message: message(),
+      message: { ...message(), forAccount: profileId() },
       credentials: "same-origin",
     });
     return ok ? "Kept. This game is yours." : null;
@@ -1685,9 +1704,7 @@ function startSolo(
   // match again, with the cookie, for the api to count).
   // Guest or not comes from the account (profileSignedIn), never from a badges call that
   // failed: a call that fails twice shows no moment (momentSelf).
-  const soloMoment = async (b, trail, message, open) => {
-    const self = await momentSelf(b.api, profileSignedIn());
-    if (!self) return null;
+  const soloMoment = async (b, trail, message, open, self) => {
     const { guest, mine } = self;
     return runBadgeMoment({
       root: ui,
@@ -1713,10 +1730,10 @@ function startSolo(
       ],
       keep: async () => {
         if (!(await b.signIn())) return null;
-        if (!message() || !apiUrl()) return null;
+        if (!message() || !apiUrl() || !profileId()) return null;
         const ok = await resendGame({
           url: apiUrl(),
-          message: message(),
+          message: { ...message(), forAccount: profileId() },
           credentials: "same-origin",
         });
         return ok ? "Kept. These are yours." : null;
@@ -1842,9 +1859,11 @@ function settlePending(id, ok) {
   }
 }
 
-async function resendPending() {
+async function resendPending(owner = null) {
   for (const p of pendingRecords()) {
+    if ((p.message?.forAccount ?? null) !== owner) continue;
     if (await matchHeld(p.id)) continue;
+    if (owner && profileId() !== owner) return;
     addPending(p.id, p.message); // the try counts before it is made
     resendGame({ url: apiUrl(), message: p.message }).then((ok) =>
       settlePending(p.id, ok),

@@ -147,23 +147,14 @@ test("the strip: your side's face, name and pips, vs, theirs; practice alone", (
   v.unmount();
 });
 
-// Codex on web PR #473: a badge level paid after the match (settlement, the balance
-// call) is a newer ledger row; the match's own payment is still found.
-test("the match's payment: past newer badge rows, never an older match's", () => {
-  const since = 1_000_000;
-  const match = { kind: "match", amount: 40, at: since + 800 };
-  const badge = { kind: "badge", amount: 25, at: since + 900 };
-  assert.equal(matchPayment([badge, match], since), match);
-  assert.equal(matchPayment([match], since), match);
-  // a few seconds of clock skew allowed, an older match never taken
+test("only the match receipt can supply its payment", () => {
+  const reward = { amount: 40, balance: 200 };
+  assert.deepEqual(matchPayment({ ...reward, preview: true }), reward);
   assert.equal(
-    matchPayment([{ ...match, at: since - 4_000 }], since).amount,
-    40,
-  );
-  assert.equal(
-    matchPayment([badge, { ...match, at: since - 60_000 }], since),
+    matchPayment({ recent: [{ ...reward, kind: "match", at: Date.now() }] }),
     null,
   );
-  assert.equal(matchPayment([badge], since), null);
-  assert.equal(matchPayment(undefined, since), null);
+  assert.equal(matchPayment({ ...reward, amount: 0 }), null);
+  assert.equal(matchPayment({ amount: 40 }), null);
+  assert.equal(matchPayment(undefined), null);
 });

@@ -121,14 +121,16 @@ export async function sendGame({
   fetch,
   credentials = "omit",
   forAccount,
+  onReward,
 }) {
-  await apiCall({
+  const answer = await apiCall({
     base: url,
     call: "game",
     body: { g: message.g, forAccount },
     credentials,
     ...(fetch ? { fetch } : {}),
   });
+  onReward?.(answer.reward);
   return true;
 }
 
@@ -145,6 +147,7 @@ export function recordMatch({
   // the message, just before it is sent (a solo match keeps it until it is kept:
   // src/game/solo-save.js "pending")
   onMessage = null,
+  forAccount = null,
   // the sign-in cookie with it (sendGame): badges on
   credentials = "omit",
 }) {
@@ -157,6 +160,7 @@ export function recordMatch({
     const record = matchRecord({ game, mode, config, now });
     if (!record) return Promise.resolve(false);
     const message = gameMessage(record);
+    if (forAccount) message.forAccount = forAccount;
     onMessage?.(message);
     return resendGame({ url, message, send, credentials });
   } catch (err) {
@@ -178,9 +182,16 @@ export function resendGame({
     return Promise.resolve()
       .then(() =>
         send(
-          credentials === "omit"
-            ? { url, message }
-            : { url, message, credentials },
+          message.forAccount
+            ? {
+                url,
+                message,
+                credentials: "same-origin",
+                forAccount: message.forAccount,
+              }
+            : credentials === "omit"
+              ? { url, message }
+              : { url, message, credentials },
         ),
       )
       .then(

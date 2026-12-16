@@ -98,7 +98,12 @@ import { WatchView } from "../ui/watch-view.js";
 import { END_TEXT } from "../ui/end-card.js";
 import { openShareCard } from "../ui/cards.js";
 import { openBadges } from "../ui/badges-board.js";
-import { onProfile, profileName, profileSignedIn } from "../game/profile.js";
+import {
+  onProfile,
+  profileId,
+  profileName,
+  profileSignedIn,
+} from "../game/profile.js";
 import { prefs } from "../game/prefs.js";
 import { throwEntry } from "../game/throw-level.js";
 import { h, button } from "../ui/dom.js";
@@ -3139,6 +3144,15 @@ export class Pitch {
   // A new match's log, kept here so its replay can be watched at its end without asking
   // the api; null when this browser has not seen every action.
   newLog(n, h0, meta) {
+    // Take the signed-in baseline before verification can count this game.
+    this.badgeStart =
+      this.badges &&
+      !this.observe &&
+      profileId() &&
+      !this.kidHere() &&
+      engineHasBadges(this.matchMm)
+        ? { n, owner: profileId(), self: momentSelf(this.badges.api, true) }
+        : null;
     // a new match: the last one's badge moment, if still up, goes (no winner card after)
     this.moment?.close?.(true);
     this.acts = [];
@@ -4477,7 +4491,12 @@ export class Pitch {
 
   async runMoment(m, data, b, openMoment) {
     // guest or not from the account, never from a failed badges call (momentSelf)
-    const self = await momentSelf(b.api, profileSignedIn());
+    const start = this.badgeStart;
+    if (start?.n === m.n && start.owner !== profileId()) return null;
+    const self = await (start?.n === m.n
+      ? start.self
+      : momentSelf(b.api, profileSignedIn()));
+    if (start?.n === m.n && start.owner !== profileId()) return null;
     if (!self) return null;
     const mine = self.mine;
     const members = this.room?.members ?? [];
@@ -5371,6 +5390,7 @@ function namesLine(names) {
 
 function plainError(err) {
   const c = err?.code;
+  if (c === "rate") return "Give the pitch a moment, then try again.";
   if (c === "too-big") return "That was too big for the pitch.";
   if (c === "closed") return "The connection to the pitch is closed.";
   // a lobby write while a match is played is the host's alone (PROTOCOL.md `set`)

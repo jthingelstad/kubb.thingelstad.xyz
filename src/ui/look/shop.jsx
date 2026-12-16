@@ -221,6 +221,7 @@ export function EmoteCard({
     if (!live.current) return;
     setBusy(false);
     if (!r.ok) return setSaid(r.said);
+    if (r.bought === false) return onClose?.();
     setGot(true);
     if (onBought)
       timer.current = setTimeout(() => {

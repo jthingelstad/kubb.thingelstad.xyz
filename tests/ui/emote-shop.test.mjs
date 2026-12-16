@@ -10,6 +10,7 @@ import { readFileSync } from "node:fs";
 import { fakeDom, byTest, allByTest } from "./fake-dom.mjs";
 import { createEmoteCatalog, readCatalog } from "../../src/net/emotes.js";
 import {
+  lockerModel,
   EmoteBar,
   EMOTES_TEXT,
   LIST_SHELL,
@@ -912,4 +913,58 @@ test("the card reads the sound setting again before each play", async () => {
   await settle();
   assert.deepEqual(set, [true]);
   assert.equal(sound.muted, true);
+});
+
+test("a failed save drains newer favorites and never rolls back a purchase", async () => {
+  const mine = { owned: FREE, fav: [FREE[0]], balance: 500 };
+  const sent = [];
+  let fail;
+  const api = {
+    mine: async () => mine,
+    setFav: (fav) => {
+      sent.push(fav);
+      return sent.length === 2
+        ? Promise.resolve({ fav })
+        : new Promise((_, reject) => {
+            fail = reject;
+          });
+    },
+    buy: async (id) => ({
+      ...mine,
+      owned: [...FREE, id],
+      balance: 250,
+      bought: false,
+    }),
+  };
+  const model = lockerModel({ api, catalog: catalogOf() });
+  await settle();
+  model.star(FREE[1]);
+  await tick();
+  model.star(FREE[2]);
+  fail(new Error("offline"));
+  await settle();
+  assert.deepEqual(sent, [FREE.slice(0, 2), FREE.slice(0, 3)]);
+  model.star(FREE[3]);
+  await tick();
+  const e = RAW.emotes.find((x) => !FREE.includes(x.id));
+  assert.equal((await model.buy(e)).bought, false);
+  fail(new Error("offline"));
+  await settle();
+  assert.deepEqual(model.mine.fav, FREE.slice(0, 3));
+  assert.equal(model.mine.balance, 250);
+  assert.ok(model.owns(e.id));
+});
+test("a missing catalog leaves a retryable Locker", async () => {
+  let first = true;
+  const catalog = catalogOf();
+  const model = lockerModel({
+    api: { mine: async () => ({ owned: FREE }) },
+    catalog: { load: () => (first ? null : catalog.load()) },
+  });
+  await settle();
+  assert.ok(model.failed);
+  first = false;
+  model.retry();
+  await settle();
+  assert.ok(model.cat && model.mine && !model.failed);
 });

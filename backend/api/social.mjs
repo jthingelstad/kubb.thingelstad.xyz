@@ -1950,7 +1950,7 @@ export function createSocial({
       ],
       [other]: [{ bot: LEVEL_IDS.includes(level) ? level : "club" }],
     };
-    return store.put(
+    const saved = await store.put(
       {
         pk: `acct#${acct}`,
         sk,
@@ -1964,6 +1964,7 @@ export function createSocial({
       },
       { guard: openGate(acct) },
     );
+    return saved ? { paid: row.paid } : null;
   }
 
   // A seat of a logged game as a page shows it (API.md "Your games"): a player's card
