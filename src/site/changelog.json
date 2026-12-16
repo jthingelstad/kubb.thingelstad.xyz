@@ -1,6 +1,16 @@
 [
   {
     "part": "web",
+    "version": "3.1.30",
+    "date": "2026-12-15",
+    "engine": "3.1.1",
+    "notes": [
+      "The dark band beside the pitch is gone. The pitch runs to the edge of the screen, and the throw controls sit on small dark plates of their own.",
+      "Night and Neon's throw controls are easier to read."
+    ]
+  },
+  {
+    "part": "web",
     "version": "3.1.29",
     "date": "2026-12-15",
     "engine": "3.1.1",

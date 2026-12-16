@@ -212,6 +212,10 @@ export const NIGHT_SKIN = {
   css: {
     "--ink": "#dbe9ff",
     "--paper": "#0d1424",
+    // the closed plates and the rail's steps, on the pitch itself (game.css)
+    "--look-plate": "rgb(13 20 36 / 0.85)",
+    "--look-plate-ink": "#dbe9ff",
+    "--look-hint-edge": "0 0 0 2px #dbe9ff",
     "--wood": "#1c2a45",
     "--muted": "#a9bcdc",
     "--stand-run": "#24452f",
@@ -297,6 +301,9 @@ export const NEON_SKIN = {
   css: {
     "--ink": "#c8fdff",
     "--paper": "#02050a",
+    "--look-plate": "rgb(2 5 10 / 0.85)",
+    "--look-plate-ink": "#c8fdff",
+    "--look-hint-edge": "0 0 0 2px #c8fdff",
     "--wood": "#06141c",
     "--muted": "#86c4cf",
     "--stand-run": "#06303a",

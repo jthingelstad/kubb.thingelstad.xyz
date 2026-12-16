@@ -250,16 +250,17 @@ items 5 to 10 and 13). `src/game/layout.js` (`layoutFor`, `barParts`, `railParts
     colour (marigold A, violet B); pips 14 px squares, five places at least; MENU a 56 px
     round paper button with three bars. The status label under it is an ink pill, Londrina
     17 px.
-  - **Throw tray** (tall): ink `#16130f`, **80 px** over the safe bottom, its top corners
-    radius 18. ARC and TILT plates **58 by 48**, 8 px apart, 12 px in from the edge away
-    from the bar, a 2 px paper line, the word (Inter 800 11 px) over the value (Londrina
+  - **Throw tray** (tall): **80 px** over the safe bottom, no ground of its own (web
+    3.1.30). ARC and TILT plates **58 by 48**, 8 px apart, 12 px in from the edge away
+    from the bar, their own ground ink at 0.82 (`--look-plate`) with a 2 px paper line
+    (`--look-plate-ink`; Night and Neon set both from their skins), the word (Inter 800 11 px) over the value (Londrina
     19 px); the hint 44 px tall between them and the emote button (**56 px** round paper).
     ARC carries two small paper arrows (8 by 4, 0.55) at its top and foot, TILT and SPIN
     at their two sides: the way the plate slides. A slide begins **8 px** along that way
     (`SLIDE_SLOP`) and moves the value as far as the finger on the open plate's track.
   - **Rail** (wide): **280 px** at the throw's edge (**236** on a screen whose short side
-    is under 520), 18 px of padding (12 on a phone). Steps at its top (two rows of 30 px
-    chips, 6 apart; none under 480 px tall), the bar's box 96 px wide and at most 520
+    is under 520), 18 px of padding (12 on a phone), no ground of its own. Steps at its
+    top (two rows of 30 px chips on the plates' ground, 6 apart; none under 480 px tall), the bar's box 96 px wide and at most 520
     tall, the hint 44 px over a row of plates **52 tall** (48 on a phone) and the emote
     button.
   - **Hint**: Londrina 22 px on paper, 44 tall, radius 22; marigold for POWER and

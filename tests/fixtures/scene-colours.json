@@ -599,7 +599,10 @@
     "--on-accent": "#0d1424",
     "--violet": "#6c3483",
     "--shadow-sm": "0 0 0 1px rgba(219, 233, 255, 0.18), 0 0 12px rgba(110, 180, 255, 0.35)",
-    "--shadow": "0 0 0 1px rgba(219, 233, 255, 0.18), 0 0 16px rgba(110, 180, 255, 0.35)"
+    "--shadow": "0 0 0 1px rgba(219, 233, 255, 0.18), 0 0 16px rgba(110, 180, 255, 0.35)",
+    "--look-plate": "rgb(13 20 36 / 0.85)",
+    "--look-plate-ink": "#dbe9ff",
+    "--look-hint-edge": "0 0 0 2px #dbe9ff"
    }
   },
   "NEON_SKIN": {
@@ -689,7 +692,10 @@
     "--on-accent": "#02050a",
     "--violet": "#6c3483",
     "--shadow-sm": "0 0 0 1px rgba(95, 240, 255, 0.55), 0 0 10px rgba(43, 228, 255, 0.45)",
-    "--shadow": "0 0 0 1px rgba(95, 240, 255, 0.55), 0 0 16px rgba(43, 228, 255, 0.45)"
+    "--shadow": "0 0 0 1px rgba(95, 240, 255, 0.55), 0 0 16px rgba(43, 228, 255, 0.45)",
+    "--look-plate": "rgb(2 5 10 / 0.85)",
+    "--look-plate-ink": "#c8fdff",
+    "--look-hint-edge": "0 0 0 2px #c8fdff"
    }
   },
   "NEON": {

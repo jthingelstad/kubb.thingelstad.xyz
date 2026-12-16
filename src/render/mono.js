@@ -179,6 +179,8 @@ export const MONO_SKIN = {
   css: {
     "--ink": BLACK,
     "--paper": WHITE,
+    "--look-plate": BLACK,
+    "--look-plate-ink": WHITE,
     "--wood": WHITE,
     "--wood-dark": BLACK,
     "--muted": BLACK,

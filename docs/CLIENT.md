@@ -727,13 +727,12 @@ GTray). `layout.js` `layoutFor` has every place, `hud.js` draws the parts, `game
   says Us and Them; a bot is "<Level> Bot" from the match's lineup (`Game.lineupBot`), a
   signed-in player their profile's name and face, a guest the generated name. The old
   rail's counts (`rail-n-A`, `rail-n-B`) stay for screen readers and the stand-ins.
-- **The throw tray** (GTray; a tall screen): a dark bar 80 px over the safe bottom
-  (`L.bar`, drawn on the canvas by `Game.drawLookBack`, so a press there still reaches
-  the throw), with ARC and TILT (SPIN for a kubb) as two small plates (58 by 48, the word
+- **The throw tray** (GTray; a tall screen): 80 px over the safe bottom (`L.bar`), with
+  no ground of its own since web 3.1.30 (the pitch runs on under it), with ARC and TILT (SPIN for a kubb) as two small plates (58 by 48, the word
   over the value), the hint, and the emote button (56, round). The plates stand at the end
   away from the throw's bar and the emote button at the other (mirrored with Throw side,
   Left). The bar's home stands on the tray.
-- **The rail** (a wide screen, a phone on its side too): 280 px dark at the throw's edge
+- **The rail** (a wide screen, a phone on its side too): 280 px at the throw's edge
   (236 on a phone), top to bottom (`L.rail`): the steps at its top, the bar in the middle,
   and at its foot the hint over ARC, TILT and the emote button. The minimap stands at the
   pitch's top left, the strip beside it (under it in a window too narrow beside the
@@ -744,7 +743,8 @@ GTray). `layout.js` `layoutFor` has every place, `hud.js` draws the parts, `game
   corner's plates wherever they would meet. The world is framed
   in the room the rail leaves (`layout.js` `railFit`, the view's `fit` beside the rail;
   the pitch camera fits that width too, `roomW`), so nothing to aim at or pick is ever
-  under the rail; the rail's dark ground is drawn over the sky and grass that run on.
+  under the rail. The rail has no ground of its own since web 3.1.30: the sky and grass
+  run on to the edge under it, and each control carries its own dark plate.
 - **The hint** (`hintFor`): one or two words for what to do now, THROW, POWER or RELEASE
   from the throw's own state (`Game.throwStep`, the timed backswing's stroke: its descent
   is POWER, its sweep RELEASE), TOO LATE or TOO EARLY after a stroke that missed

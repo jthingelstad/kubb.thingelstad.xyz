@@ -608,7 +608,8 @@ body.game {
   padding: 0 10px;
   border-radius: 22px;
   background: var(--paper);
-  color: #16130f;
+  color: var(--ink);
+  box-shadow: var(--look-hint-edge);
   font-family: var(--display);
   font-weight: 900;
   font-size: 18px;
@@ -620,6 +621,7 @@ body.game {
 }
 .look-hint.gold {
   background: var(--marigold);
+  color: #16130f;
 }
 /* the hint is a button (look-parts.jsx LookHint): no border or margin of its own */
 button.look-hint {
@@ -679,16 +681,16 @@ button.look-hint {
   border: 2px solid var(--ink);
   border-radius: 16px;
   background: rgb(247 240 222 / 0.5);
-  color: #16130f;
+  color: var(--ink);
   font-family: var(--display);
   font-weight: 900;
   font-size: 15px;
   line-height: 1;
 }
 .look-steps.row .look-step {
-  border-color: var(--paper);
-  background: transparent;
-  color: var(--paper);
+  border-color: var(--look-plate-ink);
+  background: var(--look-plate);
+  color: var(--look-plate-ink);
 }
 .look-step-n {
   display: grid;
@@ -697,11 +699,11 @@ button.look-hint {
   height: 20px;
   border-radius: 50%;
   background: #16130f;
-  color: var(--paper);
+  color: #f7f0de;
   font-size: 12px;
 }
 .look-steps.row .look-step-n {
-  background: var(--paper);
+  background: var(--look-plate-ink);
   color: #16130f;
 }
 .look-step.is-done {
@@ -727,7 +729,7 @@ button.look-hint {
 .look-steps .look-step.is-now .look-step-n,
 .look-steps.row .look-step.is-done .look-step-n {
   background: #16130f;
-  color: var(--paper);
+  color: #f7f0de;
 }
 /* in the tray or the rail, practice's corner row or not (the upright rule that puts the
    emote under that row is older and more specific) */
@@ -761,6 +763,14 @@ html.look-on #ui:has(> .tray:not([hidden])) > .emote-bar {
       ) /
       2
   );
+}
+
+/* the closed plates' and the rail's steps' own ground (web 3.1.30): the tray and
+   the rail have none, so the pitch runs on under them */
+:root {
+  --look-plate: rgb(22 19 15 / 0.82);
+  --look-plate-ink: #f7f0de;
+  --look-hint-edge: none;
 }
 
 /* stand-ins over the canvas's prompt, meter and minimap (hud.js proxies): a
@@ -798,10 +808,10 @@ html.look-on #ui:has(> .tray:not([hidden])) > .emote-bar {
   box-sizing: border-box;
   width: var(--plate-w, 58px);
   height: var(--plate-h, 48px);
-  border: 2px solid var(--paper);
+  border: 2px solid var(--look-plate-ink);
   border-radius: 8px;
-  background: transparent;
-  color: var(--paper);
+  background: var(--look-plate);
+  color: var(--look-plate-ink);
   pointer-events: auto;
 }
 .plate-arc {
@@ -907,8 +917,16 @@ html.look-on #ui:has(> .tray:not([hidden])) > .emote-bar {
   outline: none;
 }
 .plate:has(:focus-visible) {
-  outline: 3px solid var(--ink);
+  outline: 3px solid var(--paper);
   outline-offset: 2px;
+  box-shadow: 0 0 0 7px var(--ink);
+}
+/* the bar's stand-in stands on the pitch itself: a paper ring with an ink edge
+   shows on every scene's grass, day or night */
+#ui .meter-proxy:focus-visible {
+  outline: 3px solid var(--paper);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 7px var(--ink);
 }
 /* closed: the control is out of sight; open: the band closes it again, the
    picture gives way to the control, which fills the plate */
