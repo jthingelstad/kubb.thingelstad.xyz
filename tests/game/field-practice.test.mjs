@@ -28,6 +28,12 @@ test(
       assert.ok(e.geometry.kubb.outline.length > 16);
       e.sliceMs = 0; // Only the first step fits in the release frame.
       e.newPractice({ surface: "grass" });
+      function verifyReplay(action) {
+        const { practiceBefore } = e.call("reportThrow");
+        replay.call("restorePractice", { checkpoint: practiceBefore });
+        replay.apply(action);
+        assert.deepEqual(replay.recording(), e.recording());
+      }
       function taps(plan, delay = 0) {
         const stroke = beginDescent(0, "standard");
         const back = (plan.powerLo + plan.powerHi) / 2;
@@ -53,10 +59,7 @@ test(
         assert.ok(hit);
         assert.equal(hit.idB, "k1");
         assert.ok(hit.t < batonLanding.t, "baton landed before reaching wood");
-        const { practiceBefore } = e.call("reportThrow");
-        replay.call("restorePractice", { checkpoint: practiceBefore });
-        replay.apply(start.action);
-        assert.deepEqual(replay.recording(), e.recording());
+        verifyReplay(start.action);
         return frame;
       }
       for (let trial = 0; trial < 2; trial++) {
@@ -88,6 +91,25 @@ test(
         }
       }
       assert.ok(lines[0] > lines[1] && lines[1] > lines[2]);
+      // An on-bar release less than half a tick from the cap used to round
+      // onto a sky penalty. Exercise the same POWER and RELEASE path as a tap.
+      e.setStance(1.32, 2.35);
+      e.setArc(165);
+      const { dial } = e.view();
+      assert.ok(dial.timedStopMax < 180 && dial.releaseHi > 180);
+      const stroke = beginDescent(0, "standard");
+      const power = descentAt(68, stroke);
+      powerTap(stroke, power, dial);
+      const tap = power + (stroke.back + 179.9996) / stroke.sweep;
+      const shot = timedRelease(stroke, tap);
+      assert.equal(shot.why, undefined);
+      const { action } = e.frame({ touch: timedSamples(shot, dial) });
+      assert.equal(action.swing.stop, dial.timedStopMax);
+      assert.equal(action.verdicts.releaseV, 0);
+      assert.ok(Math.abs(action.launch.loft - 51.3) < 0.001);
+      assert.ok(Math.abs(action.launch.swivel) < 0.03);
+      verifyReplay(action);
+      e.call("reset");
       e.call("setDrill", { on: true });
       e.call("setDrill", { on: false });
       assert.ok(Math.abs(e.aim().aim.plan.dist - 1) < 1e-8);

@@ -4236,7 +4236,7 @@ export class Game {
       at: performance.now(),
     };
     if (r.why) return;
-    this.touchSamples.push(...timedSamples(r));
+    this.touchSamples.push(...timedSamples(r, this.out?.dial));
     this.nudgeEnd = true;
   }
 
