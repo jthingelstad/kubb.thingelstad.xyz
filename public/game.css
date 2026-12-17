@@ -233,6 +233,10 @@ body.game {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.strip-adv {
+  font-size: 14px;
+  font-weight: 800;
+}
 .strip-pips {
   display: flex;
   gap: 3px;
