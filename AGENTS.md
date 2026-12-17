@@ -89,8 +89,9 @@ build (`KUBB_PRODUCTION=true`) with `validate:site`, then the default build with
 - `infra/site.json` carries copies of `infra/viewer-request.js`, the embed response
   function and the CSP from `src/site/csp.mjs`; edit the sources and run
   `node tools/site-template.mjs` (the check fails on drift).
-- `npm run images` redraws the share images and icons (`src/site/art.mjs`); the PNGs are
-  committed. Prettier formats everything but `vendor/`, `dist/` and `build/`.
+- `npm run images` redraws the share images and favicon (`src/site/art.mjs`) and scales
+  the app icons from `art/app-icon.png`, a copy of the iPhone app's default icon; the
+  PNGs are committed. Prettier formats everything but `vendor/`, `dist/` and `build/`.
 - The test hooks (`window.__kubb`, `?pitchserver=`, `?api=`, the `testTogo` pref) exist on
   127.0.0.1 and localhost only.
 
