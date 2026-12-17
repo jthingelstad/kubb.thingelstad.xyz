@@ -14,6 +14,7 @@
 import {
   oppositeEndCamera,
   viewFit,
+  viewToFrame,
   frameBounds,
   project,
   projectPoly,
@@ -1150,6 +1151,44 @@ function projectSolid(cam, s) {
   return { S, box: [x0, y0, x1, y1] };
 }
 
+function projectOutline(cam, outline) {
+  const points = [];
+  for (let i = 0; i < outline.length; i += 3) {
+    const q = project(cam, outline[i], outline[i + 1], outline[i + 2]);
+    if (!q) return null;
+    points.push(q[0], q[1]);
+  }
+  return points;
+}
+
+// A tap on a face meets the wood before the ground behind it. Use the
+// painter's silhouette and depth order, including wood obscuring a target.
+export function visibleWoodAt(view, cam, items, geometry, vx, vy) {
+  const [x, y] = viewToFrame(view, vx, vy);
+  const { k } = viewFit(view);
+  const hits = [];
+  for (const item of items) {
+    const s = solid(item, cam, k, geometry?.[item.kind]);
+    const p = projectSolid(cam, s);
+    if (!p) continue;
+    const [left, top, right, bottom] = p.box;
+    if (x < left || x > right || y < top || y > bottom) continue;
+    const points = s.outline ? projectOutline(cam, s.outline) : p.S;
+    if (!points) continue;
+    const ring = hull(points);
+    const inside = ring.every((a, i) => {
+      const b = ring[(i + 1) % ring.length];
+      const ax = points[a * 2],
+        ay = points[a * 2 + 1];
+      return (
+        (points[b * 2] - ax) * (y - ay) >= (points[b * 2 + 1] - ay) * (x - ax)
+      );
+    });
+    if (ring.length >= 3 && inside) hits.push(s);
+  }
+  return hits[depthOrder(hits, cam).at(-1)]?.item;
+}
+
 function faceInfo(s, cam, fi) {
   const F = FACES[fi];
   const n = s.axes[F[4]].map((v) => v * F[5]);
@@ -2078,20 +2117,10 @@ function drawSolids(
     const kind = s.item.kind;
     let boundary;
     if (s.outline) {
-      const points = [];
-      for (let i = 0; i < s.outline.length; i += 3) {
-        const q = project(
-          cam,
-          s.outline[i],
-          s.outline[i + 1],
-          s.outline[i + 2],
-        );
-        if (!q) return;
-        points.push(q[0], q[1]);
-      }
+      boundary = projectOutline(cam, s.outline);
+      if (!boundary) return;
       ctx.save();
-      boundary = points;
-      boxOutline(ctx, points);
+      boxOutline(ctx, boundary);
       ctx.clip();
     }
     if (kind === "campfire") drawCampfire(ctx, cam, s.item);

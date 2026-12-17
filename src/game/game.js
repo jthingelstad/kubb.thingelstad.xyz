@@ -72,6 +72,7 @@ import {
 } from "./neighbours.js";
 import { flagFor, togoWords } from "./rulings.js";
 import { viewFit } from "../render/camera.js";
+import { visibleWoodAt } from "../render/world.js";
 import { FreeCamera } from "./free-camera.js";
 import {
   blendCams,
@@ -4023,10 +4024,29 @@ export class Game {
     return !!p && Math.hypot(p.x - x, p.y - y) <= r;
   }
 
-  // Would a tap at (x, y) put the target circle there?
-  aimable(x, y) {
-    const g = this.ground(x, y);
-    return !!g && g.y > 0.5;
+  // For a baton tap, try the visible wood before the ground behind it.
+  // Drags never come through here and keep their precise offsets.
+  tapPoint(x, y) {
+    const aim = this.out?.aim;
+    const cam = this.aimCameraShown();
+    if (cam && !this.wide && aim?.projectile === "baton") {
+      const piece = visibleWoodAt(
+        this.view,
+        cam,
+        this.items,
+        this.engine.geometry,
+        x,
+        y,
+      );
+      if (
+        piece &&
+        !piece.toppled &&
+        (piece.kind === "kubb" || piece.kind === "king") &&
+        piece.y > Math.max(0.5, aim.forwardY ?? 0)
+      )
+        return piece;
+    }
+    return this.ground(x, y, cam);
   }
 
   ground(x, y, cam = this.aimCameraShown()) {
@@ -4140,15 +4160,16 @@ export class Game {
       else if (this.lens) this.lens.until = performance.now() + 350;
       return;
     }
-    if (p.kind === "target" && !cancelled) {
-      // a finger's tap on the circle places it there, as any tap does
-      const g = p.rel && p.moved ? this.relAim(p) : this.ground(p.x, p.y);
-      if (g && (p.moved || !p.rel || this.aimable(p.x, p.y)))
-        this.aimResult(this.engine.setTarget(g.x, g.y, true));
-    } else if (p.kind === "tap" && !p.moved && !cancelled) {
-      // a tap on the pitch puts the circle there
-      const g = this.ground(p.x, p.y);
-      if (this.aimable(p.x, p.y))
+    if (p.kind === "target" && p.moved && !cancelled) {
+      const g = p.rel ? this.relAim(p) : this.ground(p.x, p.y);
+      if (g) this.aimResult(this.engine.setTarget(g.x, g.y, true));
+    } else if (
+      (p.kind === "tap" || p.kind === "target") &&
+      !p.moved &&
+      !cancelled
+    ) {
+      const g = this.tapPoint(p.x, p.y);
+      if (g && (g.y > 0.5 || (p.kind === "target" && !p.rel)))
         this.aimResult(this.engine.setTarget(g.x, g.y, true));
     } else if (p.kind === "raise") {
       // a drag on the kubb: past half way it stands on the end it was tipped

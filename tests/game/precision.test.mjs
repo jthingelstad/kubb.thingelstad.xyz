@@ -2,7 +2,99 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { aimScale, aimAxes, lensPlace } from "../../src/game/precision.js";
 import { blockerPoint, lensCamera } from "../../src/render/aim-lens.js";
-import { project } from "../../src/render/camera.js";
+import { project, projectView } from "../../src/render/camera.js";
+import { visibleWoodAt } from "../../src/render/world.js";
+import { Game } from "../../src/game/game.js";
+import { pitchCamera } from "../../src/game/pitch-view.js";
+import { lookAt } from "../../src/game/scenes.js";
+
+test("a baton tap picks the visible face in a tight row, without moving a drag on lift", () => {
+  const row = Array.from({ length: 5 }, (_, i) => ({
+    id: "k" + (i + 1),
+    kind: "kubb",
+    x: 1.32,
+    y: 4.15 + i * 0.08,
+    z: 0.075,
+  }));
+  const phone = lookAt([1.32, 0.15, 3.4], [1.32, 6.15, 0], 712, 200, 40);
+  for (const camera of [phone, pitchCamera(800, 600)]) {
+    const game = Object.create(Game.prototype);
+    const calls = [];
+    Object.assign(game, {
+      W: 800,
+      H: 600,
+      fit: { k: 1.7, ox: 52, oy: 40 },
+      phone: true,
+      items: row.slice().reverse(),
+      freeCam: { up: () => false },
+      out: { aim: { projectile: "baton", forwardY: 3.15 }, camera },
+      engine: {
+        setTarget: (...args) => {
+          calls.push(args);
+        },
+      },
+    });
+    const [x, y] = projectView(game.view, camera, 1.32, 4.115, 0.075);
+    const ground = game.ground(x, y);
+    assert.ok(ground.y > 4.19, "the ground ray would select a rear Kubb");
+    function lift(kind, moved = false) {
+      game.ptr = { id: 1, x, y, kind, moved, axes: { x: 1, y: 0 } };
+      game.up({ pointerId: 1 }, false);
+    }
+    lift("tap");
+    lift("target");
+    assert.deepEqual(calls, [
+      [1.32, 4.15, true],
+      [1.32, 4.15, true],
+    ]);
+    lift("target", true);
+    assert.equal(calls.length, 2);
+    for (const k of row) {
+      const top = projectView(game.view, camera, k.x, k.y, 0.15);
+      assert.equal(
+        visibleWoodAt(game.view, camera, game.items, null, ...top),
+        k,
+      );
+    }
+    game.items = [];
+    lift("tap");
+    assert.deepEqual(calls.at(-1), [ground.x, ground.y, true]);
+    game.items = row;
+    game.out.aim.forwardY = row[0].y;
+    assert.deepEqual(game.tapPoint(x, y), ground);
+    game.out.aim.forwardY = 3.15;
+    row[0].toppled = true;
+    assert.deepEqual(game.tapPoint(x, y), ground);
+    row[0].toppled = false;
+    game.out.aim.projectile = "kubb";
+    lift("tap");
+    assert.deepEqual(calls.at(-1), [ground.x, ground.y, true]);
+  }
+});
+
+test("tapping a cut corner uses the loaded profile instead of the legacy box", () => {
+  const camera = lookAt([0, 3, 0.075], [0, 4, 0.075]);
+  const view = { width: 400, height: 240 };
+  const p = { kind: "kubb", x: 0, y: 4, z: 0.075 };
+  const outline = [-0.035, 0.035].flatMap((y) => [
+    [-0.035, y, 0],
+    [0, y, 0.075],
+    [0.035, y, 0],
+    [0, y, -0.075],
+  ]);
+  const geometry = { kubb: { w: 0.07, h: 0.15, outline } };
+  const at = (profile, x, z) =>
+    visibleWoodAt(
+      view,
+      camera,
+      [p],
+      profile,
+      ...projectView(view, camera, x, 4, z),
+    );
+  assert.equal(at(null, 0.03, 0.14), p);
+  assert.equal(at(geometry, 0.03, 0.14), undefined);
+  assert.equal(at(geometry, 0, 0.075), p);
+});
 
 test("fine aim slows continuously near standing wood, with full travel away from it", () => {
   const items = [{ kind: "kubb", x: 0, y: 4.25 }];
