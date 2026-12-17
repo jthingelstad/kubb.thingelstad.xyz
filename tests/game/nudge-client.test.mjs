@@ -8,6 +8,8 @@ import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import { chromium } from "playwright";
+import { descentFor, sweepFor } from "../../src/game/timed.js";
+import { ghostAt } from "../../src/render/throw-hud.js";
 import {
   serve,
   open,
@@ -37,6 +39,63 @@ before(async () => {
 after(async () => {
   if (env) await env.close();
 });
+
+// The Backyard's "Your throw" lasts one match. The engine sets the bands from
+// that player's entry. Both the idle demonstration and THROW must use its pace.
+for (const [device, level, togo] of [
+  ["standard", "easy", false],
+  ["easy", "hard", false],
+  ["easy", "standard", true], // Standard has no throw field in the lineup
+]) {
+  browserTest(
+    `the ghost and both taps follow ${level} with ${device} saved`,
+    async () => {
+      const page = await open(env, "/p/abcdefgh?solo=1&nohowto=1", "desktop", {
+        prefs: { throw: device, testTogo: togo ? "on" : "off", throwsMade: 0 },
+      });
+      try {
+        await page.click("[data-test=by-throw]");
+        await page.click(`[data-test=by-throw-pick-${level}]`);
+        await page.click("[data-test=start]");
+        await waitPhase(page, "aim", 10000);
+        const { need, dial } = await state(page);
+        assert.equal(need.kind, togo ? "togo" : "throw");
+        assert.equal(need.setup.thrower.throw ?? "standard", level);
+        const descent = descentFor(level);
+        const sweep = sweepFor(level);
+        await page.evaluate(() => {
+          const g = window.__kubb.game;
+          g.nudge.tune.wait = 0.1;
+          g.nudgeFreeze = 1;
+        });
+        await page.waitForFunction(
+          () => window.__kubb.game.nudgeState().showing,
+          null,
+          { timeout: 5000 },
+        );
+        const arm = await page.evaluate(
+          () => window.__kubb.game.nudgeState().frame.arm,
+        );
+        assert.ok(
+          Math.abs(arm - ghostAt(1, dial, sweep, { descent }).arm) < 1e-6,
+        );
+        await page.keyboard.press("Space");
+        const stroke = await page.evaluate(() => window.__kubb.game.timedSwing);
+        assert.equal(stroke.descent, descent);
+        assert.equal(stroke.sweep, sweep);
+        assert.equal(
+          await page.evaluate(() =>
+            JSON.parse(localStorage.getItem("kubb:throw")),
+          ),
+          device,
+        );
+        assert.deepEqual(page.errors, []);
+      } finally {
+        await page.context().close();
+      }
+    },
+  );
+}
 
 for (const [kind, touch] of [
   ["portrait", true],

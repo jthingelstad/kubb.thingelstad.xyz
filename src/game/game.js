@@ -146,7 +146,12 @@ import { prefs } from "./prefs.js";
 import { pacing } from "./pacing.js";
 import { loadName, saveName } from "./player-name.js";
 import { namesOf } from "./names.js";
-import { loadThrowLevel, loadThrow, saveThrow } from "./throw-level.js";
+import {
+  loadThrowLevel,
+  loadThrow,
+  saveThrow,
+  THROW_DEFAULT,
+} from "./throw-level.js";
 import { NudgeTrigger } from "./nudge.js";
 import { withKing } from "./coach.js";
 import { holdEnd } from "./held-end.js";
@@ -365,9 +370,8 @@ export class Game {
     // still passed and kept, so a match on a carried 0.9 engine, a shared pitch's
     // presence and older records see the value they always had
     this.level = loadThrowLevel(prefs);
-    // the person's own throw (engine 1.3 on: Easy, Standard or Hard, the meter's bars),
-    // this device's (src/game/throw-level.js): Settings, MENU, the solo card and the
-    // lobby pick it and hear a change through onThrowLevel
+    // The device's default for practice and new games. A match keeps its own
+    // selection for each player (activeThrowLevel).
     this.throwLevel = loadThrow(prefs);
     this.throwWatch = new Set();
     // the computer's turn against the computer (startSolo sets `fastCpu`): watched at
@@ -1279,6 +1283,16 @@ export class Game {
   }
 
   // ---------- the person's throw level (engine 1.3 on) ----------
+
+  // The engine takes its meter bands from the current thrower, including on
+  // a throw to go and after resume. Keep the timing on that same choice.
+  get activeThrowLevel() {
+    const player = this.need?.setup?.thrower;
+    if (this.mode !== "match" || !player || this.need.cpu || player.cpu)
+      return this.throwLevel;
+    // An omitted throw on a player means Standard, even on an Easy device.
+    return player.throw ?? THROW_DEFAULT;
+  }
 
   setThrowLevel(v) {
     const t = saveThrow(prefs, v);
@@ -2874,8 +2888,9 @@ export class Game {
   // 3.1.15; `nudgeShown.press`, hud.js).
   drawGhostOn({ t, alpha }, st) {
     const reduced = !!this.reducedMotion?.matches;
-    const sweep = sweepFor(this.throwLevel);
-    const descent = descentFor(this.throwLevel);
+    const level = this.activeThrowLevel;
+    const sweep = sweepFor(level);
+    const descent = descentFor(level);
     const f = ghostAt(t, st, sweep, { reduced, descent });
     const mono = (this.shownScene ?? this.viewData?.scene) === "bw";
     const g = linearGeometry(this.L.dial, this.L.meterSide);
@@ -4199,7 +4214,7 @@ export class Game {
     // a let-down's half second: the fumbled swing's next tap starts nothing
     if (!timedRearmed(this.timedLast, performance.now())) return false;
     this.cancelSwipe();
-    this.timedSwing = beginDescent(t, this.throwLevel);
+    this.timedSwing = beginDescent(t, this.activeThrowLevel);
     this.timedLast = null;
     this.planOff();
     this.nudge.meterPressed();

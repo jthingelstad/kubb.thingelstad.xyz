@@ -241,7 +241,7 @@ export function showHowto(root, game = null, onDone = null) {
       side,
       touch,
       bands: game?.throwBands ?? null,
-      level: game?.throwLevel,
+      level: game?.activeThrowLevel,
       reduced,
     });
   };
