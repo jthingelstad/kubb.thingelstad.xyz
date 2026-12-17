@@ -14,6 +14,7 @@ let clock = 0;
 setFrames((step) => step((clock += 10_000)));
 const { LookSteps, LookHint, LookStrip, STEPS } =
   await import("../../src/game/look-parts.jsx");
+const { Hud } = await import("../../src/game/hud.js");
 const { EndChips, CHIP_ART, matchPayment } =
   await import("../../src/ui/end-chips.jsx");
 
@@ -145,6 +146,34 @@ test("the strip: your side's face, name and pips, vs, theirs; practice alone", (
   assert.equal(tf.hidden, true);
   assert.equal(score.hidden, true);
   v.unmount();
+});
+
+test("upright field practice puts the line in the strip, clear of the practice buttons", () => {
+  const hud = Object.assign(Object.create(Hud.prototype), {
+    actions: {},
+    adv: document.createElement("div"),
+    cache: new Map(),
+    stripV: element(LookStrip, {}),
+  });
+  const advText = "ADVANTAGE LINE  3.1 M";
+  const st = {
+    practice: true,
+    aiming: true,
+    layout: { tall: true },
+    aim: { advY: 3.15, advText },
+  };
+  hud.updateStrip(st);
+  assert.ok(hud.stripV.el.textContent.includes(advText));
+  assert.equal(hud.adv.hidden, true);
+  for (const change of [{ layout: { tall: false } }, { practice: false }]) {
+    hud.updateStrip({ ...st, ...change });
+    assert.equal(hud.stripV.el.textContent.includes(advText), false);
+    assert.equal(hud.adv.textContent, advText);
+  }
+  hud.updateStrip({ ...st, aim: { drill: true } });
+  assert.equal(hud.adv.hidden, true);
+  assert.equal(hud.stripV.el.textContent.includes(advText), false);
+  hud.stripV.unmount();
 });
 
 test("only the match receipt can supply its payment", () => {

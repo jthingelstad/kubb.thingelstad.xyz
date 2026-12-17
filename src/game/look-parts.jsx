@@ -42,7 +42,7 @@ function StripFace({ who, side, team }) {
   );
 }
 
-function StripSide({ side, team, name, pips, shown }) {
+function StripSide({ side, team, name, pips, shown, adv }) {
   const p = pipsFor(pips);
   return (
     <div
@@ -52,6 +52,7 @@ function StripSide({ side, team, name, pips, shown }) {
       hidden={!shown}
     >
       <span class="strip-name">{name || ""}</span>
+      {adv && <span class="strip-adv">{adv}</span>}
       <span
         class={`strip-pips${p.length > 5 ? " many" : ""}`}
         aria-hidden="true"
@@ -65,8 +66,8 @@ function StripSide({ side, team, name, pips, shown }) {
   );
 }
 
-// us: { face, name, team, pips } (your side, at the left); them: the same, or null
-// (practice: your face and "Practice" alone); face: art.js faceImg's `who` (an empty
+// us: { face, name, team, pips, adv } (your side, at the left); them: the same, or null
+// (practice has no opponent); face: art.js faceImg's `who` (an empty
 // object is the guest's mark). score: { A, B, label } for the screen reader, or null.
 export function LookStrip({ us = null, them = null, score = null }) {
   const u = us ?? { face: {}, name: "", team: "A", pips: null };
@@ -74,7 +75,14 @@ export function LookStrip({ us = null, them = null, score = null }) {
   return (
     <div class="strip" data-test="strip">
       <StripFace who={u.face ?? {}} side="us" team={u.team} />
-      <StripSide side="us" team={u.team} name={u.name} pips={u.pips} shown />
+      <StripSide
+        side="us"
+        team={u.team}
+        name={u.name}
+        pips={u.pips}
+        adv={u.adv}
+        shown
+      />
       <span class="strip-vs" aria-hidden="true" hidden={!them}>
         vs
       </span>

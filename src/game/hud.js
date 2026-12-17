@@ -584,9 +584,6 @@ export class Hud {
       this.status.classList.toggle("mine", cls === "mine");
       this.status.classList.toggle("theirs", cls === "theirs");
     }
-    // the advantage line's words are the thrower's; the wide view draws the line
-    this.text(this.adv, st.aiming && !st.wide ? aim.advText || "" : "");
-
     this.proxies(st);
     this.updateLook(st);
     const showPlans = !!st.aiming && st.mayAct;
@@ -650,9 +647,13 @@ export class Hud {
   // The strip's two sides (the GScore board): yours at the left (the side this
   // browser plays, else Team A), each with its face, its word (a name, "Us" or
   // "Them" for a side of several, the bot's level) and its kubbs standing as pips.
-  // Practice: your face and "Practice" alone. sd: need.standing, or null.
+  // In practice the line can take the place of the pips. sd: need.standing, or null.
   updateStrip(st, sd, label = null) {
     const practice = !!st.practice;
+    // Upright, the practice buttons occupy the usual advantage chip's row.
+    const adv = st.aiming && !st.wide ? st.aim?.advText || "" : "";
+    const inStrip = practice && st.layout?.tall && st.aim?.advY != null;
+    this.text(this.adv, inStrip ? "" : adv);
     const mine = this.actions.mySide?.() ?? null;
     const left = mine === "B" ? "B" : "A";
     const right = left === "A" ? "B" : "A";
@@ -667,6 +668,7 @@ export class Hud {
       us: {
         face: u.face ?? {},
         name: practice ? "Practice" : u.name || "",
+        adv: inStrip ? adv : "",
         team: left,
         pips: sd ? sd[left] : null,
       },
