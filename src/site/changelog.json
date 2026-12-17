@@ -1,6 +1,15 @@
 [
   {
     "part": "web",
+    "version": "3.1.32",
+    "date": "2026-12-16",
+    "engine": "3.1.1",
+    "notes": [
+      "Chips and badges that arrive after you return from a replay now appear on the end card."
+    ]
+  },
+  {
+    "part": "web",
     "version": "3.1.31",
     "date": "2026-12-16",
     "engine": "3.1.1",

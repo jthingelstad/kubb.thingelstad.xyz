@@ -1496,21 +1496,21 @@ function startSolo(
       const overTrail = game.trail;
       // what the badges call put on the card (its row, or the guest's strip), kept so
       // the card made again after REPLAY's BACK TO THE PITCH shows it too
-      const extras = { guest: null, badges: null, chips: null };
-      const card = soloEnd(need, { share, overSnap, overTrail, extras });
+      const extras = { guest: null, badges: null, chips: null, card: null };
+      soloEnd(need, { share, overSnap, overTrail, extras });
       if (badges && trail?.kind === "match") {
         // a guest: the wood strip at once when the account is known, else once the
         // badges call says so
         const strip = () => {
           if (extras.guest) return;
           extras.guest = () => keepSolo(badges, () => message);
-          card.setGuest(extras.guest);
+          extras.card?.setGuest(extras.guest);
         };
         if (profileSignedIn() === false) strip();
         recorded.then((reward) => {
           if (!chipsShown(reward, socialOn("chips"))) return;
           extras.chips = matchPayment(reward);
-          if (extras.chips) card.setChips(extras.chips);
+          if (extras.chips) extras.card?.setChips(extras.chips);
         });
         badgesOnCard(
           async ({ open }) => {
@@ -1527,7 +1527,7 @@ function startSolo(
                   openBadges(ui, { list, mine: me.after ?? {}, start: id }),
               },
             ];
-            card.setBadges(...extras.badges);
+            extras.card?.setBadges(...extras.badges);
           },
         );
       }
@@ -1571,6 +1571,8 @@ function startSolo(
       again: { run: () => options() },
       home,
     });
+    // Late replies target the current card of this match, even after a replay.
+    extras.card = card;
     // a card made again (REPLAY, then BACK TO THE PITCH) keeps the row or the strip
     if (extras?.badges) card.setBadges(...extras.badges);
     else if (extras?.guest && profileSignedIn() !== true)
@@ -1581,6 +1583,7 @@ function startSolo(
   // REPLAY on the end card: the match played again from its start on this pitch, then
   // BACK TO THE PITCH puts the finished match and its end card back.
   const soloReplay = (overSnap, overTrail, extras) => {
+    extras.card = null;
     cards.close();
     const p = new ReplayPlayer({
       game,

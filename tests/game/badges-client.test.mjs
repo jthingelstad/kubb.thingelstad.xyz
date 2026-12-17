@@ -68,6 +68,7 @@ function fakeApi() {
         if (signedIn) {
           state.owner = body.forAccount;
           state.raced = !!state.reading;
+          if (state.receipt) await state.receipt;
         }
         return send(200, {
           ok: true,
@@ -345,6 +346,47 @@ browserTest(
       assert.equal(api.state.owner, "a1");
       assert.equal(await page.locator("[data-test=end-signin]").count(), 0);
     } finally {
+      await page.context().close();
+    }
+  },
+);
+
+browserTest(
+  "late chips and badges appear after returning from replay",
+  async () => {
+    api.state.session = true;
+    api.state.mine = { badges: [], levels: 0, adornment: 0 };
+    const page = await open(
+      env,
+      "/p/abcdefgh?solo=1&nohowto=1&social=accounts,badges",
+      "desktop",
+      {
+        prefs: { testMoment: "on" },
+        init: () => {
+          document.cookie = "tw_session=s1; Path=/";
+        },
+      },
+    );
+    const receipt = Promise.withResolvers();
+    api.state.receipt = receipt.promise;
+    const previous = api.state.games.length;
+    try {
+      await playAndResign(page, { side: "B" });
+      await replayAndBack(page);
+      assert.equal(await page.locator("[data-test=end-chips-paid]").count(), 0);
+      receipt.resolve();
+      await page.waitForSelector("[data-test=end-chips-paid]", {
+        timeout: 8000,
+      });
+      assert.equal(
+        await page.textContent("[data-test=end-chips-paid]"),
+        "+40 chips",
+      );
+      await page.waitForSelector("[data-test=end-badge]", { timeout: 12000 });
+      assert.equal(api.state.games.length, previous + 1);
+    } finally {
+      receipt.resolve();
+      delete api.state.receipt;
       await page.context().close();
     }
   },
