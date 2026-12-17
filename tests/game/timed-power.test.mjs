@@ -5,7 +5,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { Engine } from "../../src/engine/index.js";
-import { bundleLua } from "../../tools/lua-bundle.mjs";
+import { Game } from "../../src/game/game.js";
+import { bundleLua, carriedEngines } from "../../tools/lua-bundle.mjs";
 import {
   beginDescent,
   beginTimed,
@@ -102,6 +103,35 @@ test("too soon lets the throw down; untapped, the bottom lets it down", () => {
   const swing = beginDescent(0);
   powerTap(swing, 1);
   assert.equal(timedLateWhy(swing), "late");
+});
+
+test("POWER offers RELEASE only when the selected engine can arm the throw", async () => {
+  for (const { mm } of carriedEngines()) {
+    const engine = await Engine.create({ sources: bundleLua(mm) });
+    for (const level of ["easy", "standard", "hard", "kid"]) {
+      const game = Object.create(Game.prototype);
+      game.out = engine.newPractice({ surface: "grass", throw: level });
+      const plan = engine.setArc(165).aim.plan;
+      const minimum = game.out.dial.deadDeg;
+      const stroke = beginDescent(10000, level);
+      const at = stroke.t0 + descentAt(minimum, stroke);
+      game.timedPowerTap(stroke, at - 0.001);
+      assert.equal(game.throwWord(), "TOO EARLY");
+      assert.equal(game.throwStep(), "throw");
+      assert.equal(stroke.phase, "descent");
+      game.timedPowerTap(stroke, at);
+      assert.equal(game.throwStep(), "release");
+      near(stroke.back, minimum, "minimum power");
+      const r = timedRelease(
+        stroke,
+        at + (stroke.back + plan.release) / stroke.sweep,
+      );
+      const out = engine.frame({ touch: timedSamples(r) });
+      assert.equal(out.event, "release", `${mm} ${level}`);
+      near(out.action.swing.back, minimum, "engine power");
+      near(out.action.swing.stop, 165, "high ARC release");
+    }
+  }
 });
 
 test("the tap makes the same touch samples as a pull of that depth", () => {

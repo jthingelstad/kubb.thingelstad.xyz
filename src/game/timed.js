@@ -29,7 +29,7 @@ export const timedTune = {
   sweep: { easy: 240, standard: 400, hard: 400 },
   pullPerUnit: 400, // backswing degrees per short screen edge of pull
   maxBack: 175,
-  minBack: 20, // a smaller pull lets the piece down instead of swinging
+  minBack: 20, // legacy pull and standalone timing fixtures without a dial
   cap: 180, // the sweep past 12 o'clock: the throw is let down (too late)
   flickDps: 1300, // the synthesized forward stroke: a steady full flick
   hz: 120, // synthesized samples a second
@@ -100,13 +100,13 @@ export const descentTime = (stroke) => timedTune.maxBack / descentOf(stroke);
 // The time from THROW at which the descent is `back` degrees down (s).
 export const descentAt = (back, stroke) => back / descentOf(stroke);
 
-// POWER: the tap's depth is the backswing and the forward swing starts from it at
-// once, as letting go of a pull of that depth does. A tap above minBack lets the
-// throw down: { why: "early" }; else { back }.
-export function powerTap(stroke, t) {
+// POWER starts a swing only once the active engine can arm it. Compare
+// timestamps so subtracting a large clock origin cannot reject an exact tap.
+export function powerTap(stroke, t, dial) {
   if (stroke.phase !== "descent") return { why: "pull" };
-  const back = descentBack(stroke, t);
-  if (back < timedTune.minBack) return { why: "early" };
+  const minBack = dial?.deadDeg ?? timedTune.minBack;
+  if (t < stroke.t0 + descentAt(minBack, stroke)) return { why: "early" };
+  const back = Math.max(minBack, descentBack(stroke, t));
   stroke.back = back;
   stroke.phase = "swing";
   stroke.swingAt = t;

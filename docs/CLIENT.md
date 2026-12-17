@@ -393,8 +393,10 @@ swing is let down ("TOO LATE"). The next tap is POWER (`powerTap`): its depth is
 the backswing, exactly what a pull to that depth was, and the forward swing starts from it
 at the throw's tempo (400°/s; Easy's slower, below), so the release tap and everything after it (`timedRelease`,
 `timedSamples`) is the pull's, byte for byte: the engine and the live check are unchanged
-and no golden hash moves (`tests/game/timed-power.test.mjs`). A tap above `minBack` is too
-early and lets the throw down. Space is pressed three times, and so is the button.
+and no golden hash moves (`tests/game/timed-power.test.mjs`). POWER reads the active engine's
+`dial.deadDeg` (currently 30°). A shallower tap shows TOO EARLY before RELEASE.
+The shared pull fixtures keep their historical `minBack`. Space is pressed three
+times, and so is the button.
 After a let-down (TOO LATE or TOO EARLY) THROW waits half a second (`timedTune.rearm`,
 `timedRearmed`; web 3.1.28) so a fumbled swing's next tap is not a second swing at once;
 nothing is lost, the throw is still to come.
