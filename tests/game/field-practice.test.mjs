@@ -4,6 +4,7 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { test } from "node:test";
 import { Engine } from "../../src/engine/index.js";
+import { controlOf, fractionOf, valueAt } from "../../src/game/plan-sliders.js";
 import {
   beginDescent,
   descentAt,
@@ -13,6 +14,59 @@ import {
 } from "../../src/game/timed.js";
 
 const directory = process.env.KUBB_DEVELOPMENT_ENGINE;
+test(
+  "development drill SPIN reaches the launch through the slider and timed taps",
+  { skip: !directory },
+  async () => {
+    const sources = JSON.parse(
+      await readFile(join(directory, "sources.json"), "utf8"),
+    );
+    const e = await Engine.create({ sources });
+    try {
+      // Same slider positions as Apple's TimedThrowTests.developmentDrillSpin.
+      for (const [position, rate] of [
+        [0, 0],
+        [0.125, 3.125],
+        [0.25, 6.25],
+        [0.5, 12.5],
+        [1, 25],
+        [1.5, 36],
+        [2, 47],
+        [3, 69],
+      ]) {
+        for (const sign of position === 0 ? [1] : [-1, 1]) {
+          e.newPractice({ scene: "day", surface: "grass" });
+          e.setDrill(true);
+          const { aim } = e.aim();
+          assert.equal(aim.projectile, "kubb");
+          const c = controlOf(aim.controls, "side", true);
+          const taps = position * sign;
+          e.setSpin(valueAt(c, fractionOf(c, taps)));
+          const { dial, aim: adjusted } = e.view();
+          assert.ok(Math.abs(adjusted.controls.spin.value - taps) < 1e-9);
+          const stroke = beginDescent(0, "standard");
+          const power = descentAt((dial.powerLo + dial.powerHi) / 2, stroke);
+          powerTap(stroke, power, dial);
+          const mark = (dial.releaseLo + dial.releaseHi) / 2;
+          const time = power + (stroke.back + mark) / stroke.sweep;
+          const shot = timedRelease(stroke, time);
+          assert.equal(shot.why, undefined);
+          const { action } = e.frame({ touch: timedSamples(shot, dial) });
+          assert.equal(action.input, "touch");
+          assert.equal(action.how, "drill");
+          assert.equal(action.verdicts.powerV, 0);
+          assert.equal(action.verdicts.releaseV, 0);
+          assert.ok(Math.abs(action.plan.spin - taps) < 1e-9);
+          assert.ok(Math.abs(action.launch.spin - sign * rate) < 1e-9);
+          assert.equal(action.launch.wobble, 0);
+        }
+      }
+    } finally {
+      e.lua.global.close();
+    }
+  },
+);
+
 test(
   "offline field practice uses the active engine and a real timed throw",
   {
