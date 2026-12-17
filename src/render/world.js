@@ -2109,6 +2109,7 @@ function drawSolids(
         ctx.stroke();
       }
     }
+    return boundary ?? P.S;
   };
   // a glossy floor (the Techno grid) mirrors what stands on it, faintly
   if (reflect > 0) drawReflections(ctx, cam, k, B, shown, drawPiece, reflect);
@@ -2120,9 +2121,10 @@ function drawSolids(
     if (u > 0 && s.item.kind === "kubb") {
       // Several body widths can pass between frames at 4X. Blur only the
       // faces inside the opaque kubb at its current position.
-      drawPiece(s, projs[i]);
+      const boundary = drawPiece(s, projs[i]);
+      if (!boundary) continue;
       ctx.save();
-      boxOutline(ctx, projs[i].S);
+      boxOutline(ctx, boundary);
       ctx.clip();
       ctx.globalAlpha = lk?.spinOpaque ? 1 : tune.spinFaceAlpha * u;
       drawSpin(cam, s, drawPiece);
