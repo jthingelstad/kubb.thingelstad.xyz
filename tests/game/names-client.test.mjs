@@ -277,17 +277,12 @@ browserTest(
   },
 );
 
-// A known gap, open since engine 3.0 and hidden until 3.2 because this test was pinned
-// to engine 1.13: since 3.0 the engine's names.check({ snap }) takes any name of a typed
-// name's shape ("Riverside"), so a host can forge a start whose snapshot alone holds a
-// typed name no member carries, and the other page shows it. The fix is the client's
-// (src/net/pitch.js snapAllowed: a typed name in the snapshot must be a member's or a
-// player's), then the iPhone's; until it lands this runs as a todo.
+// Since engine 3.0 names.check({ snap }) takes any name of a typed name's shape
+// ("Riverside"), so a typed name in a start's snapshot must also be one of the header's
+// players, which the pitch server checked (src/net/pitch.js snapAllowed). Open from 3.0
+// until web 3.2.1; it was hidden while this test was pinned to engine 1.13.
 browserTest(
   "a start whose names the server cannot read but whose snapshot holds a typed one is not shown",
-  {
-    todo: "a forged typed name in a start's snapshot is shown on 3.x (snapAllowed)",
-  },
   async () => {
     const code = makePitchCode();
     const host = await join(code, "Happy Hazel");
