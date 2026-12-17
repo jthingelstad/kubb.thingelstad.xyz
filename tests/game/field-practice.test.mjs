@@ -26,6 +26,15 @@ test(
     const replay = await Engine.create({ sources });
     try {
       assert.ok(e.geometry.kubb.outline.length > 16);
+      const { crownProfile, crownTip, crownGroove, w } = e.geometry.king;
+      const cuts = crownProfile.filter(([, cut]) => cut === 1);
+      assert.equal(cuts.length, 2);
+      assert.ok(
+        Math.abs((cuts[1][0] - cuts[0][0]) * w - 2 * crownGroove) < 1e-9,
+      );
+      const center = crownProfile.filter(([u, c]) => !c && u > 0.3 && u < 0.7);
+      assert.equal(center.length, 2);
+      assert.ok(Math.abs((center[1][0] - center[0][0]) * w - crownTip) < 1e-9);
       e.sliceMs = 0; // Only the first step fits in the release frame.
       e.newPractice({ surface: "grass" });
       function verifyReplay(action) {
@@ -70,7 +79,10 @@ test(
         assert.equal(action.launch.tumble, 0);
         assert.equal(action.launch.tip, Math.PI / 2);
         assert.equal(recording.result.hit, "k1");
-        assert.equal(recording.result.down, 5);
+        // Current meter center at 250 g. The older fixed input in the
+        // engine suite is slightly faster and still clears all five.
+        assert.equal(recording.result.down, 4);
+        assert.deepEqual(recording.result.toppled, ["k2", "k3", "k4", "k5"]);
         e.call("reset");
       }
       // Keep a deliberate 15 mm offset through a change of stance and ARC.
