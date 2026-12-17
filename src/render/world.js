@@ -1519,11 +1519,27 @@ function drawKing(ctx, cam, kx, s, P, set, paint = DAY_PAINT, lt = DAYLIGHT) {
       fb = pt(R.floor, b);
     const ta = corner(a + 4),
       tb = corner(b + 4);
+    const A = fromRing ? pt(fromRing, a) : corner(a),
+      B = fromRing ? pt(fromRing, b) : corner(b);
+    const profile = s.profile?.crownProfile;
+    if (profile) {
+      // The engine supplies both the flat tips and the valleys, in order
+      // across a face. Follow that outline back from B to A on every wall.
+      const pts = [A, B];
+      for (let i = profile.length - 1; i >= 0; --i) {
+        const [u, cut] = profile[i];
+        const x = ta[0] + (tb[0] - ta[0]) * u;
+        const y = ta[1] + (tb[1] - ta[1]) * u;
+        pts.push([
+          x + (fa[0] + (fb[0] - fa[0]) * u - x) * cut,
+          y + (fa[1] + (fb[1] - fa[1]) * u - y) * cut,
+        ]);
+      }
+      return pts;
+    }
     const v1 = [fa[0] + (fb[0] - fa[0]) * 0.25, fa[1] + (fb[1] - fa[1]) * 0.25];
     const v2 = [fa[0] + (fb[0] - fa[0]) * 0.75, fa[1] + (fb[1] - fa[1]) * 0.75];
     const p = [(ta[0] + tb[0]) / 2, (ta[1] + tb[1]) / 2];
-    const A = fromRing ? pt(fromRing, a) : corner(a),
-      B = fromRing ? pt(fromRing, b) : corner(b);
     return [A, B, tb, v2, p, v1, ta];
   };
   const path = (pts) => {
