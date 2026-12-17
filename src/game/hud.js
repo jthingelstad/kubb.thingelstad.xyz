@@ -105,6 +105,13 @@ export function verdictSpeech(flag, vs, rest = null) {
   return parts.join(" ");
 }
 
+// Where a throw came to rest, as the engine says it ("50 CM AWAY", the throw to go's
+// "Mighty Maple 1.06 m · Computer 1.33 m"), with each number held to its unit, so a
+// line that wraps never leaves an "m" alone on the next line.
+export function restWords(text) {
+  return String(text || "").replace(/(\d) (c?m)\b/gi, "$1\u00a0$2");
+}
+
 // The rail's counts in plain words. The engine's rail is the Playdate's
 // (session.lua aimView): "FIELD 2", "BASE 5", "KING", and a drilled kubb's
 // "2.3 M" (how far out the circle is). A new player read "BASE 5" as a level or a score; it is how many
@@ -531,7 +538,7 @@ export class Hud {
 
     const [flag, verdicts, rest] = this.center.children;
     this.text(flag, st.flag || "");
-    this.text(rest, st.restText || "");
+    this.text(rest, restWords(st.restText));
     const chips = verdictChips(st.verdicts);
     const vtext = chips.map((c) => (c.off ? "!" : "") + c.text).join("|");
     if (this.cache.get(verdicts) !== vtext) {
