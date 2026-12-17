@@ -919,6 +919,10 @@ export class Game {
   blindStep() {
     const n = this.need;
     if (this.mode !== "match" || n?.kind !== "togo" || !n.blind) return false;
+    // a replay drives the Game (src/replay/player.js) and nobody acts in it: the batons
+    // this browser sealed in the live match are not its to apply (the engine refuses
+    // every action of a replay)
+    if (this.driver) return false;
     if (!this.blindKept?.size) return false;
     const committed = n.blind.committed || {};
     const thrown = n.thrown || {};
