@@ -20,9 +20,9 @@ import {
   SCENES,
 } from "../../src/render/scenes.js";
 
-// Re-pinned for web 3.1.5: stakes never thinner than 1.5 screen px (not 3 frame px).
+// Re-pinned for the four valid corners of the King's recessed crown floor.
 const PINNED =
-  "cf0d00509f3cd13de7e990a68130ac7b2b215b8dc9b5dc11de1ee8c5e6d9bb8e";
+  "ac891f8521ce829d5471ccf2b18ba520a563cd015d2b03b07be7b8aee911ec8d";
 
 // A context that writes every call and every property set as a line.
 function recorder() {

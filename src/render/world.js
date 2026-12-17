@@ -1569,13 +1569,8 @@ function drawKing(ctx, cam, kx, s, P, set, paint = DAY_PAINT, lt = DAYLIGHT) {
       ctx.lineWidth = ow * 0.55;
       ctx.stroke();
     }
-    const F = FACES[5];
-    const fl = [
-      pt(R.floor, F[0]),
-      pt(R.floor, F[1]),
-      pt(R.floor, F[2] - 4),
-      pt(R.floor, F[3] - 4),
-    ];
+    // Each ring uses the four base indices, including the crown floor.
+    const fl = FACES[4].slice(0, 4).map((i) => pt(R.floor, i));
     ctx.fillStyle = crown ? shaded(crown) : WOOD.endShade;
     path(fl);
     ctx.fill();
