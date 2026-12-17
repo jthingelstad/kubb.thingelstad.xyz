@@ -52,6 +52,21 @@ const CONNECT = [
 const CSP = contentSecurityPolicy(CONNECT);
 // /e/<code> is the one route any site may frame, as on the distribution.
 const EMBED_CSP = embedSecurityPolicy(CONNECT);
+// Additional policy for an offline build. The browser enforces both, including
+// on worker scripts. No analytics, embeds, sign-in or other local servers.
+const OFFLINE_CSP = [
+  CSP,
+  [
+    "default-src 'self'",
+    "connect-src 'self'",
+    "script-src 'self' 'wasm-unsafe-eval'",
+    "style-src 'self' 'unsafe-inline'",
+    "img-src 'self' data: blob:",
+    "media-src 'self' data: blob:",
+    "worker-src 'self' blob:",
+    "form-action 'none'",
+  ].join("; "),
+];
 
 // page(html, { uri, url }): a test's stand-in for the pages function, which
 // writes a pitch's preview and state into /p/ and /e/ (backend/pages).
@@ -60,10 +75,30 @@ export async function startPreview({
   root = "dist",
   page = null,
   api = null,
+  // Local engine candidates use the game's solo route and no other origin.
+  offlineHome = null,
 } = {}) {
+  if (offlineHome && api)
+    throw Error("An offline preview cannot forward API requests");
   const handler = await loadViewerRequest();
   const server = http.createServer(async (req, res) => {
     const url = new URL(req.url, "http://127.0.0.1");
+    if (offlineHome) {
+      // Local pages support test server overrides. Do not carry them into the candidate.
+      if (url.searchParams.has("api") || url.searchParams.has("pitchserver")) {
+        res.writeHead(400).end("This preview is offline.");
+        return;
+      }
+      if (url.pathname === "/") {
+        res
+          .writeHead(302, {
+            location: offlineHome,
+            "cache-control": "no-store",
+          })
+          .end();
+        return;
+      }
+    }
     if (api && url.pathname.startsWith("/api/")) return proxy(req, res, api);
     const embed = /^\/e\//.test(url.pathname);
     const result = handler({ request: cloudfrontRequest(url) });
@@ -78,7 +113,11 @@ export async function startPreview({
     const key = path.normalize(result.uri).replace(/^[/\\]+/, "");
     const file = path.join(root, key);
     const headers = {
-      "content-security-policy": embed ? EMBED_CSP : CSP,
+      "content-security-policy": offlineHome
+        ? OFFLINE_CSP
+        : embed
+          ? EMBED_CSP
+          : CSP,
       "x-content-type-options": "nosniff",
       "referrer-policy": "strict-origin-when-cross-origin",
       ...(embed ? {} : { "x-frame-options": "DENY" }),
