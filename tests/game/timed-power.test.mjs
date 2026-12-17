@@ -134,6 +134,35 @@ test("POWER offers RELEASE only when the selected engine can arm the throw", asy
   }
 });
 
+test("a valid tap uses the dial's last safe tick only for emitted samples", () => {
+  const stroke = beginDescent(0);
+  powerTap(stroke, 1);
+  const game = Object.create(Game.prototype);
+  const limit = 179.98;
+  for (const dial of [{}, { timedStopMax: limit }]) {
+    game.out = { dial };
+    for (const stop of [165, 179.9996, 180, 180.001]) {
+      game.touchSamples = [];
+      const t = stroke.swingAt + (stroke.back + stop) / stroke.sweep;
+      const release = timedRelease(stroke, t);
+      game.timedTap(stroke, t);
+      if (stop > timedTune.cap) {
+        assert.equal(game.timedLast.words, "TOO LATE");
+        assert.deepEqual(game.touchSamples, []);
+        continue;
+      }
+      near(game.timedLast.stop, stop, "tap for feedback");
+      assert.deepEqual(
+        game.touchSamples,
+        timedSamples({
+          back: stroke.back,
+          stop: Math.min(release.stop, dial.timedStopMax ?? Infinity),
+        }),
+      );
+    }
+  }
+});
+
 test("the tap makes the same touch samples as a pull of that depth", () => {
   for (const back of [minBack, 64, 99.4, 126.9, 150, maxBack - 1e-6]) {
     const tapped = beginDescent(0);

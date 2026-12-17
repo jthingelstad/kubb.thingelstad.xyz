@@ -391,10 +391,12 @@ backswing error and the stripes could not be hit (Jamie: "way too fast"), so 3.1
 on 90°/s. Where an untapped
 swing is let down ("TOO LATE"). The next tap is POWER (`powerTap`): its depth is
 the backswing, exactly what a pull to that depth was, and the forward swing starts from it
-at the throw's tempo (400°/s; Easy's slower, below), so the release tap and everything after it (`timedRelease`,
-`timedSamples`) is the pull's, byte for byte: the engine and the live check are unchanged
-and no golden hash moves (`tests/game/timed-power.test.mjs`). POWER reads the active engine's
+at the throw's tempo (400°/s; Easy's slower, below). POWER reads the active engine's
 `dial.deadDeg` (currently 30°). A shallower tap shows TOO EARLY before RELEASE.
+RELEASE uses the tap time for feedback and accepts through 180°. When the engine
+supplies `dial.timedStopMax`, `timedSamples` caps the emitted stroke at that last
+safe tick so a legal tap cannot round onto a sky penalty. Older engines keep the
+original samples (`tests/game/timed-power.test.mjs`).
 The shared pull fixtures keep their historical `minBack`. Space is pressed three
 times, and so is the button.
 After a let-down (TOO LATE or TOO EARLY) THROW waits half a second (`timedTune.rearm`,

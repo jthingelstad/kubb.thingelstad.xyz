@@ -167,7 +167,7 @@ export function timedOff(stroke, stop, plan) {
 // The touch samples for session/touch.lua (y in short edges, + behind; t in s): down
 // at the origin, wound back to the pull and held a moment, then a steady forward
 // stroke at flickDps to the release angle, lifted there.
-export function timedSamples({ back, stop }) {
+export function timedSamples({ back, stop }, dial) {
   const { flickDps, hz } = timedTune;
   const deg = 600; // session/touch.lua: one short edge is 600 arm degrees
   const out = [
@@ -177,7 +177,12 @@ export function timedSamples({ back, stop }) {
     { x: 0, y: back / deg, t: 0.3 },
     { x: 0, y: back / deg, t: 0.4 },
   ];
-  const travel = back + stop;
+  // An accepted tap at the cap can round onto the engine's sky penalty.
+  // Keep the tap time for feedback and limit only the emitted stroke.
+  const limit = dial?.timedStopMax;
+  const travel =
+    back +
+    (limit != null && stop <= timedTune.cap ? Math.min(stop, limit) : stop);
   const steps = Math.max(2, Math.ceil((travel / flickDps) * hz));
   for (let i = 1; i <= steps; i++) {
     const arm = -back + (travel * i) / steps;
