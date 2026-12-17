@@ -216,6 +216,7 @@ jobs:
       - run: npm run build && npm run validate:site
         env:
           KUBB_PRODUCTION: "true"
+          ANDROID_CERT_SHA256: ${{ vars.ANDROID_CERT_SHA256 }}
           APPLE_TEAM_ID: ${{ vars.APPLE_TEAM_ID }}
       - uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd # v6.3.0
         with:

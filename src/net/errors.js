@@ -77,8 +77,19 @@ export const ERROR_BROWSERS = Object.freeze([
 // Apple apps on iPhone and iPad, Apple TV and Vision Pro (backend/api/API.md "An error
 // report from an app"). An app sends no `browser`, `installed` or `commit`; it may send
 // its `build`, the CFBundleVersion number.
-export const ERROR_CLIENTS = Object.freeze(["web", "ios", "tvos", "visionos"]);
-export const APP_CLIENTS = Object.freeze(["ios", "tvos", "visionos"]);
+export const ERROR_CLIENTS = Object.freeze([
+  "web",
+  "ios",
+  "tvos",
+  "visionos",
+  "android",
+]);
+export const APP_CLIENTS = Object.freeze([
+  "ios",
+  "tvos",
+  "visionos",
+  "android",
+]);
 export const WEB_ONLY_FIELDS = Object.freeze([
   "browser",
   "installed",

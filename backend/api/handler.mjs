@@ -214,6 +214,7 @@ export function badgesFromEnv(env, { client, lambda } = {}) {
 
 // The push function's Watch a pitch (core.mjs `watch`) from the environment, or null
 // (off) without an accounts table. Apple pushes need the team and the topic too.
+import { fcmSender } from "./fcm.mjs";
 export function watchFromEnv(env, { client, read, transport } = {}) {
   if (!env.ACCOUNTS_TABLE) return null;
   const apns =
@@ -228,6 +229,7 @@ export function watchFromEnv(env, { client, read, transport } = {}) {
   return {
     store: dynamoAccountsStore({ client, table: env.ACCOUNTS_TABLE }),
     apns,
+    fcm: fcmSender({ keys: runtimeSecrets(env, read) }),
   };
 }
 

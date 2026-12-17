@@ -2111,3 +2111,19 @@ each running about ten minutes) that is about $0.40 a month if the memory counte
 the api uses (about 200 MB), and about $3.70 if it is the environment's whole 2 GB; CPU
 and requests add a few cents. The Lambda function cost a few cents. The first month's bill
 says which.
+
+## Android
+
+The Android app uses the primary session with the same email code and cookie as
+the iPhone. It sends `android` as its client and OS. A Play test build sends
+`x-throwing-wood-channel: play-beta`. The API and pitch server accept this channel
+for the beta bonus. The Tester badge keeps the earliest qualifying date in its
+existing row across both stores. Requests from browsers cannot set this channel.
+
+For followed pitch alerts, PUT and DELETE on `account/device` carry
+`{ platform: "android", token }`. Preserve the FCM registration's case. Android
+and Apple device keys have separate namespaces. The push function sends a data
+message with `pitch` and `text` using FCM HTTP v1. Only an explicit UNREGISTERED
+response retires a device. Follow rules, the hourly limit and leave behavior are
+unchanged. Production delivery needs the Firebase service account object in
+`FCM_SERVICE_ACCOUNT` in the existing runtime configuration. Never commit it.

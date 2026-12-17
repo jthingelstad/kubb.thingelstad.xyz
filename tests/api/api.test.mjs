@@ -2404,12 +2404,13 @@ const APP_ERROR = {
 for (const kind of STORES)
   test(`${kind}: an app's error report is logged like the web's, its front its platform`, async () => {
     const h = harness(kind, {
-      limits: { ...LIMITS, errorsPerDay: 3, errorBytesPerDay: 1 << 20 },
+      limits: { ...LIMITS, errorsPerDay: 4, errorBytesPerDay: 1 << 20 },
     });
     const sent = [
       APP_ERROR,
       { ...APP_ERROR, client: "tvos", os: "tvos", mode: "solo" },
       { ...APP_ERROR, client: "visionos", os: "visionos", mode: "practice" },
+      { ...APP_ERROR, client: "android", os: "android", mode: "practice" },
     ];
     for (const r of sent) {
       const ok = await h.post("/report", { r });
@@ -2420,11 +2421,11 @@ for (const kind of STORES)
     const lines = clientErrors(h.logs);
     assert.deepEqual(
       lines.map((l) => l.front),
-      ["ios", "tvos", "visionos"],
+      ["ios", "tvos", "visionos", "android"],
     );
     assert.deepEqual(
       lines.map((l) => l.os),
-      ["ios", "tvos", "visionos"],
+      ["ios", "tvos", "visionos", "android"],
     );
     const [line] = lines;
     assert.equal(line.build, "565");
@@ -2451,13 +2452,13 @@ test("an app's error report: the web's privacy rules, and nothing only a browser
       status,
       JSON.stringify(r),
     );
-  for (const client of ["ios", "tvos", "visionos"]) {
+  for (const client of ["ios", "tvos", "visionos", "android"]) {
     await bad({ ...APP_ERROR, client, browser: "safari" });
     await bad({ ...APP_ERROR, client, installed: true });
     await bad({ ...APP_ERROR, client, commit: "16c1be7" });
   }
   await bad({ ...APP_ERROR, client: "ipados" });
-  await bad({ ...APP_ERROR, client: "android" });
+  await bad({ ...APP_ERROR, client: "unknown" });
   await bad({ ...APP_ERROR, build: 565 });
   await bad({ ...APP_ERROR, build: "565 (2.0.0)" });
   await bad({ ...APP_ERROR, build: "1234567" });

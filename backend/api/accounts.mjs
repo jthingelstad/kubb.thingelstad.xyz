@@ -69,7 +69,8 @@ export function buildChannel(req) {
   const said = channel.trim().toLowerCase();
   return CARD_CHANNELS.includes(said) ? said : null;
 }
-export const isBetaBuild = (req) => buildChannel(req) === "testflight";
+export const isBetaBuild = (req) =>
+  ["testflight", "play-beta"].includes(buildChannel(req));
 
 export const ACCOUNT_LIMITS = Object.freeze({
   bodyBytes: 4 * 1024, // a whole request body to an account route

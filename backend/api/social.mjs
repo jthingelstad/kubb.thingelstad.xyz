@@ -441,7 +441,7 @@ export function serverRecord(row, now, fadeMs, tag = null) {
 // An APNs device token: hex, as the device gives it (Apple says not to rely on its
 // length, which is 64 today).
 const TOKEN = /^[0-9a-f]{64,200}$/;
-const PLATFORMS = ["ios"];
+const PLATFORMS = ["ios", "android"];
 
 const fail = (code, message, status) => {
   throw new ApiError(code, message, status);
@@ -1646,6 +1646,14 @@ export function createSocial({
   // ---------- devices ----------
 
   const tokenOf = (msg) => {
+    if (msg.platform === "android") {
+      if (
+        typeof msg.token !== "string" ||
+        !/^[A-Za-z0-9_:-]{40,2048}$/.test(msg.token)
+      )
+        fail("bad-token", "Invalid device token.");
+      return msg.token;
+    }
     const t = typeof msg.token === "string" ? msg.token.toLowerCase() : "";
     if (!TOKEN.test(t)) fail("bad-token", "That is not a device token.");
     return t;
@@ -1656,10 +1664,13 @@ export function createSocial({
     await kit.within("change", kit.hash("acct", id), kit.changesPerHour);
     const token = tokenOf(msg);
     if (!PLATFORMS.includes(msg.platform))
-      fail("bad-platform", "Pushes go to iPhone and iPad.");
+      fail("bad-platform", "Unknown notification platform.");
     if (msg.sandbox !== undefined && typeof msg.sandbox !== "boolean")
       fail("bad-message", "`sandbox` must be true or false.");
-    const th = kit.hash("device", token);
+    const th = kit.hash(
+      "device",
+      msg.platform === "android" ? "android:" + token : token,
+    );
     // one account a device: a token another account had (signed out there, signed in
     // here) is that account's no longer
     const owner = await store.get(`device#${th}`, "acct");
@@ -1709,7 +1720,10 @@ export function createSocial({
 
   async function delDevice(req, msg) {
     const { id } = await kit.signedIn(req);
-    const th = kit.hash("device", tokenOf(msg));
+    const th = kit.hash(
+      "device",
+      (msg.platform === "android" ? "android:" : "") + tokenOf(msg),
+    );
     await store.del(`acct#${id}`, `device#${th}`);
     await dropOwner(th, id);
     return empty(204);
@@ -2479,6 +2493,7 @@ export function createSocial({
 export function createWatch({
   store,
   pitches = null,
+  fcm = null,
   apns = null, // apnsSender (accounts-services.mjs), or null: no pushes go
   limits = SOCIAL_LIMITS,
   now = Date.now,
@@ -2505,7 +2520,7 @@ export function createWatch({
       .sort((a, b) => a.at - b.at)
       .slice(0, limits.watchersPerJoin);
     const out = { watchers: watchers.length, pushed: 0, devices: 0, gone: 0 };
-    if (!watchers.length || !apns) return out;
+    if (!watchers.length || (!apns && !fcm)) return out;
     const on = new Set(accounts);
     const place = rows.find((r) => r.sk === "place") ?? null;
     let level = null;
@@ -2538,14 +2553,16 @@ export function createWatch({
       for (const d of devices) {
         let res;
         try {
-          res = await apns.send({
+          const sender = d.platform === "android" ? fcm : apns;
+          if (!sender) continue;
+          res = await sender.send({
             token: d.token,
             sandbox: d.sandbox === true,
             text,
             pitch,
           });
         } catch (error) {
-          failed("apns", error);
+          failed(d.platform === "android" ? "fcm" : "apns", error);
           continue;
         }
         if (res.ok) out.devices++;
@@ -2558,7 +2575,7 @@ export function createWatch({
         } else
           log({
             event: "error",
-            error: "apns",
+            error: d.platform === "android" ? "fcm" : "apns",
             status: res.status,
             reason: res.reason,
           });

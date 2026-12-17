@@ -493,6 +493,20 @@ for (const kind of ["memory", "dynamo"]) {
       1,
     );
 
+    const android = {
+      token: "Mixed:Case_" + "a".repeat(100),
+      platform: "android",
+    };
+    for (const method of ["PUT", "DELETE"])
+      assert.equal(
+        (
+          await s.call(method, "/account/device", {
+            cookie: a.cookie,
+            body: android,
+          })
+        ).status,
+        204,
+      );
     // devices
     const dev = (cookie, body, method = "PUT") =>
       s.call(method, "/account/device", { cookie, body });
@@ -501,7 +515,8 @@ for (const kind of ["memory", "dynamo"]) {
       "bad-token",
     );
     assert.equal(
-      (await dev(a.cookie, { token: TOKEN_A, platform: "android" })).json.error,
+      (await dev(a.cookie, { token: TOKEN_A, platform: "unsupported" })).json
+        .error,
       "bad-platform",
     );
     assert.equal(

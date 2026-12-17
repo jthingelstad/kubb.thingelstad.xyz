@@ -482,6 +482,8 @@ export function createBadges({
   // kept once per account; this function's warm instances skip the write after that
   const noted = new Set();
   async function noteChannel(id, channel) {
+    // Both native test tracks earn the existing Tester badge. Keep the first date across platforms.
+    if (channel === "play-beta") channel = "testflight";
     if (!ACCOUNT.test(id ?? "") || !CHANNELS.includes(channel)) return false;
     const key = `${id}#${channel}`;
     if (noted.has(key)) return false;

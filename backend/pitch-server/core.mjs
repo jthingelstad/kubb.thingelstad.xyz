@@ -2741,7 +2741,9 @@ function badgeFacts(st, who) {
       return id && st.members.has(id) ? id : null;
     });
     beta[side] = seatIds[side].map((id) => {
-      const on = !!id && st.members.get(id)?.card?.ch === "testflight";
+      const on =
+        !!id &&
+        ["testflight", "play-beta"].includes(st.members.get(id)?.card?.ch);
       if (on) anyBeta = true;
       return on;
     });

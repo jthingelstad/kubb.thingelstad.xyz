@@ -1831,3 +1831,8 @@ false`) take `hosts` from the `match` there. `log` is not stamped (it
     name, scene and host from the refusal's `pitch`, and joins again on
     the same socket with `pin` (a join past a few on one socket is `rate`: reconnect); the
     open games list's `pin: true` shows a lock and asks first.
+
+### Android beta cards
+
+A signed card with `ch: "play-beta"` gives its seat the same beta status as
+`testflight`. Neither channel changes the public member or action wire format.
