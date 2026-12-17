@@ -18,9 +18,13 @@ a pitch with a 2.0.0 iPhone on it plays 1.13 while a pitch of web tabs (or 2.1 i
 plays 2.1. Since web 1.75.0 the newest is 3.0 (app 3.0), with 2.1 live for the 2.1.2
 apps (TestFlight build 675) and 1.13 for the App Store's 2.0.
 
-Web 3.1.0 starts new games on 3.1 with low, hard throws up close. It keeps 3.0
-live for earlier TestFlight builds, together with 2.1 and 1.13. Each kept game
-and replay stays on its own engine.
+**Since web 3.2.0 the site carries engine 3.2 alone** (Jamie, 2026-12-17: "We are
+REMOVING SUPPORT FOR ALL OTHER ENGINES which will temporarily break online play"; the
+engine's docs/CLIENTS.md "3.2.0"). 3.1 was replaced with `--drop`, and 3.0, 2.1 and 1.13
+were retired and dropped at once, skipping the 28 days of replays: `older` is empty. A
+save, replay or pitch from any earlier engine says it was made on an older version, and
+an iPhone or Apple TV before 3.2.0 is told to update to play online (`onlinePlay`,
+docs/VERSIONS.md). The overlap rule below applies again from the next minor.
 
 - **Sync** a new minor with `--keep` (`npm run vendor:sync -- --tag vX.Y.0 --keep --repo
 ../kubb-engine`). The engine it replaces moves to `vendor/engines/<mm>/`, pinned in
@@ -35,7 +39,7 @@ and replay stays on its own engine.
   docs/CLIENT.md "Kid matches"; for 3.0, the pitch's fields: docs/MULTIPLAYER.md "Making
   a pitch"). A newest minor of 0 has no minor below it, so `tests/net/live-engines` uses
   the checkout's live older engine, and a match fixture played on the newest
-  (`tests/fixtures/solo-3.1-seed2.json`, by `tools/solo-match.mjs`) is written afresh.
+  (`tests/fixtures/solo-3.2-seed2.json`, by `tools/solo-match.mjs`) is written afresh.
 - **Live** means the page announces it on a pitch beside the newest (`Pitch.carries` is
   `engines.live()`: the newest and each live older engine, newest first), so the room's
   engine (`pitch.engineFor`, "Playing together") is the newest every player and the host

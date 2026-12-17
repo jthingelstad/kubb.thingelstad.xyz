@@ -1,8 +1,9 @@
-// Engine 0.16's drive as the web draws it (docs/SYSTEM.md "The drive"): at 1.5 m from a
-// group off the advantage line the default plan leaves the hand going down; the arc the
-// side view, the peek and the main view draw is the engine's own, falling from the
-// start; the baton does not turn end over end, so the spin drawing never ghosts it; and
-// the ARC plate's picture of a drive falls into the kubb.
+// The engine's close drive as the web draws it (docs/SYSTEM.md "The drive"): at 1 m from
+// a group off the advantage line the default plan leaves the hand going down (3.1 degrees
+// since engine 3.2, whose short hand holds the baton level through 1.1 m: its
+// docs/PIECES.md); the arc the side view, the peek and the main view draw is the engine's
+// own, falling from the start; the baton does not turn end over end, so the spin drawing
+// never ghosts it; and the ARC plate's picture of a drive falls into the kubb.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -46,30 +47,36 @@ function throwPlan(e, p) {
   return out;
 }
 
-test("the default at 1.5 m is a drive whose arc falls from the hand to the kubb's face", async () => {
-  const { aim } = await at(1.5);
+test("the default at 1 m is a drive whose arc falls from the hand to the kubb's face", async () => {
+  const { aim } = await at(1);
   const c = aim.controls.arc;
-  assert.ok(Math.abs(aim.plan.dist - 1.5) < 1e-9);
-  assert.ok(c.min < 1, `the floor ${c.min}`);
+  assert.ok(Math.abs(aim.plan.dist - 1) < 1e-9);
+  assert.ok(c.min < 3, `the floor ${c.min}`);
   assert.equal(c.knee, 15);
   assert.ok(aim.plan.release < c.knee, "under the knee");
   assert.ok(aim.plan.loft < 0, "leaves the hand going down");
+  assert.ok(
+    Math.abs(aim.plan.loft + 3.1) < 1e-9,
+    `3.1 degrees ${aim.plan.loft}`,
+  );
+  assert.equal(aim.plan.flatBaton, true, "a level baton");
   const arc = aim.arc.map((q) => [q.x, q.y, q.z]);
   assert.ok(arc.length > 10);
   for (let i = 1; i < arc.length; i++)
     assert.ok(arc[i][2] < arc[i - 1][2], `falls at point ${i}`);
   assert.ok(arc.at(-1)[2] > 0.05, "meets the kubb's face, not the ground");
   // the air part the views draw is the engine's points, cut short along the ground
-  // only: a falling arc keeps its fall
+  // only: a falling arc keeps its fall (0.63 m along the ground at 1 m, so the cut,
+  // tune.arcStopShort, leaves about a third of it)
   const air = arcInAir(arc);
-  assert.ok(air.length >= arc.length / 2);
+  assert.ok(air.length >= 5, `${air.length} points in the air`);
   assert.deepEqual(air.slice(0, 5), arc.slice(0, 5));
   for (let i = 1; i < air.length; i++) assert.ok(air[i][2] < air[i - 1][2]);
 });
 
-test("a close drive does not flip: no spin drawing through its flight, the baton upright at release", async () => {
+test("a close drive does not flip: no spin drawing through its flight, the baton level at release", async () => {
   for (const floor of [false, true]) {
-    const { e, aim } = await at(1.5);
+    const { e, aim } = await at(1);
     let p = aim.plan;
     if (floor) p = e.setArc(aim.controls.arc.min).aim.plan;
     const out = throwPlan(e, p);
@@ -91,17 +98,18 @@ test("a close drive does not flip: no spin drawing through its flight, the baton
         );
       prev = b;
     }
-    // its long axis within 25 degrees of upright as it leaves the hand
+    // its long axis within 25 degrees of level as it leaves the hand (engine 3.2's
+    // short hand: a level baton with zero turn through 1.1 m; it stood upright before)
     const az = 1 - 2 * (first.qx * first.qx + first.qy * first.qy);
     assert.ok(
-      (Math.acos(Math.min(1, az)) * 180) / Math.PI < 25,
-      `${floor ? "floor" : "default"}: upright at release`,
+      (Math.acos(Math.max(-1, Math.min(1, az))) * 180) / Math.PI > 65,
+      `${floor ? "floor" : "default"}: level at release`,
     );
   }
 });
 
 test("the ARC plate's picture of a drive falls into the kubb; a lob rises", async () => {
-  const { aim } = await at(1.5);
+  const { aim } = await at(1);
   const pic = platePicture("arc", aim);
   const m = /M6 (\d+) Q35 ([\d.-]+) 60 (\d+)/.exec(pic);
   assert.ok(m, pic);

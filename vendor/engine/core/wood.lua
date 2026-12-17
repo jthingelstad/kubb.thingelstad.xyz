@@ -95,8 +95,8 @@ end
 -- paint keeps its size on the faces and on the chamfers: { edges = { u at the start of
 -- side 0 .. 7, then 1 }, face = a face's width, chamfer = a chamfer's width (m),
 -- total = the way round (m) }. Even sides are faces, odd sides chamfers.
-function wood.layout(w, c)
-	local f, ch = w - 2 * c, c * sqrt(2)
+function wood.layout(w, c, round)
+	local f, ch = w - 2 * c, c * (round and pi/2 or sqrt(2))
 	local total = 4 * (f + ch)
 	local edges, u = { 0 }, 0
 	for i = 0, 7 do
@@ -205,7 +205,7 @@ end
 -- point, notch, point, notch, point (the web's drawn king: world.js drawKing, kingCrown
 -- 0.11). Drawn only: the engine plays the king as its flat-topped box, which the points
 -- still reach.
-wood.crownCut = 0.073 -- a third shallower than 1.13.6's 0.11 (Jamie, 2026-12-05: "a bit too pointy")
+wood.crownCut = tw.piece.kinds.king.crownCut -- a third shallower than 1.13.6's 0.11 (Jamie, 2026-12-05: "a bit too pointy")
 
 -- How far the crown is cut down at (x, y) on a king `w` across: each groove is a V
 -- whose bottom lies a quarter of the way in from a side, so across one side the cut is a
@@ -233,6 +233,45 @@ local function fan(m, corners, uv, ox, oy, oz, part)
 		local j = i % n + 1
 		face(m, { c, corners[i], corners[j] }, { cuv, uv[i], uv[j] }, ox, oy, oz, part)
 	end
+end
+
+-- Split a grid of crown facets along the groove intersections. Clip to
+-- the actual perimeter, which depends on the profile used by the session.
+local function crown(m,w,top,clip)
+	local a = w / 2
+	local xs = { -a, -w / 4, 0, w / 4, a }
+	for ix = 1, 4 do
+		for iy = 1, 4 do
+			local x0, x1, y0, y1 = xs[ix], xs[ix + 1], xs[iy], xs[iy + 1]
+			local mx, my = (x0 + x1) / 2, (y0 + y1) / 2
+			-- the diagonal that matches the true cut at the cell's middle
+			local diagA = (top(x0, y0) + top(x1, y1)) / 2
+			local tris
+			if abs(diagA - top(mx, my)) < 1e-12 then
+				tris = { { { x0, y0 }, { x1, y0 }, { x1, y1 } }, { { x0, y0 }, { x1, y1 }, { x0, y1 } } }
+			else
+				tris = { { { x0, y0 }, { x1, y0 }, { x0, y1 } }, { { x1, y0 }, { x1, y1 }, { x0, y1 } } }
+			end
+			for _, tri in ipairs(tris) do
+				local poly = clip(tri)
+				if #poly >= 3 then
+					local pts, uv = {}, {}
+					for k, q in ipairs(poly) do
+						pts[k] = { q[1], q[2], top(q[1], q[2]) }
+						uv[k] = { q[1] / w + 0.5, q[2] / w + 0.5 }
+					end
+					-- the facet's own normal, turned up
+					local A, B, C = pts[1], pts[2], pts[3]
+					local ux, uy, uz = B[1] - A[1], B[2] - A[2], B[3] - A[3]
+					local vx, vy, vz = C[1] - A[1], C[2] - A[2], C[3] - A[3]
+					local nx, ny, nz = uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx
+					if nz < 0 then nx, ny, nz = -nx, -ny, -nz end
+					if #pts > 3 then fan(m, pts, uv, nx, ny, nz, 1) else face(m, pts, uv, nx, ny, nz, 1) end
+				end
+			end
+		end
+	end
+	return m
 end
 
 -- The king: wood.block's octagon and eased foot, its top carved into the crown (no ease
@@ -288,10 +327,7 @@ function wood.king(w, h, bevel)
 	local fuv = {}
 	for i, p in ipairs(footRing) do fuv[i] = { p[1] / w + 0.5, p[2] / w + 0.5 } end
 	fan(m, footRing, fuv, 0, 0, -1, 2)
-	-- the carved top: a 4 by 4 grid (the grooves' bottoms and the middle), each cell two
-	-- flat triangles split where the two ways' cuts are equal, clipped to the octagon
-	local xs = { -a, -w / 4, 0, w / 4, a }
-	local lim = 2 * a - c
+local lim = 2 * a - c
 	local function clip(poly)
 		-- keep |x| + |y| <= 2a - c (the four chamfers)
 		for _, sx in ipairs { 1, -1 } do
@@ -312,38 +348,177 @@ function wood.king(w, h, bevel)
 		end
 		return poly
 	end
-	for ix = 1, 4 do
-		for iy = 1, 4 do
-			local x0, x1, y0, y1 = xs[ix], xs[ix + 1], xs[iy], xs[iy + 1]
-			local mx, my = (x0 + x1) / 2, (y0 + y1) / 2
-			-- the diagonal that matches the true cut at the cell's middle
-			local diagA = (top(x0, y0) + top(x1, y1)) / 2
-			local tris
-			if abs(diagA - top(mx, my)) < 1e-12 then
-				tris = { { { x0, y0 }, { x1, y0 }, { x1, y1 } }, { { x0, y0 }, { x1, y1 }, { x0, y1 } } }
-			else
-				tris = { { { x0, y0 }, { x1, y0 }, { x0, y1 } }, { { x1, y0 }, { x1, y1 }, { x0, y1 } } }
-			end
-			for _, tri in ipairs(tris) do
-				local poly = clip(tri)
-				if #poly >= 3 then
-					local pts, uv = {}, {}
-					for k, q in ipairs(poly) do
-						pts[k] = { q[1], q[2], top(q[1], q[2]) }
-						uv[k] = { q[1] / w + 0.5, q[2] / w + 0.5 }
-					end
-					-- the facet's own normal, turned up
-					local A, B, C = pts[1], pts[2], pts[3]
-					local ux, uy, uz = B[1] - A[1], B[2] - A[2], B[3] - A[3]
-					local vx, vy, vz = C[1] - A[1], C[2] - A[2], C[3] - A[3]
-					local nx, ny, nz = uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx
-					if nz < 0 then nx, ny, nz = -nx, -ny, -nz end
-					if #pts > 3 then fan(m, pts, uv, nx, ny, nz, 1) else face(m, pts, uv, nx, ny, nz, 1) end
+	return crown(m,w,top,clip)
+end
+
+-- Join successive sections of each tooth. At the groove bottoms the
+-- nine sections share edges. Above them the exposed faces are the actual
+-- saw cuts. Only the four outside corners have a rounded quadrant.
+local function cutTop(m,b,L,p)
+	local n,w,h = tw.piece.segments,2*b.hx,2*b.hz
+	local tangent = b.hx-b.sideRadius
+	local function uv(q) return {q[1]/w+0.5,q[2]/w+0.5} end
+	local function section(ix,iy,row,ring)
+		local pts = {}
+		for q=0,3 do
+			local right,back = q==0 or q==3,q<2
+			local x,y = right and ix+1 or ix,back and iy+1 or iy
+			if (x==1 or x==6) and (y==1 or y==6) then
+				for i=0,n do
+					local r = ring[q*(n+1)+i+1]
+					pts[#pts+1] = {r[1],r[2],row.z,q,i}
 				end
+			else
+				pts[#pts+1] = {row[x],row[y],row.z,q,n}
 			end
+		end
+		return pts
+	end
+	local function join(a,b,c,d)
+		local ux,uy = b[1]-a[1],b[2]-a[2]
+		local vx,vy,vz = d[1]-a[1],d[2]-a[2],d[3]-a[3]
+		local nx,ny,nz = uy*vz,-ux*vz,ux*vy-uy*vx
+		local q,i = a[4],a[5]
+		local u,v
+		if i<n then
+			local f = 2*q+2
+			local du = (L.edges[f+1]-L.edges[f])/n
+			u,v = L.edges[f]+i*du,L.edges[f]+(i+1)*du
+		elseif math.abs(a[1])>=tangent and ux==0 or math.abs(a[2])>=tangent and uy==0 then
+			local first = L.edges[1+2*((q+1)%4)]
+			local x,y = normalize(ux,uy,0)
+			u,v = first+(tangent+x*a[1]+y*a[2])/L.total,first+(tangent+x*b[1]+y*b[2])/L.total
+		end
+		if u then
+			local lo,hi = a[3]/h+0.5,d[3]/h+0.5
+			face(m,{a,b,c,d},{{u,lo},{v,lo},{v,hi},{u,hi}},nx,ny,nz,0)
+		else
+			face(m,{a,b,c,d},{uv(a),uv(b),uv(c),uv(d)},nx,ny,nz,1)
+		end
+	end
+	local rings = {}
+	for i,row in ipairs(p.rows) do rings[i] = tw.piece.ring(b,b.hx-row[6]) end
+	for ix=1,5,2 do
+		for iy=1,5,2 do
+			local prev
+			for i,row in ipairs(p.rows) do
+				local pts = section(ix,iy,row,rings[i])
+				if prev then
+					for j,a in ipairs(prev) do
+						local k = j%#prev+1
+						join(a,prev[k],pts[k],pts[j])
+					end
+				end
+				prev = pts
+			end
+			local cap = {}
+			for i,q in ipairs(prev) do cap[i]=uv(q) end
+			face(m,prev,cap,0,0,1,1)
 		end
 	end
 	return m
+end
+
+-- The same inset curve as contact, with a quarter-circle return at
+-- each end. Keep the earlier uncut contact top for the control only.
+local function roundedBlock(b, carved, profile)
+	local m, e, h, w = newMesh(), b.endRadius, b.hz, 2*b.hx
+	local ring, n = tw.piece.ring(b,0), tw.piece.segments
+	table.insert(ring,1,table.remove(ring))
+	local L = wood.layout(w,b.sideRadius,true)
+	local function top(x,y) return h - crownDepth(x,y,w,2*h*b.crownCut) end
+	local function levels(sign)
+		local rows = {}
+		for step = 0, 4 do
+			local a = pi*step/8
+			local z, inset = sign*(h-e+e*sin(a)), e*(1-cos(a))
+			local row = {}
+			for i,q in ipairs(ring) do row[i] = { q[1]-inset*q[3], q[2]-inset*q[4], z } end
+			rows[step+1] = row
+		end
+		return rows
+	end
+	local bottom, upper = levels(-1), levels(1)
+	local function side(a,b,c,d,u,v,ox,oy,oz)
+		face(m,{a,b,c,d},{{u,(a[3]+h)/(2*h)},{v,(b[3]+h)/(2*h)},
+			{v,(c[3]+h)/(2*h)},{u,(d[3]+h)/(2*h)}},ox,oy,oz,0)
+	end
+	local function cap(row,sign)
+		local uv = {}
+		for i,q in ipairs(row) do uv[i] = { q[1]/w+0.5, q[2]/w+0.5 } end
+		face(m,row,uv,0,0,sign,sign == 1 and 1 or 2)
+	end
+	for i,p in ipairs(ring) do
+		local j = i % #ring + 1
+		local q = ring[j]
+		local normalX,normalY = normalize(p[3]+q[3],p[4]+q[4],0)
+		local f, k = 1+2*((i-1)//(n+1)), (i-1)%(n+1)
+		local u, v = L.edges[f], L.edges[f+1]
+		if k>0 then
+			local step = (L.edges[f+2]-v)/n
+			u,v = v+(k-1)*step, v+k*step
+		end
+		for step=1,4 do
+			local a = pi*(step-0.5)/8
+			for sign=-1,carved and -1 or 1,2 do
+				local rows = sign == 1 and upper or bottom
+				local from,to = rows[step],rows[step+1]
+				side(from[i],from[j],to[j],to[i],u,v,normalX*cos(a),normalY*cos(a),sign*sin(a))
+			end
+		end
+		if not carved then
+			side(bottom[1][i],bottom[1][j],upper[1][j],upper[1][i],u,v,normalX,normalY,0)
+		elseif profile then
+			local points,uv = {bottom[1][i],bottom[1][j]}, {{u,e/(2*h)},{v,e/(2*h)}}
+			local t = 0.5-profile.groove/(w-2*b.sideRadius)
+			for _,s in ipairs(k==0 and {1,1-t,t,0} or {1,0}) do
+				points[#points+1] = {p[1]+s*(q[1]-p[1]),p[2]+s*(q[2]-p[2]),profile.base}
+				uv[#uv+1] = {u+s*(v-u),(profile.base+h)/(2*h)}
+			end
+			face(m,points,uv,normalX,normalY,0,0)
+		else
+			-- The four straight sides cross three crown break points.
+			local stops = {0,1}
+			if k == 0 then
+				local t = (b.hx-b.sideRadius-w/4)/(w-2*b.sideRadius)
+				stops = {0,t,0.5,1-t,1}
+			end
+			-- Fan from the first base corner. Only split the upper edge so
+			-- the bottom edge still matches the continuous return below it.
+			local points,uv = {bottom[1][i],bottom[1][j]}, {{u,e/(2*h)},{v,e/(2*h)}}
+			for j=#stops,1,-1 do
+				local t = stops[j]
+				local x,y = p[1]+t*(q[1]-p[1]),p[2]+t*(q[2]-p[2])
+				local z = top(x,y)
+				points[#points+1] = {x,y,z}
+				uv[#uv+1] = {u+t*(v-u),(z+h)/(2*h)}
+			end
+			face(m,points,uv,normalX,normalY,0,0)
+		end
+	end
+	cap(bottom[5],-1)
+	if not carved then cap(upper[5],1); return m end
+	if profile then return cutTop(m,b,L,profile) end
+	return crown(m,w,top,function(poly)
+		for i,r in ipairs(ring) do
+			local s = ring[i%#ring+1]
+			local nx,ny = normalize(s[2]-r[2],r[1]-s[1],0)
+			local out = {}
+			for j,a in ipairs(poly) do
+				local b = poly[j%#poly+1]
+				local da = nx*(a[1]-r[1])+ny*(a[2]-r[2])
+				local db = nx*(b[1]-r[1])+ny*(b[2]-r[2])
+				if da <= 1e-12 then out[#out+1] = a end
+				if (da < -1e-12 and db > 1e-12) or (db < -1e-12 and da > 1e-12) then
+					local t = da/(da-db)
+					out[#out+1] = {a[1]+t*(b[1]-a[1]),a[2]+t*(b[2]-a[2])}
+				end
+			end
+			poly = out
+			if #poly < 3 then break end
+		end
+		return poly
+	end)
 end
 
 -- The painted kubb sets (the web's src/render/palette.js SETS, the reference): only the
@@ -389,7 +564,7 @@ wood.night = { kubb = 0x5ff0d2, king = 0xffcf5c, baton = 0xc8d2da, crown = 0xfff
 wood.ringAt = { 0.004, 0.03 }
 wood.ring = 0.006
 -- A stake's eased rim (m), top and foot (1.13.8).
-wood.stakeRim = 0.002
+wood.stakeRim = tw.piece.kinds.stake.rim
 
 local function rect(list, u0, u1, v0, v1, rgb)
 	list[#list + 1] = { max(u0, 0), min(u1, 1), max(v0, 0), min(v1, 1), rgb }
@@ -402,9 +577,9 @@ local function wrapRect(list, u0, u1, v0, v1, rgb)
 	rect(list, u0, u1, v0, v1, rgb)
 end
 
-local function block(king, set, look, team, w, h, bevel)
-	local c = cut(w, bevel)
-	local L = wood.layout(w, c)
+local function block(king, set, look, team, w, h, bevel, radius)
+	local c = radius or cut(w, bevel)
+	local L = wood.layout(w, c, radius)
 	local light, roughness, body, crown = "lit", 0.72, wood.WOOD, wood.CROWN
 	local edge, bands = nil, {}
 	if look == "night" then
@@ -490,21 +665,24 @@ end
 function wood.paint(kind, set, look, team, size)
 	if kind == "stake" then return stake(look) end
 	if kind == "baton" then return baton(look, size.length) end
-	return block(kind == "king", set, look, team, size.w, size.h, size.bevel)
+	return block(kind == "king", set, look, team, size.w, size.h, size.bevel, size.sideRadius)
 end
 
 -- The pieces as the engine plays them now (core/body's kinds and its tune: the bevel
 -- and the baton's rim where the tune turns them on).
 function wood.size(kind)
 	if kind == "stake" then
-		-- what stands above the ground: world.tune's height, core/pitch's 3/4 inch radius
-		return { length = tw.world and tw.world.tune.stakeHeight or 0.15, r = tw.pitch.stakeRadius, rim = wood.stakeRim }
+		-- what stands above the ground: world.tune's height, core/pitch's post radius
+		return { length = tw.world and tw.world.tune.stakeHeight or tw.piece.kinds.stake.length, r = tw.pitch.stakeRadius, rim = wood.stakeRim }
 	end
 	local k = tw.body.kinds[kind]
 	assert(k, "no model for " .. tostring(kind))
 	local t = tw.body.tune
 	if kind == "baton" then
 		return { length = k.length, r = k.r, rim = t.batonEnd > 0 and t.batonRim or k.r }
+	end
+	if t.rounded > 0 then
+		return { w = 2*k.hx, h = 2*k.hz, bevel = 0, sideRadius = k.sideRadius, endRadius = k.endRadius }
 	end
 	return { w = 2 * k.hx, h = 2 * k.hz, bevel = t.bevel > 0 and t.bevelSize or 0 }
 end
@@ -515,12 +693,84 @@ function wood.piece(kind, set, look, team)
 	local mesh
 	if kind == "baton" or kind == "stake" then
 		mesh = wood.baton(size.length, size.r, size.rim, kind == "stake" and 16 or nil)
+	elseif size.sideRadius then
+		local k = tw.body.kinds[kind]
+		mesh = roundedBlock(k,kind=="king",k.crownCut and tw.body.tune.crown>0 and tw.piece.crown(k))
 	elseif kind == "king" then
 		mesh = wood.king(size.w, size.h, size.bevel)
 	else
 		mesh = wood.block(size.w, size.h, size.bevel)
 	end
 	return { kind = kind, size = size, mesh = mesh, paint = wood.paint(kind, set, look, team, size) }
+end
+
+-- Project these vertices for a flat client's silhouette and shadow. Deduplicate
+-- the mesh seams once, in model space, well below the tessellation error.
+local function outline(mesh)
+	local pts, seen, v = {}, {}, mesh.positions
+	for i=1,#v,3 do
+		local key = string.format("%.7f,%.7f,%.7f",v[i],v[i+1],v[i+2])
+		if not seen[key] then
+			seen[key] = true
+			pts[#pts+1] = {v[i],v[i+1],v[i+2]}
+		end
+	end
+	return pts
+end
+
+-- The inspector draws the contact surface over the King's crown.
+function wood.kingEnvelope()
+	if tw.body.tune.crown>0 and tw.body.tune.rounded>0 then return wood.piece("king").mesh end
+	return roundedBlock(tw.piece.kinds.king,false)
+end
+
+-- Orthographic outline of a crown face. Across the full width, give
+-- the fraction of cut depth below the tips, including the eased ends.
+local function crownProfile(p)
+	local rows,points = p.rows,{}
+	local function point(x,depth)
+		points[#points+1] = {(x+p.a)/(2*p.a),depth}
+	end
+	for i=2,#rows do point(rows[i][1],(p.h-rows[i].z)/p.depth) end
+	local top = rows[#rows]
+	point(top[2],0)
+	point(rows[1][2],1)
+	point(top[3],0)
+	point(top[4],0)
+	point(rows[1][5],1)
+	point(top[5],0)
+	for i=#rows,2,-1 do point(rows[i][6],(p.h-rows[i].z)/p.depth) end
+	return points
+end
+
+-- Once per engine instance. Normalised only by the client camera, never
+-- by a scene or by a different engine used for an older replay.
+function wood.geometry()
+	local profiles = {}
+	for _,kind in ipairs{"kubb","king","baton","stake"} do
+		local b = tw.body.new(kind)
+		local p = wood.size(kind)
+		p.static = b.static or false
+		if not p.static then
+			p.mass, p.inertia = b.m, {b.Ix,b.Iy,b.Iz}
+			p.center = {0,0,0}
+		end
+		if kind == "king" then p.crownDepth = p.h*wood.crownCut end
+		if b.crown then
+			p.crownDepth,p.crownTip,p.crownGroove = b.crown.depth,b.crown.tip,b.crown.groove
+			p.crownProfile = crownProfile(b.crown)
+		end
+		if b.properties then
+			p.volume,p.profileCenterZ = b.properties.volume,b.properties.centerZ
+		end
+		if b.sideRadius then
+			p.section = tw.piece.ring(b,0)
+			p.endSection = tw.piece.ring(b,b.endRadius)
+		end
+		p.outline = outline(wood.piece(kind).mesh)
+		profiles[kind] = p
+	end
+	return profiles
 end
 
 tw.wood = wood

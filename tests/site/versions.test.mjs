@@ -113,22 +113,21 @@ test("the App Store's version is the one set by hand, never the repository's", (
     assert.equal(f.ios.appStore, IOS.appStore);
     assert.equal(f.web.version, version);
   }
-  // the values set today: 2.0.0 has been in the App Store since 2026-12-07; 1.9.0,
-  // the first iPhone version on engine 1.13 (the one the web carries), still plays
-  // online, so online play waits on nothing and the note is gone; the hard block is
-  // off unless the owner sets it
+  // the values set today: 2.0.0 has been in the App Store since 2026-12-07; the web
+  // plays engine 3.2 alone, so online play waits on 3.2.0, the first iPhone version on
+  // it, and the note says so; the hard block is off unless the owner sets it
   assert.equal(IOS.appStore, "2.0.0");
-  assert.equal(IOS.onlinePlay, "1.9.0");
+  assert.equal(IOS.onlinePlay, "3.2.0");
   assert.equal(IOS.supported, null);
-  assert.equal(ONLINE_NOTE, null);
+  assert.match(ONLINE_NOTE, /TestFlight, not yet on the App Store/);
   assert.ok(Object.isFrozen(IOS));
   // Apple TV 2.0.0 has been in the App Store since 2026-12-09 and plays online as the
-  // iPhone does; Vision Pro 2.0.0 is in the store and plays no online game yet
+  // iPhone does, from 3.2.0; Vision Pro 2.0.0 is in the store and plays no online game yet
   assert.deepEqual(
     { ...TVOS },
     {
       appStore: "2.0.0",
-      onlinePlay: "1.9.0",
+      onlinePlay: "3.2.0",
       supported: null,
     },
   );

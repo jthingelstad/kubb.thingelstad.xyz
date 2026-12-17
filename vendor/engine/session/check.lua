@@ -13,19 +13,10 @@
 -- and plan.solve, core/swing release, core/drill), reading the tune tables as they are:
 --
 --   the plan     plan.solve again for the stance and the target in the action, with
---                every planned release the plan allows (releaseMinDeg..releaseMaxDeg,
---                continuous: the ARC slider is setArc), the planned tilt (a baton: any
---                value in -tiltMaxDeg..tiltMaxDeg since 0.9, setTilt; tried at the
---                action's plan.tilt, the tilt with no shake, every tiltStepDeg and every
---                tiltTickDeg) on the person's meter (plan.meter, plan.meterLevel: from
---                0.13 every person throws on it, whatever level they name, so a throw
---                that fits fits at every level). The action's plan (since 0.9) names the
---                release and tilt or spin the thrower set, so the honest plan is tried
---                first; an action without it (0.8 and older) is searched as before
---   loft         exactly loftFor of the release as the meter forgives it (the stop is in
---                the action), so the planned release is pinned or bounded by it; a baton
---                planned under flight.tune.nearM keeps the plan's loftShare of it, plus
---                nearOverLoft x the backswing past the power target x nearShare, eased out on a drive
+--                the action's planned ARC. Search possible releases for older actions
+--                without a plan. Check the tilt or spin against the meter below.
+--   loft         exactly the solved ARC, including the distance floor and hand height.
+--                The stop and power error never add elevation.
 --   tilt         the planned tilt plus the shake's tilt (shakeTiltDeg x the shake as it
 --                counts), which pins the shake as it counts and the pull's sign
 --   shake        that over shakeGain x the overpower multiplier, unforgiven (the
@@ -43,18 +34,14 @@
 --   powerV       what that flick gives against the power target (the -2 rule too)
 --   tumble       a baton's: the plan's rate x the flick, plus at most ZMAX sds of turns
 --                over the planned flight, never under tumbleMin. A kubb's is 0
---   tip          a baton planned square (the square arrival on for the thrower, plan.squareFor): exactly plan.releaseTip of the
---                release as the meter forgives it (the stop), and absent on any other plan;
---                with the arm's release (plan.armFor, 1.8.0) exactly the arm's angle at the
---                stop (plan.armTip of the stop as the action keeps it) plus the plan's wrist
---                angle (sol.wristAngle)
+--   tip          exactly the lean solved for ARC on square and arm throws, absent otherwise
 --   arm's turn   with the arm's release (1.8.0) a baton's tumble is exactly plan.armRate of
 --                its own launch speed plus the plan's wrist rate (sol.wristRate, the plan
 --                solved again from the action), and so bounds no flick (the speed and the
 --                power verdict still do)
 --   kubb         noseDown, spin, wobble and rollLand exactly drill.body's for the shake,
 --                the pull, the planned spin (any value in -spinSteps..spinSteps taps since
---                0.9: the launch's spin less the spiral, over spinPerStep; an action's
+--                0.9: drill.plannedSpin of the launch, over spinPerStep; an action's
 --                plan.spin must be that) and the loft
 --   swing        back startBackDeg..backswingMaxDeg; stop over 0; a sky ball (stop at or
 --                past skyDeg) has releaseV 1, else releaseV is the stop against the window
@@ -248,6 +235,15 @@ local function tryTilt(ctx, sol, ptilt, taps)
 		local ratio = L.speed / base
 		local lenLo = max(t.lenMin, -check.ZMAX * sdLen)
 		local lenHi = check.ZMAX * sdLen
+		-- Speed comparisons below allow rounding at the flick limits.
+		-- Do not let that slack start or stop rotation. Use the nearest
+		-- achievable speed, with the same multiplication order as launch.
+		if not kubb and sol.arm and t.flatHand == 1 then
+			local reachable = max(base * lo * sqrt(1 + lenLo), min(L.speed, base * hi * sqrt(1 + lenHi)))
+			if plan.flatBaton(sol, reachable) ~= flight.levelGrip(L.tumble, L.tip) then
+				return false, 6, "the grip requires a flick outside the swing's range"
+			end
+		end
 		lo = max(lo, ratio / sqrt(1 + lenHi))
 		hi = min(hi, ratio / sqrt(1 + lenLo))
 	end
@@ -256,7 +252,7 @@ local function tryTilt(ctx, sol, ptilt, taps)
 		-- own speed (plan.armRate) plus the wrist's the plan chose (sol.wristRate: the plan is
 		-- solved again from the action's fields), so it is pinned by the speed and says
 		-- nothing more about the flick
-		local want = plan.armRate(L.speed) + (sol.wristRate or 0)
+		local want = plan.launchRate(sol,L.speed)
 		if abs(L.tumble - want) > TOL * max(1, abs(want)) then
 			return false, 6, "the turn is not the arm's for the baton's speed and the plan's wrist"
 		end
@@ -292,13 +288,6 @@ local function tryTilt(ctx, sol, ptilt, taps)
 	return true
 end
 
--- The loft plan.launch gives a baton from the release's loft: a short baton's share of
--- it (sol.loftShare) and its overpower heave (flight.tune.nearOverLoft); a kubb's as is.
-local function launchLoft(sol, loft, back, kubb)
-	if kubb then return loft end
-	return plan.shortLoft(sol, loft, back)
-end
-
 -- The plan on the person's meter at one planned release: solved once, its release
 -- verdict and loft checked, then each planned tilt.
 local function tryPlan(ctx, rel, tilts, taps)
@@ -309,11 +298,17 @@ local function tryPlan(ctx, rel, tilts, taps)
 		release = rel, meter = ctx.meter, surface = ctx.surface, law = ctx.law, spin = kubb and taps or 0, aimZ = ctx.aimZ,
 	}
 	local sol = plan.solve(q, {})
-	local lv = sol.level
+	local maxBack = throw.timedBackLimit()
+	if not kubb and maxBack and sol.back > maxBack + TOL then
+		-- A planless action can try many angles at the same stance. Find
+		-- the timed floor once, retaining the planner's out-of-range fallback.
+		if not ctx.arcMin then ctx.arcMin = plan.arcFloor(q, maxBack) end
+		if sol.release < ctx.arcMin - TOL then return false, 1, "ARC is below the timed power floor" end
+	end
 	local stop = ctx.stop
 	-- the release verdict and the loft
 	if ctx.sky then
-		if v.releaseV ~= 1 then return false, 1, "a sky ball's release verdict is HIGH" end
+		if v.releaseV ~= 1 then return false, 1, "a sky ball's timing verdict is LATE" end
 	elseif not sideFits(v.releaseV, stop, sol.releaseLo, sol.releaseHi) then
 		return false, 1, "the release verdict does not fit the stop"
 	end
@@ -321,27 +316,24 @@ local function tryPlan(ctx, rel, tilts, taps)
 	if ctx.sky then relA = max(stop, 180) + t.skyExtraDeg end
 	if relA < 0 then relA = 0 end
 	ctx.relA = relA
-	local effRel = sol.release + plan.shrink(relA - sol.release, lv.releaseHalf, lv.inGain)
-	if abs(launchLoft(sol, plan.launchLoft(sol.release, effRel, kubb), ctx.back, kubb) - L.loft) > TOL then
-		return false, 2, "the loft is not one the stop gives"
+	if abs(sol.loft - L.loft) > TOL then
+		return false, 2, "the loft does not match ARC"
 	end
-	-- the release's lean (the square arrival on for the thrower, plan.squareFor): exactly plan.releaseTip of the release as it
-	-- counts when the plan is square, and none otherwise
-	if not kubb and sol.arm then
-		-- the arm's release (1.8.0): exactly the arm's angle at the stop the action keeps
-		-- (plan.armTip), before the bars' forgiveness and a sky ball's extra
-		local stop = ctx.stop
-		if stop < 0 then stop = 0 end
-		if not num(L.tip) or abs(L.tip - plan.armTip(stop) - (sol.wristAngle or 0)) > TOL then
-			return false, 2, "the baton's lean is not the arm's at the stop"
-		end
-	elseif not kubb and sol.square then
-		if not num(L.tip) or abs(L.tip - plan.releaseTip(effRel)) > TOL then
-			return false, 2, "the baton's lean is not the one the release gives"
+	if not kubb and (sol.arm or sol.square) then
+		if not num(L.tip) or abs(L.tip - sol.squareTip) > TOL then
+			return false, 2, "the baton's lean does not match ARC"
 		end
 	elseif L.tip ~= nil then
 		return false, 2, "a lean at the release this plan does not give"
 	end
+	-- Near equality of two numbers is insufficient when crossing zero
+	-- would select a different contact frame or a different verdict.
+	if not kubb and t.flatHand == 1 and sol.arm
+		and plan.flatBaton(sol, L.speed) ~= flight.levelGrip(L.tumble, L.tip) then
+		return false, 2, "the baton's rotation does not match the grip"
+	end
+	local legal = kubb or plan.batonLegal(sol, L, ctx.setup)
+	if (L.legal ~= false) ~= legal then return false, 2, "launch.legal does not fit the tilt" end
 	local bestStage, bestWhy = 0, nil
 	for _, p in ipairs(tilts) do
 		local ok, stage, why = tryTilt(ctx, sol, p, taps)
@@ -351,14 +343,10 @@ local function tryPlan(ctx, rel, tilts, taps)
 	return false, bestStage, bestWhy
 end
 
--- The planned releases to try: the one the loft pins when the stop is inside the window
--- (a short baton's: every one whose launch loft is the throw's), the arcs a plan starts
--- on and steps to, and a fine grid for the ARC slider.
+-- An action naming ARC must match that setting. Only a planless action
+-- needs the inverse of the loft curve or the slider search.
 local function releases(ctx)
 	local t = plan.tune
-	-- the meter's bars go by the distance alone, the same for every planned release
-	local lv = plan.meterLevel(ctx.meter, sqrt((ctx.tx - ctx.px) ^ 2 + (ctx.ty - ctx.py) ^ 2),
-		ctx.kubb and "kubb" or "baton")
 	local out, seen = {}, {}
 	local function add(r)
 		if r >= t.releaseMinDeg - EPS and r <= t.releaseMaxDeg + EPS then
@@ -366,51 +354,14 @@ local function releases(ctx)
 			if not seen[r] then seen[r] = true; out[#out + 1] = r end
 		end
 	end
-	local L = ctx.L
-	-- the release the action's plan names (since 0.9): the honest one, tried first
 	local pl = ctx.a.plan
-	if type(pl) == "table" and num(pl.release) then add(pl.release) end
-	local _, _, _, near = flight.handAt(sqrt((ctx.tx - ctx.px) ^ 2 + (ctx.ty - ctx.py) ^ 2), ctx.law)
-	if not ctx.kubb and near > 0 then
-		-- a baton planned under nearM: its loft (launchLoft) depends on the planned release
-		-- through the release's loft and through the power target the heave counts from,
-		-- and outside the window only through the latter. Find every release whose loft
-		-- is the throw's: a scan on arcStepDeg, then bisection inside each crossing
-		local q = { projectile = "baton", px = ctx.px, py = ctx.py, tx = ctx.tx, ty = ctx.ty,
-			meter = ctx.meter, surface = ctx.surface, law = ctx.law, spin = 0, aimZ = ctx.aimZ }
-		local relA = ctx.stop
-		if ctx.sky then relA = max(relA, 180) + t.skyExtraDeg end
-		if relA < 0 then relA = 0 end
-		local function gap(rel)
-			q.release = rel
-			local sol = plan.solve(q, {})
-			local effRel = sol.release + plan.shrink(relA - sol.release, lv.releaseHalf, lv.inGain)
-			return launchLoft(sol, plan.launchLoft(sol.release, effRel, false), ctx.back, false) - L.loft
-		end
-		local r0, g0 = t.releaseMinDeg, gap(t.releaseMinDeg)
-		local r1 = r0
-		while r1 < t.releaseMaxDeg do
-			r1 = min(t.releaseMaxDeg, r0 + t.arcStepDeg)
-			local g1 = gap(r1)
-			if g0 == 0 then add(r0) end
-			if (g0 < 0) ~= (g1 < 0) and g0 ~= 0 and g1 ~= 0 then
-				local lo, hi, glo = r0, r1, g0
-				for _ = 1, 60 do
-					local mid = (lo + hi) / 2
-					local gm = gap(mid)
-					if (gm < 0) == (glo < 0) then lo, glo = mid, gm else hi = mid end
-				end
-				add(lo); add(hi)
-			end
-			r0, g0 = r1, g1
-		end
-		if g0 == 0 then add(r0) end
-	elseif not ctx.sky and L.loft > t.lineMinDeg and L.loft < t.loftMaxDeg and lv.inGain < 1 then
-		-- (a plan from the knee up: its loft is the one line's, plan.launchLoft; a drive
-		-- is found by the plan the action names and the grid below)
-		local effRel = plan.releaseFor(L.loft, true)
-		add((effRel - lv.inGain * ctx.stop) / (1 - lv.inGain))
+	if type(pl) == "table" and pl.release ~= nil then
+		if num(pl.release) then add(pl.release) end
+		return out
 	end
+	local _, _, flat = flight.handAt(sqrt((ctx.tx - ctx.px) ^ 2 + (ctx.ty - ctx.py) ^ 2), ctx.law)
+	if ctx.kubb then flat = 1 end
+	if flat > 0 then add(plan.releaseFor(ctx.L.loft / flat, ctx.kubb)) end
 	for _, r in pairs(t.arc) do add(r) end
 	for r = t.releaseMinDeg, t.releaseMaxDeg, t.arcStepDeg do add(r) end
 	for r = t.releaseMinDeg, t.releaseMaxDeg, 0.25 do add(r) end
@@ -447,9 +398,6 @@ local function personThrow(s, a)
 	if not (v.releaseV == -1 or v.releaseV == 0 or v.releaseV == 1) then return fail("releaseV") end
 	if not (v.sideV == -1 or v.sideV == 0 or v.sideV == 1) then return fail("sideV") end
 	if type(v.steady) ~= "boolean" then return fail("steady") end
-	-- legal: a helicopter is a baton tilted past legalTiltDeg; a kubb always counts
-	local legal = kubb or abs(L.tilt) <= t.legalTiltDeg
-	if (L.legal ~= false) ~= legal then return fail("launch.legal does not fit the tilt") end
 	if kubb then
 		for _, k in ipairs { "noseDown", "rollLand", "spin", "wobble" } do
 			if not num(L[k]) then return fail("a kubb's launch." .. k .. " is not a number") end
@@ -500,14 +448,9 @@ local function personThrow(s, a)
 		end
 		if not found then return fail("the target names a piece that is not there") end
 	end
-	-- a baton's aim height: its circle on a standing target (throw replan)
-	local aimZ = 0
-	if not kubb and ts.snaps then
-		local on = plan.snap(target.x, target.y, ts.snaps, #ts.snaps, tt.snapRadius)
-		if on then aimZ = plan.aimZFor(on.kind == "king" and "king" or "kubb") end
-	end
+	local aimZ = throw.aimHeight(ts, target.x, target.y, target.on)
 	local ctx = {
-		a = a, L = L, v = v, kubb = kubb, px = stance.x, py = stance.y, tx = target.x, ty = target.y,
+		a = a, L = L, v = v, setup = ts, kubb = kubb, px = stance.x, py = stance.y, tx = target.x, ty = target.y,
 		surface = ts.surface, law = ts.law, aimZ = aimZ, back = sw.back, stop = sw.stop, sky = sw.stop >= st.skyDeg,
 		cant = sw.cant or 0,
 		meter = throw.meterFor(ts), -- the thrower's meter
@@ -518,11 +461,15 @@ local function personThrow(s, a)
 	local pl = type(a.plan) == "table" and a.plan or {}
 	local tapsList = { 0 }
 	if kubb then
-		-- the spiral goes the taps' way (0.11: drill.body)
 		local planned = drill.plannedSpin(L.spin)
 		local taps = planned / t.spinPerStep
-		local whole = floor(taps + 0.5)
-		if abs(whole * t.spinPerStep - planned) <= TOL then taps = whole end
+		-- Retain the old whole-tap rounding only for the original mapping.
+		-- Inside the first tap the launch changes faster than the planned
+		-- rate, so rounding a tiny spin to zero can fail the launch check.
+		if drill.tune.zeroSpin ~= 1 then
+			local whole = floor(taps + 0.5)
+			if abs(whole * t.spinPerStep - planned) <= TOL then taps = whole end
+		end
 		if abs(taps) > t.spinSteps + EPS then return fail("the kubb's spin is not a planned spin") end
 		if pl.spin ~= nil and not (num(pl.spin) and abs(pl.spin - taps) <= TOL) then
 			return fail("the plan's spin is not the launch's")

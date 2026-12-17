@@ -481,13 +481,13 @@ reaches down through flat to a downward drive (the engine's docs/notes/throw.md 
 drive"); the web lets a player reach it and see it.
 
 - **ARC's range** is `aim.controls.arc` every frame it is drawn: `min` is the throw's
-  floor (0 at a kubb a metre away, 0.3 at 1.5 m, 5 at 2 m, about 12.3 at 4 m, 15 from
-  about 5 m; it moves with the circle and the stance), `max` 165, `knee` 15 (half past 5),
+  floor (on engine 3.2 about 2.7 at a kubb a metre away, 8.1 at 1.5 m, 10.6 at 2 m and
+  11.1 at 4 m; on 3.1 it was 0, 0.3, 5 and 12.3; it moves with the circle and the stance), `max` 165, `knee` 15 (half past 5),
   where the drive begins. The value is never under `min`.
 - **The track** (`src/game/plan-sliders.js` `valueAt`, `fractionOf`, `driveShare`): two
   straight scales joined at the knee. The part under the knee takes `drive.share` **30%**
-  of the track when the floor is 0, times (knee - floor) / knee: **29%** at 1.5 m, **20%**
-  at 2 m, **5%** at 4 m, **none** once the floor is the knee (8 m: nothing under it is
+  of the track when the floor is 0, times (knee - floor) / knee: on 3.2 about **25%** at
+  1 m, **14%** at 1.5 m, **9%** at 2 m and **8%** at 4 m, **none** once the floor is the knee (8 m: nothing under it is
   offered, and the track is the floor to 165 in a line). A linear track would give the
   whole drive 9% of ARC, too little for a thumb. A kubb's ARC (no knee) and TILT and SPIN
   are linear as before. The keys keep the engine's numbers: R/F and the arrow keys a
@@ -499,9 +499,9 @@ drive"); the web lets a player reach it and see it.
   drive part. The drive part is tinted with the wood colour at 55% in 4 px diagonal
   stripes 8 px apart, its top the knee's 3 px ink line, and named **DRIVE** up the lane
   (Londrina 900, 10 px, read bottom to top, 0.04em) wherever the part is at least 44 px
-  tall (a container query): 1.5 m upright and on the desktop; not on a phone on its side
-  (about 52 px of a 180 px track at 1.5 m: the word, 36 px, is hidden under 44) nor at
-  4 m (a sliver).
+  tall (a container query). Since engine 3.2 the default drives only close in (at 1 m the
+  line descends 3.1° with a level baton; at 1.5 m it no longer drives), so the part is
+  narrower than the 3.1 numbers this was measured on.
 - **The words**: a release under the knee is a drive. The plate's band and the open
   slider's head read **`DRIVE 3°`**, **`DRIVE −5°`** (the launch loft, a true minus when
   the baton leaves the hand going down), else `ARC 22°` as before. Spoken: plate

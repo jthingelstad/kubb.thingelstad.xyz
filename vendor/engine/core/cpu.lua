@@ -295,6 +295,35 @@ local function rowDepth(ik, by, y)
 	return y
 end
 
+-- inkast.corner, inkast.first and inkast.roll. Count every far field
+-- kubb already out there, including those awaiting judgment, exactly once.
+-- A pickup leaves the pitch and is back in hand. Work off the closest
+-- raiseable marker to the original corner, never follow a long bounce.
+local function cornerSpot(s, side)
+	if s.surface ~= "grass" or not s.roundOf or not s.roundN then return end
+	local total = s.roundOf - s.roundN + 1
+	local x, y = 2.30, s.lineY + 4.12
+	local anchor, best
+	for _, p in ipairs(s.pieces) do
+		if read.farField(s, p) then
+			total = total + 1
+			local dx, dy = side * p.x - x, p.y - y
+			local d = dx * dx + dy * dy
+			if p.toppled and d < 0.09 and (not best or d < best - 1e-9) and read.inNow(p) then
+				anchor, best = p, d
+			end
+		end
+	end
+	if total ~= 6 and total ~= 7 then return end
+	if s.rethrow then return side * 1.95, s.lineY + 4.55, "basket" end
+	if not anchor then return side * x, y, "basket" end
+	-- Aim one width inside the marker. Keep both the sideline margin and
+	-- the shallow depth even when the nearest marker has run on.
+	x = math.max(2.16, math.min(2.30, side * anchor.x - 0.07))
+	y = math.max(y, math.min(y + 0.08, anchor.y))
+	return side * x, y, "row", anchor
+end
+
 -- Where a toss to basket `side` should rest (view frame), for the level's inkast entry
 -- ik (autothrow.tune.inkast; nil for a level it does not name). Returns x, y, how it was
 -- chosen ("basket", "row", "into", "clear") and the lying kubb it goes beside (row and
@@ -309,6 +338,10 @@ end
 --   line along the throw) when the turn has fewer than clusterFrom kubbs to throw, else
 --   the same (a cluster). The basket itself when every spot is taken.
 function cpu.spot(s, side, ik, lname)
+	if lname == "pro" and ik and ik.corner == 1 then
+		local x, y, how, beside = cornerSpot(s, side)
+		if x then return x, y, how, beside end
+	end
 	local t = autothrow.tune
 	local bx, by = side * t.basketX, s.lineY + ((ik and ik.basketY) or t.basketY)
 	if ik and ik.group == 0 then return bx, by, "basket" end
@@ -620,7 +653,7 @@ local function decideBaton(s, t, lname)
 	-- field kubb when the arc is a drive (under the knee), unless field.line moved the stance
 	local drive = false
 	if knows("drive", lname) and not king then
-		arc = plan.arcFor("baton", dist)
+		arc = plan.arcFor("baton", dist, s.law)
 		drive = target.role == "field" and not king and arc < plan.tune.driveKneeDeg
 		if drive and play ~= "field.line" and play ~= "field.king" then play = "field.drive" end
 	end

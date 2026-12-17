@@ -35,7 +35,8 @@ follow. This file is the working rules; how things work lives in `docs/` (map be
   and `vendor:check` says to drop it (`node tools/vendor.mjs drop <mm>`). A finished
   match replays for 28 days after it ends; then
   its link shows the result for a year (`src/replay/window.js`, API.md "The replay
-  window"). A save, replay or shared link from an engine no longer carried fails
+  window"). Engine 3.2 broke this once on purpose: web 3.2.0 carries 3.2 alone (Jamie,
+  2026-12-17; docs/ENGINES.md). A save, replay or shared link from an engine no longer carried fails
   with one plain sentence, never a crash; a client older than every live engine is told to update
   (`docs/ENGINES.md`, `docs/VERSIONS.md`).
 - **Game logic is Lua, in kubb-engine.** This repository has no Lua. JavaScript draws,

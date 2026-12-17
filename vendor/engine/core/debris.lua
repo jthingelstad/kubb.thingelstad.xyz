@@ -35,6 +35,7 @@
 import "core/tw"
 import "core/frame"
 import "core/body"
+import "core/outcome"
 
 local frame, kinds = tw.frame, tw.body.kinds
 
@@ -133,36 +134,65 @@ local function pastTipping(rb)
 	local k = kinds[rb.kind]
 	if not k or not k.hz then return false end
 	local qw, qx, qy, qz = rb.qw, rb.qx, rb.qy, rb.qz
-	local up = math.abs(1 - 2 * (qx * qx + qy * qy))
-	return k.hz * math.abs(2 * (qx * qz - qw * qy)) > k.hx * up or k.hz * math.abs(2 * (qy * qz + qw * qx)) > k.hy * up
+	local r31, r32, r33 = 2 * (qx * qz - qw * qy), 2 * (qy * qz + qw * qx), 1 - 2 * (qx * qx + qy * qy)
+	if tw.body.tune.rounded > 0 then return tw.body.wouldFall(k, r31, r32, r33) end
+	-- The control recorded against a square end even when the live piece had cuts.
+	local up = math.abs(r33)
+	return k.hz * math.abs(r31) > k.hx * up or k.hz * math.abs(r32) > k.hy * up
 end
 
--- Remember the exact body pose of every kubb the engine has on the pitch
--- (lying or standing) and of the king, where the engine pose is where its
--- body came to rest. A piece whose body ended elsewhere (a throw put back, a
--- kubb raised where it was) keeps the pose it had.
+-- false denotes loose wood and nil a fresh placement. A held base
+-- keeps the original anchor through a change of throwing ends.
+local function anchorIn(side, anchor)
+	if not anchor then return anchor end
+	local x, y = frame.point(side, anchor.x, anchor.y)
+	return {x=x, y=y, z=anchor.z}
+end
+
+-- Record the physical pose where the rules accepted the movement.
+-- If the ruling restores the old position, keep its previous support.
 local function record(d, keep, id, p, res, side, eps)
 	local rb = res.bodies[id]
-	local e
+	local old, e = d.exact[id]
+	if old and ((old.ex - p.x) ^ 2 + (old.ey - p.y) ^ 2 > eps * eps
+		or (old.standing or false) ~= (p.standing or false)) then old = nil end
 	if rb and not (p.standing and pastTipping(rb)) then
 		local x, y = frame.point(side, rb.x, rb.y)
-		if (x - p.x) ^ 2 + (y - p.y) ^ 2 <= eps * eps then
+		local accepted = (x - p.x) ^ 2 + (y - p.y) ^ 2 <= eps * eps
+		if not accepted and rb.seatAnchor ~= nil and p.standing and not rb.toppled
+			and tw.pitch.onPitch(x, y) then
+			-- Rules can ignore a movement up to movedEps. A small shift
+			-- can still break the grip. Measure from the actual last
+			-- position as outcome.movedFrom does, not the rounded one.
+			local px, py = old and old.x or p.x, old and old.y or p.y
+			accepted = (x - px) ^ 2 + (y - py) ^ 2 <= tw.outcome.tune.movedEps ^ 2
+		end
+		if accepted then
 			e = { ex = p.x, ey = p.y, standing = p.standing or nil }
 			setFrom(e, side, rb)
+			if p.standing then e.seatAnchor = anchorIn(side, rb.seatAnchor) end
 		end
 	end
-	if not e then
-		local old = d.exact[id]
-		if old and (old.ex - p.x) ^ 2 + (old.ey - p.y) ^ 2 <= eps * eps
-			and (old.standing or false) == (p.standing or false) then e = old end
-	end
-	keep[id] = e
+	keep[id] = e or old
 end
 
-function debris.recordExact(d, g, res, side)
+function debris.recordExact(d, g, res, side, toss)
 	local eps = debris.tune.matchEps
 	local keep = {}
-	for _, k in ipairs(g:onPitch()) do record(d, keep, k.id, k.pose, res, side, eps) end
+	for _, k in ipairs(g:onPitch()) do
+		local rb = res.bodies[k.id]
+		if toss and (k.kind == "base" or k.half == side) then
+			-- The inkast ruling restores these pieces, even on a tiny
+			-- shift or a lift that leaves the center exactly where it was.
+			keep[k.id] = d.exact[k.id]
+		elseif k.kind == "base" and rb and rb.seatAnchor ~= nil and rb.toppled then
+			-- A toppled base still on the pitch was stood back up by
+			-- the rules. Replant it even if it tumbled back to its start.
+			keep[k.id] = nil
+		else
+			record(d, keep, k.id, k.pose, res, side, eps)
+		end
+	end
 	if g.king and g.king.pose then record(d, keep, "king", g.king.pose, res, side, eps) end
 	d.exact = keep
 end
@@ -179,6 +209,7 @@ function debris.applyExact(d, pieces, side)
 			p.x, p.y = frame.point(side, e.x, e.y)
 			p.qw, p.qx, p.qy, p.qz = frame.quat(side, e.qw, e.qx, e.qy, e.qz)
 			p.z = e.z
+			p.seatAnchor = anchorIn(side, e.seatAnchor)
 		end
 	end
 end

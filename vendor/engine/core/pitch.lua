@@ -2,6 +2,8 @@
 -- Pure Lua: no playdate.*. World meters: x across (-2.5 to 2.5), y downfield
 -- (0 = Team A's baseline, 8 = Team B's), centerline at y = 4.
 import "core/tw"
+import "core/piece"
+local kinds = tw.piece.kinds
 
 local floor, abs = math.floor, math.abs
 
@@ -9,11 +11,11 @@ local pitch = {
 	halfWidth = 2.5,        -- sidelines at x = -2.5 and 2.5
 	length = 8,
 	center = 4,             -- centerline y
-	kubbLong = 0.15,        -- kubb 7 x 7 x 15 cm
-	kubbSide = 0.07,
-	kingSide = 0.09,        -- king 9 x 9 x 30 cm
-	batonLength = 0.30,     -- punishment kubbs keep one baton length from king and stakes
-	stakeRadius = 0.0095,   -- m: a 3/4 inch stake (Jamie, 2026-11-14); a small circle for obstruction
+	kubbLong = 2 * kinds.kubb.hz,        -- kubb 7 x 7 x 15 cm
+	kubbSide = 2 * kinds.kubb.hx,
+	kingSide = 2 * kinds.king.hx,        -- king 9 x 9 x 30 cm
+	batonLength = kinds.baton.length,     -- punishment kubbs keep one baton length from king and stakes
+	stakeRadius = kinds.stake.r,   -- m: a 3/4 inch stake (Jamie, 2026-11-14); a small circle for obstruction
 	baseline = { A = 0, B = 8 },
 	-- Six stakes: the four corners and the two ends of the centerline.
 	stakes = {

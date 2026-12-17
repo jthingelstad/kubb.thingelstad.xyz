@@ -173,6 +173,10 @@ function slice.rest(pb)
 		end
 		B.done = B.done + n
 		J.steps = J.steps + n
+		-- On a clock playback.advance stops just before the deadline
+		-- when another step like the last one would run past it. Give
+		-- that time back to the host instead of starting one more step.
+		if B.clock and not pb.done then yield() end
 	end
 	return pb
 end

@@ -123,15 +123,15 @@ function togo.cpuThrow(s, r, level, scale)
 	local tx, ty = togo.target(lname)
 	local q = { level = lv, surface = s.surface, law = s.law, projectile = "baton", aimZ = 0,
 		px = 0, py = s.lineY or 0, tx = tx, ty = ty, release = togo.arc() }
-	local sol = plan.solve(q, {})
+	local sol = at.solve(q)
 	local sw = at.swing(sol, r, scale, {})
 	local handTilt = nil
 	if apart then
 		handTilt = at.handTilt(r, lname, sw.pull)
 		if scale <= 0 then handTilt = 0 end
 	end
-	local L = plan.launch(sol, sw, { projectile = "baton", tilt = 0, nerves = scale > 0 and r or nil,
-		handTilt = handTilt }, {})
+	local L = at.release(q, sol, sw, { projectile = "baton", tilt = 0, nerves = scale > 0 and r or nil,
+		handTilt = handTilt })
 	return { x = q.px, y = q.py, swivel = L.swivel, loftDeg = L.loft, speed = L.speed, tumbleRate = L.tumble,
 		tilt = L.tilt, legal = L.legal, plan = sol, swing = sw, launch = L, on = nil, tx = tx, ty = ty, tip = L.tip }
 end

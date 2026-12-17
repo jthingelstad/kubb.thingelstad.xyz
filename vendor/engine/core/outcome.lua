@@ -25,6 +25,7 @@ local sqrt, atan, cos, sin, pi = math.sqrt, math.atan, math.cos, math.sin, math.
 local outcome = {}
 
 outcome.tune = {
+	inkastLean = 0,    -- distinguish a supported lean from a self-supporting end
 	standingCos = 0.7071, -- a kubb whose long axis is within 45 degrees of vertical stands on an end
 	movedEps = 0.002,     -- m; a piece whose center moved more than this has moved
 	turnedEps = 0.02,     -- rad of yaw (or tilt) change that also counts as moved
@@ -95,6 +96,25 @@ end
 local function worldPose(side, rb)
 	local p, z = outcome.poseOf(rb.x, rb.y, rb.z, rb.qw, rb.qx, rb.qy, rb.qz)
 	return frame.pose(side, p), z
+end
+
+-- The 45 degree drawing convention is not a stability test. In the
+-- middle of a round it could stand a propped Kubb upright through its
+-- neighbour. Keep the actual pose until the defender raises it. For a
+-- lean, remember which end touches the pitch (II.D.5d). Both ends of
+-- a horizontal bridge are off the ground and go through II.D.6 instead.
+function outcome.inkastPose(side, rb)
+	local p, z = worldPose(side, rb)
+	if outcome.tune.inkastLean <= 0 then return p, z end
+	local _, _, x, _, _, y, a, b, c = quat.toMatrix(rb.qw, rb.qx, rb.qy, rb.qz)
+	local k = tw.piece.kinds.kubb
+	if tw.body.wouldFall(k, a, b, c) then
+		p.standing, p.angle = false, frame.angle(side, atan(y, x))
+		local gap = z - tw.piece.extent(k, a, b, c)
+		local slop = tw.world.tune.slop
+		if gap <= slop and gap + 2 * (k.hz-k.endRadius) * math.abs(c) > slop then p.lean = c end
+	end
+	return p, z
 end
 
 -- moved = { [id] = world pose } of every piece that moved.
@@ -169,17 +189,25 @@ end
 -- out, so a kubb may rest on any of them.
 function outcome.toss(res, pieces, side, kubbId)
 	local rb = assert(res.bodies[kubbId], "no body " .. tostring(kubbId))
-	local rest, z = worldPose(side, rb)
-	local on = restingOn(res, pieces, rb, kubbId, rest.standing, z)
+	local rest, z = outcome.inkastPose(side, rb)
+	local on = not rest.lean and restingOn(res, pieces, rb, kubbId, rest.standing, z)
 	if on then rest.onTop, rest.standing = on, false end
 	local o = { rest = rest, moved = {}, kingToppled = res.kingToppled and true or false, ownHalfHit = {} }
 	for _, p in ipairs(pieces) do
 		local b = res.bodies[p.id]
-		if b and p.id ~= kubbId and movedFrom(p, b) then
-			local pose, pz = worldPose(side, b)
+		-- A small shift that does not warrant a "moved" ruling can
+		-- still change the supported end, or be part of a tight fit.
+		-- Preserve the whole target group as the solver left it.
+		-- Keep the foul threshold unchanged in the thrower's half.
+		local field = outcome.tune.inkastLean > 0 and p.role == "field" and p.half ~= side
+		if b and p.id ~= kubbId and (movedFrom(p, b) or (field and b.touched)) then
+			local pose, pz
 			if p.role == "field" then
-				local under = restingOn(res, pieces, b, p.id, pose.standing, pz, kubbId)
+				pose, pz = outcome.inkastPose(side, b)
+				local under = not pose.lean and restingOn(res, pieces, b, p.id, pose.standing, pz, kubbId)
 				if under then pose.onTop, pose.standing = under, false end
+			else
+				pose = worldPose(side,b)
 			end
 			o.moved[p.id] = pose
 		end

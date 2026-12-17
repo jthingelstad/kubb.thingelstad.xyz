@@ -18,14 +18,13 @@ import {
   signedOutAsk,
   socialOff,
   sit,
-  lobbyOptions,
 } from "./browser.mjs";
 import { startPitchServer } from "../../tools/pitch-dev.mjs";
 import { makePitchCode } from "../../src/net/pitch-client.js";
 import { carriedEngines } from "../../tools/lua-bundle.mjs";
 
-// the newest engine, which two web pages play, and 1.13, kept live beside it for the
-// App Store's 2.0 apps (docs/ENGINES.md): a page announces only 1.13 to play on it
+// the newest engine, which two web pages play, and any live older one beside it (none
+// since web 3.2.0, docs/ENGINES.md): a page announces only that one to play on it
 const NEWEST = carriedEngines()[0].mm;
 
 let available = false;
@@ -508,70 +507,5 @@ browserTest(
   },
 );
 
-// QA play-through 2026-12-02: the Throw to go row did nothing in a Kid match (the
-// engine skips the throw to go there). In the lobby it is left out while the match
-// would be a Kid one: Kid on the row of a side the computer plays; with people on both
-// sides and no seat, Kid touches nothing and the row is back. Kid is gone from the web
-// (src/game/kid-mode.js), so the web's row never offers it, even on 1.13; a Kid match is
-// a pitch's on 1.13 whose 2.0 iPhone host chose it, written here into the document as
-// that app writes it.
-browserTest(
-  "the lobby has no Throw to go row while the match is a Kid match",
-  async () => {
-    const code = makePitchCode();
-    const host = await join(code, "Happy Hazel", "desktop", {}, { off: true });
-    let guest = null;
-    const togoRow = () => host.locator("[data-test=lobby-opt-togo]").count();
-    try {
-      await sit(host, "A");
-      await waitFor(host, () =>
-        /throw for first/.test(
-          document.querySelector("[data-test=lobby-game-line]")?.textContent ||
-            "",
-        ),
-      );
-      await lobbyOptions(host);
-      const levels = () =>
-        host.$$eval("[data-test=lobby-opt-computer] [data-value]", (bs) =>
-          bs.map((b) => b.dataset.value),
-        );
-      assert.deepEqual(await levels(), ["beginner", "club", "pro"], NEWEST);
-      await only(host, ["1.13"]);
-      await waitFor(
-        host,
-        () => window.__kubb.pitch.roomEngine().engine === "1.13",
-      );
-      assert.deepEqual(
-        await levels(),
-        ["beginner", "club", "pro"],
-        "1.13: no Kid",
-      );
-      assert.equal(await togoRow(), 1, "against a Club computer");
-      // the 2.0 app's write: the Computer setting Kid
-      await host.evaluate(() =>
-        window.__kubb.pitch.room.update((d) => ({
-          ...d,
-          settings: { ...d.settings, computer: "kid" },
-        })),
-      );
-      await waitFor(
-        host,
-        () => !document.querySelector("[data-test=lobby-opt-togo]"),
-      );
-      assert.equal(await togoRow(), 0, "a Kid match: no row");
-      // a person takes the other side: no computer plays, Kid touches nothing
-      guest = await join(code, "Gentle Ginkgo", "portrait", {}, { off: true });
-      await sit(guest, "B");
-      await waitFor(
-        host,
-        () => !!document.querySelector("[data-test=lobby-opt-togo]"),
-      );
-      assert.equal(await togoRow(), 1, "people on both sides: the row is back");
-      assert.deepEqual(host.errors, []);
-      assert.deepEqual(guest.errors, []);
-    } finally {
-      await host.context().close();
-      await guest?.context().close();
-    }
-  },
-);
+// The lobby's Throw to go row in a Kid match, a pitch's on 1.13, went with web 3.2.0 (3.2
+// alone, docs/ENGINES.md); tests/ui/togo-row.test.mjs holds the row to the engine.

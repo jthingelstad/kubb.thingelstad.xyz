@@ -83,6 +83,8 @@ end
 local function pose(p)
 	return tbl(p) and type(p.x) == "number" and type(p.y) == "number" and type(p.standing) == "boolean"
 		and (p.angle == nil or type(p.angle) == "number")
+		and (p.lean == nil or (tw.outcome.tune.inkastLean > 0 and not p.standing and not p.onTop
+			and type(p.lean) == "number" and p.lean ~= 0 and math.abs(p.lean) < 1))
 end
 
 local function kubbList(list, kubbs, what)
@@ -114,7 +116,7 @@ local function game(g)
 	if g.phase == "over" and type(g.how) ~= "string" then return "a game over says how" end
 	-- (2.1.1) one set of rules: a Kid game (2.1.0 and before) is not one this engine plays
 	if g.rules ~= nil then return "not rules the engine knows" end
-	if not tbl(g.king) or g.king.id ~= "king" or not pose(g.king.pose) then return "the king is not the king" end
+	if not tbl(g.king) or g.king.id ~= "king" or not pose(g.king.pose) or g.king.pose.lean then return "the king is not the king" end
 	-- exactly the kubbs a game has: five a side, a1.. and b1..
 	local per = #tw.pitch.baseX
 	if not tbl(g.kubbs) or not tbl(g.ids) or #g.ids ~= 2 * per then return "not the kubbs a game has" end
@@ -136,6 +138,7 @@ local function game(g)
 		if not SIDE[k.half] then return "kubb " .. id .. " is in no half" end
 		if not WHERE[k.where] then return "kubb " .. id .. " is in no place the rules know" end
 		if not pose(k.pose) then return "kubb " .. id .. " has no pose" end
+		if k.pose.lean and k.kind ~= "field" then return "a lean on a base kubb" end
 		if not intOr(k.thrown, 0, 1000) then return "kubb " .. id .. "'s throws are out of range" end
 		-- a base kubb is on the pitch in its own half, or (knocked down this turn) in hand
 		-- until the next turn makes it a field kubb; never out or a punishment kubb
@@ -200,6 +203,46 @@ local function stampSame(a)
 	if not st then return false end
 	for k, v in pairs(a) do if st[k] ~= v then return false end end
 	return true
+end
+
+function shape.validSeats(items, kubbs)
+	if not tbl(items) then return false end
+	for id, item in pairs(items) do
+		if not tbl(item) then return false end
+		local a = item.seatAnchor
+		if a ~= nil then
+			if not tw.world or tw.world.tune.seatHistory <= 0 then return false end
+			if kubbs then
+				if not kubbs[id] or item.standing ~= true then return false end
+			elseif item.kind ~= "kubb" then return false end
+			for _, k in ipairs{"x","y","z","qw","qx","qy","qz"} do
+				if type(item[k]) ~= "number" or not (math.abs(item[k]) < math.huge) then return false end
+			end
+			if a ~= false then
+				if not tbl(a) then return false end
+				for k in pairs(a) do if k ~= "x" and k ~= "y" and k ~= "z" then return false end end
+				for _, k in ipairs{"x","y","z"} do
+					if type(a[k]) ~= "number" or not (math.abs(a[k]) < math.huge) then return false end
+				end
+				if not tw.world.validSeat(item, a) then return false end
+			end
+		end
+	end
+	return true
+end
+
+-- The ground end restricts the defender's choices. A saved game may
+-- only assert a lean consistent with its actual, unseated body.
+local function validLean(p, e)
+	if not tbl(e) or e.standing or e.seatAnchor ~= nil then return false end
+	for _, name in ipairs{"x","y","z","qw","qx","qy","qz"} do
+		if type(e[name]) ~= "number" then return false end
+	end
+	local eps = tw.debris.tune.matchEps
+	if math.abs(e.qw^2 + e.qx^2 + e.qy^2 + e.qz^2 - 1) > eps
+		or e.ex ~= p.x or e.ey ~= p.y or math.abs(e.x-p.x) > eps or math.abs(e.y-p.y) > eps then return false end
+	local q = tw.outcome.inkastPose("A",e)
+	return q.lean and math.abs(p.lean-q.lean) < eps and math.cos((p.angle or 0)-q.angle) > 1-eps
 end
 
 function shape.snapshot(d, strict)
@@ -270,6 +313,17 @@ function shape.snapshot(d, strict)
 	if not tbl(sv) or sv.v ~= tw.save.version then return "no saved match of this version" end
 	why = game(sv.game)
 	if why then return why end
+	if tbl(sv.debris) and sv.debris.exact ~= nil and not shape.validSeats(sv.debris.exact, sv.game.kubbs) then
+		return "invalid seat anchor in the saved pitch"
+	end
+	if sv.game.phase ~= "over" then
+		for id, k in pairs(sv.game.kubbs) do
+			if k.where == "pitch" and k.pose.lean and not validLean(k.pose,
+				tbl(sv.debris) and sv.debris.exact and sv.debris.exact[id]) then
+				return "invalid lean in the saved pitch"
+			end
+		end
+	end
 	return nil
 end
 

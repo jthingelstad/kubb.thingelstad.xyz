@@ -75,7 +75,8 @@ test("aim.kingInLine: on while a stance walked puts the king in the line, off on
     e.setStance(offered.marker.x, offered.lineY).aim.kingInLine,
     undefined,
   );
-  // the circle moved onto an empty spot: no field kubb, no words
+  // the circle moved onto an empty spot: no field kubb, no words (since 3.2's rounded
+  // pieces, 0.3, 6.5 is within reach of the group at 0.3, 6.25, so the spot is wider)
   e.setStance(x, offered.lineY);
-  assert.equal(e.setTarget(0.3, 6.5, false).aim.kingInLine, undefined);
+  assert.equal(e.setTarget(1.2, 6.5, false).aim.kingInLine, undefined);
 });

@@ -148,7 +148,7 @@ test("<Level> Bot: the side the game plays, by its level", async () => {
   // the trail's start as the game keeps it: a snapshot's JSON, the options in `opts`
   const solo = JSON.parse(
     readFileSync(
-      new URL("../fixtures/solo-2.1-seed2.json", import.meta.url),
+      new URL("../fixtures/solo-3.2-seed2.json", import.meta.url),
       "utf8",
     ),
   );

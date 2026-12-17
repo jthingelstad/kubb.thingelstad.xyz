@@ -198,8 +198,10 @@ end
 -- to trust"): a client feature-detects by them, never by comparing versions.
 M.FEATURES = { "applyFrom", "rebuild", "togoBlind", "reasons", "snapshotEngine", "slices", "ground", "snapshotTransfer", "servedNames", "servedLook", "nameReels", "pitchNames", "botNames", "snapshotWithHash", "verifiedFacts" }
 function M.engineVersion()
+	local features = { table.unpack(M.FEATURES) }
+	if tw.body.tune.rounded > 0 then features[#features+1] = "pieceGeometry" end
 	return { version = tw.engine.version, name = tw.engine.name, match = session.matchEngine,
-		snapshotVersion = session.snapshotVersion, features = { table.unpack(M.FEATURES) } }
+		snapshotVersion = session.snapshotVersion, features = features }
 end
 function M.useTune(a) return { tune = session.useTune(a and a.name) } end
 function M.setClient(a)
@@ -498,6 +500,7 @@ end
 -- -> { scenes = { id = palette } }.
 local function woodCall(name, arg)
 	local a = (arg and arg ~= "") and json.decode(arg) or {}
+	if name == "geometry" then return json.encode(tw.wood.geometry()) end
 	if name == "piece" then
 		local kind = a.kind
 		if kind ~= "kubb" and kind ~= "king" and kind ~= "baton" and kind ~= "stake" then

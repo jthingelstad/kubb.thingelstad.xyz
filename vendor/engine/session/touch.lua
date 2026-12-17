@@ -24,7 +24,13 @@ end
 touch.cantOf = cantOf
 
 local function released(s, g, ev)
-	if ev == "release" and s.swing.result then s.swing.result.cantDeg = cantOf(g) end
+	if ev == "release" and s.swing.result then
+		local r = s.swing.result
+		r.cantDeg = cantOf(g)
+		-- A timed sweep is generated at constant speed. Its fractional last
+		-- tick varies with the stop. Never count that sampling error as shake.
+		if g.timed then r.shake, r.smoothness = 0, 1 end
+	end
 	return ev
 end
 
@@ -76,7 +82,7 @@ function touch.frame(s, samples)
 			lastEvent = nil
 			swing.reset(s.swing)
 			s.armed, s.pointerDown, s.arm = true, false, 0
-			s.touch = { x0 = p.x, y0 = p.y, t0 = p.t, x = p.x, y = p.y, t = p.t, tick = 1, arm = 0, hx = {}, hy = {}, hn = 0 }
+			s.touch = { timed = p.timed == true, x0 = p.x, y0 = p.y, t0 = p.t, x = p.x, y = p.y, t = p.t, tick = 1, arm = 0, hx = {}, hy = {}, hn = 0 }
 		elseif s.touch then
 			local ev
 			if p.phase == "cancel" then ev = "letdown" else ev = advance(s, s.touch, p) end

@@ -54,8 +54,10 @@ throw.tune = {
 	walkSpeed = 1.2,      -- m/s along the throwing line (keys held)
 	halfWidth = 2.5,      -- the line is 5 m wide (DESIGN 2)
 	backMax = 3.0,        -- m the player may step back from the throwing line
-	snapRadius = 0.25,    -- m: aimAt (snap) puts the circle onto a standing target this near;
-	                      -- a baton's circle this near one is on it (replan: aimed through it)
+	snapRadius = 0.25,    -- m: aimAt (snap) puts the circle onto a standing target this near
+	fixedAimHeight = true, -- plan the same strike through gaps between targets
+	carryArc = true, -- draw the baton through still air with drag
+	timedLimit = true, -- keep POWER and RELEASE within the timed throw
 	keepNear = 1.0,       -- m: a circle moved by hand stays put for the next throw while a live
 	                      -- target stands this near it (else it goes onto the nearest target)
 	overDeg = 150,        -- backswing degrees past which the clock shows overpowered (11 o'clock)
@@ -116,6 +118,7 @@ local function restZ(kind, qw, qx, qy, qz)
 	local k = body.kinds[kind]
 	local _, _, _, _, _, _, r31, r32, r33 = quat.toMatrix(qw, qx, qy, qz)
 	if k.shape == 1 then
+		if body.tune.rounded > 0 and k.sideRadius then return tw.piece.extent(k,r31,r32,r33) end
 		return abs(r31) * k.hx + abs(r32) * k.hy + abs(r33) * k.hz
 	end
 	return k.hl * abs(r33) + k.r
@@ -133,7 +136,7 @@ local function newItem(p, surface, pitch)
 	end
 	local seated = false
 	if surface then
-		qw, qx, qy, qz, seated = phys.seat(surface, p.kind, p.x or 0, p.y or 0, qw, qx, qy, qz, pitch)
+		qw, qx, qy, qz, seated = phys.seat(surface, p.kind, p.x or 0, p.y or 0, qw, qx, qy, qz, pitch, p.seatAnchor)
 	end
 	local z
 	if p.z and not seated then
@@ -145,7 +148,7 @@ local function newItem(p, surface, pitch)
 		id = p.id, kind = p.kind, x = p.x, y = p.y, z = z,
 		qw = qw, qx = qx, qy = qy, qz = qz,
 		toppled = p.toppled or false, base = p.base, role = p.role, half = p.half,
-		debris = p.debris, exact = p.z ~= nil,
+		debris = p.debris, exact = p.z ~= nil, seatAnchor = p.seatAnchor,
 	}
 end
 
@@ -256,6 +259,16 @@ local function arcShown(s)
 	return throw.tune.arc and (s.drill or s.projectile ~= "kubb")
 end
 
+-- prepare solves the initial offer. A watched computer can choose a
+-- different lane, stance and ARC. Draw that plan before its hand errors.
+local function watchedPlan(s)
+	return s.watching and s.cpuTarget and s.cpuPlan and tw.autothrow.tune.sharedHand == 1
+end
+
+function throw.aimPlan(s)
+	return watchedPlan(s) and s.cpuPlan or s.sol
+end
+
 -- The carry of a baton's solved launch: how far its centre goes from the hand until it is
 -- down at the plan's aim height (flight.carry, with the baton's drag). The last one is
 -- kept (the aim draws the same plan many frames running).
@@ -271,7 +284,7 @@ local function launchCarry(sol)
 	return carryR
 end
 
--- The arc's launch (scenes/throw.lua arcLaunch): the flight has the air's
+-- The original arc's launch (scenes/throw.lua arcLaunch): the flight has the air's
 -- drag (flight.carry), so the arc is drawn as the plain parabola from the
 -- hand to the same landing in the same time (within 2 to 4 cm of it). A
 -- drilled kubb's lands where drill.solveAt puts it: sol.land out, its centre
@@ -280,7 +293,7 @@ end
 -- (replan's s.aimFace) the arc stops where it reaches the piece's near face,
 -- a hair above the aim height: the fourth value is the time drawn to.
 local function arcLaunch(s)
-	local sol = s.sol
+	local sol = throw.aimPlan(s)
 	local speed, loft, sw = sol.speed or 0, sol.loft or 32, sol.swivel or 0
 	local T, R, z1 = sol.T, sol.land, drill.tune.landZ
 	local Tdraw = nil
@@ -321,41 +334,73 @@ end
 -- Where the planned arc starts: the hand (x, y, z), ahead of the stance and
 -- lower on a short baton (plan.solve's handZ, handFwd).
 local function arcOrigin(s)
-	local sol = s.sol
+	local sol = throw.aimPlan(s)
 	local h, f = flight.tune.handHeight, 0
 	if s.projectile ~= "kubb" and sol and sol.handZ then h, f = sol.handZ, sol.handFwd or 0 end
 	local sw = sol and sol.swivel or 0
 	return s.playerX + f * math.sin(sw), s.playerY + f * math.cos(sw), h
 end
 
--- The planned arc's points (arcSkip..arcPoints), as drawn on the Playdate.
-local function arcPoints(s)
-	local t = throw.tune
-	local vx, vy, vz, T = arcLaunch(s)
-	local x0, y0, h = arcOrigin(s)
-	local g = s.law and s.law.g or flight.tune.g
-	local out = {}
-	for i = t.arcSkip, t.arcPoints do
-		local tt = T * i / t.arcPoints
-		out[#out + 1] = { x0 + vx * tt, y0 + vy * tt, h + vz * tt - 0.5 * g * tt * tt }
+-- A parabola through the right endpoints can miss a high arc by several
+-- centimetres. Sample the clean launch in the plane of the throw. Only the
+-- range and height are cached, so moving or turning the stance is harmless.
+-- Wind and errors in the stroke still belong to the throw, never the guide.
+local path = { r = {}, z = {} }
+local function carryArc(s)
+	local p = throw.aimPlan(s)
+	if not throw.tune.carryArc or s.projectile == "kubb" or s.aimFace
+		or not (p.flightT and p.flightT > 0 and p.handZ and p.speed and p.loft) then return end
+	local n, k = throw.tune.arcPoints, flight.tune.dragK.baton
+	local g = s.law and s.law.g or phys.tune.g
+	local drag = s.law and s.law.drag or 1
+	if path.speed ~= p.speed or path.loft ~= p.loft or path.h ~= p.handZ or path.T ~= p.flightT
+		or path.n ~= n or path.g ~= g or path.k ~= k * drag or path.dt ~= phys.tune.dt then
+		phys.batonArc(p.speed, p.loft, p.handZ, s.law, p.flightT, n, path.r, path.z)
+		path.speed, path.loft, path.h, path.T = p.speed, p.loft, p.handZ, p.flightT
+		path.n, path.g, path.k, path.dt = n, g, k * drag, phys.tune.dt
 	end
-	return out
+	return path
 end
-throw.arcPoints = arcPoints
 
-local function shoulderFit(s, c)
+-- The camera and the client must see the same points, including the
+-- hand offset. Keep the parallel arrays for the camera's fit.
+local function sampleArc(s, xs, ys, zs)
 	local t = throw.tune
-	local xs, ys, zs, n, across = {}, {}, {}, 0, 0
-	if arcShown(s) and not s.watching then
+	local x0, y0, h = arcOrigin(s)
+	local curve = carryArc(s)
+	local n = 0
+	if curve then
+		local sw = throw.aimPlan(s).swivel
+		local dx, dy = math.sin(sw), math.cos(sw)
+		for i = t.arcSkip, t.arcPoints do
+			n = n + 1
+			xs[n], ys[n], zs[n] = x0 + dx * curve.r[i], y0 + dy * curve.r[i], curve.z[i]
+		end
+	else
 		local vx, vy, vz, T = arcLaunch(s)
-		local x0, y0, h = arcOrigin(s)
 		local g = s.law and s.law.g or flight.tune.g
-		across = t.arcFitFrom - t.arcSkip
 		for i = t.arcSkip, t.arcPoints do
 			local tt = T * i / t.arcPoints
 			n = n + 1
 			xs[n], ys[n], zs[n] = x0 + vx * tt, y0 + vy * tt, h + vz * tt - 0.5 * g * tt * tt
 		end
+	end
+	return n
+end
+
+function throw.arcPoints(s)
+	local xs, ys, zs, out = {}, {}, {}, {}
+	local n = sampleArc(s, xs, ys, zs)
+	for i = 1, n do out[i] = { xs[i], ys[i], zs[i] } end
+	return out
+end
+
+local function shoulderFit(s, c)
+	local t = throw.tune
+	local xs, ys, zs, n, across = {}, {}, {}, 0, 0
+	if arcShown(s) and not s.watching then
+		across = t.arcFitFrom - t.arcSkip
+		n = sampleArc(s, xs, ys, zs)
 	end
 	local R = t.markerRadius
 	for k = 0, 3 do
@@ -416,10 +461,29 @@ local function forwardLimit(s)
 end
 throw.forwardLimit = forwardLimit
 
--- The standing target a baton's circle is on (within snapRadius of its centre), or nil.
-local function circleOn(s)
-	if s.projectile == "kubb" or not s.snaps then return nil end
-	return plan.snap(s.markerX, s.markerY, s.snaps, #s.snaps, throw.tune.snapRadius)
+-- The planner and the action checker must use the same height, even when
+-- the receiving player's own marker is elsewhere. A throw to go has no
+-- eligible target and aims for the ground. Drills have their own solver.
+function throw.aimHeight(s, x, y, selected)
+	local sn = s.snaps
+	if s.projectile == "kubb" or not sn or #sn == 0 then return 0 end
+	if throw.tune.fixedAimHeight then
+		-- Use the shot's reference height at the exact marker. The King
+		-- is the sole target of a King shot. On a mixed practice pitch
+		-- the player can explicitly select him by tapping. No nearby
+		-- piece can change the height or truncate the displayed carry.
+		for _, it in ipairs(sn) do
+			if it.kind == "king" and (#sn == 1 or it.id == selected) then
+				return plan.aimZFor("king")
+			end
+		end
+		return plan.aimZFor("kubb")
+	end
+	-- The control switches to ground outside the snap circle and clips
+	-- the drawn arc to the near face of a piece inside it.
+	local on = plan.snap(x, y, sn, #sn, throw.tune.snapRadius)
+	if on then return plan.aimZFor(on.kind == "king" and "king" or "kubb"), on end
+	return 0
 end
 
 -- ---------- the king out of the line ----------
@@ -480,17 +544,125 @@ local function clearX(s, tx, ty, y, king)
 	return nil
 end
 
--- Where a stance not set stands for a circle at (tx, ty): plan.stance's, straight behind
--- the target, unless that lines the king up with a guarded field kubb and another spot
--- on the line does not (session/check holds a stance not set to this). Returns x, y.
+-- Distance from the release capsule to an upright own kubb, in the kubb's
+-- local axes. As in collide.capsuleBox, shrink the box by its edge rounding
+-- and add it to the radius. The squared distance along the segment is
+-- convex. Bisect its slope to within 4 microns, stopping at any overlap.
+-- No world, contact buffer or forward simulation while dragging the aim.
+local function overlaps(it, x, y, z, qw, qx, qy, qz)
+	if body.tune.rounded > 0 then
+		-- Use the real rim as well as the shaft. This runs only for an own
+		-- piece within arm's reach, outside the simulation. Keep the active
+		-- prefix of the shared scratch buffer intact.
+		local a, b = body.new("baton"), body.new("kubb")
+		body.setPose(a,x,y,z,qw,qx,qy,qz)
+		body.setPose(b,it.x,it.y,it.z,it.qw,it.qx,it.qy,it.qz)
+		local C = tw.collide.C
+		local n = C.n
+		tw.collide.capsuleBox(a,b,0)
+		local hit = C.n > n
+		C.n = n
+		return hit
+	end
+	local ax, ay, az = quat.rotate(qw,qx,qy,qz,0,0,1)
+	local w, i, j, k = it.qw, -it.qx, -it.qy, -it.qz
+	x, y, z = quat.rotate(w, i, j, k, x - it.x, y - it.y, z - it.z)
+	ax, ay, az = quat.rotate(w, i, j, k, ax, ay, az)
+	local box, baton, br = body.kinds.kubb, body.kinds.baton, tw.collide.tune.batonRound
+	local hx, hy, hz = box.hx - br, box.hy - br, box.hz - br
+	local r = baton.r + br
+	local lo, hi = -baton.hl, baton.hl
+	for _ = 1, 17 do
+		local t = (lo + hi) * 0.5
+		local u, v, a = x + ax * t, y + ay * t, z + az * t
+		local dx, dy, dz = u - max(-hx, min(hx, u)), v - max(-hy, min(hy, v)), a - max(-hz, min(hz, a))
+		if dx * dx + dy * dy + dz * dz < r * r then return true end
+		if dx * ax + dy * ay + dz * az < 0 then lo = t else hi = t end
+	end
+	return false
+end
+
+-- Project an upright or leaning line Kubb onto a world axis. Its
+-- diagonal can be wider than its face even with rounded edges.
+local function lineExtent(it, x, y, z)
+	return tw.piece.extent(body.kinds.kubb, quat.rotate(it.qw, -it.qx, -it.qy, -it.qz, x, y, z))
+end
+
+-- The nominal, untilted hand before the swing. This is a choice of feet,
+-- independent of the later release errors, arc and tilt (also in check.lua).
+local function obstructed(s, x, y, tx, ty)
+	local dx, dy = tx - x, ty - y
+	local d = sqrt(dx * dx + dy * dy)
+	local baton = body.kinds.baton
+	-- Allow 5 mm of clearance beside either centre stake.
+	local gap = pitch.stakeRadius + baton.r + 0.005
+	for i = 3, 4 do
+		local stake = pitch.stakes[i]
+		if gapTo(x, y, tx, ty, stake.x, stake.y) < gap then return true end
+	end
+	if d >= flight.tune.nearM and plan.tune.flatHand ~= 1 then return false end
+	local reach = flight.tune.nearReach + baton.length / 2 + body.kinds.kubb.hx * 2
+	for _, it in ipairs(s.items) do
+		if it.kind == "kubb" and it.role == "field" and it.half == s.side and not it.toppled
+			and abs(it.x - x) < reach and abs(it.y - y) < reach then
+			local h, fwd, flat, _, tip, grip = plan.handAt(d,s.law,plan.armFor(throw.meterFor(s)),y)
+			local px, py, pz, w, i, j, k = phys.batonLaunchState(x, y, math.atan(dx, dy), 0, 0, 0, 0, h, fwd, tip)
+			if overlaps(it, px, py, pz, w, i, j, k) then return true end
+			-- As the tail passes the line, leave room for a legal
+			-- tilt in either direction and any starting ARC. The
+			-- grip turns from level through at most a quarter turn
+			-- times the share of arm motion. Keep the feet fixed
+			-- when the player subsequently changes ARC or TILT.
+			if grip and body.tune.rounded > 0 and d > 0 then
+				local ux, uy = dx/d, dy/d
+				local along = (it.x-x)*ux + (it.y-y)*uy
+				local across = abs((it.x-x)*uy - (it.y-y)*ux)
+				local exit = along + lineExtent(it,ux,uy,0) + baton.length/2 - fwd
+				local axial = (baton.length/2-baton.rim)*math.sin(grip*math.pi/2)
+				local width = baton.r + axial*math.sin(rad(plan.tune.legalTiltDeg))
+				if exit > 0 and across < lineExtent(it,uy,-ux,0) + width then
+					local depth = axial + baton.r
+					local drop = h - (it.z + lineExtent(it,0,0,1) + depth + phys.tune.margin)
+					if drop <= 0 then return true end
+					local loft = rad(plan.loftFor(plan.arcFor("baton",d,s.law)) * flat)
+					local ft = flight.tune
+					local pace = plan.drivePace(d,s.law)
+					if flight.carry(pace, loft, drop, ft.dragK.baton, s.law) <= exit then return true end
+				end
+			end
+		end
+	end
+	return false
+end
+
+-- Keep king avoidance first. Prefer the inward half-metre step. In
+-- the development hand, check the other direction before leaving the
+-- player in an obstructed stance. Never move a clear line into danger.
 function throw.autoStance(s, tx, ty)
 	local o = plan.stance(tx, ty, s.lineY, forwardLimit(s), throw.tune.halfWidth, {})
-	local king = guardedOn(s, tx, ty) and kingOf(s)
-	if king then
-		local x = clearX(s, tx, ty, o.y, king)
-		if x then return x, o.y end
+	if not guardedOn(s, tx, ty) then return o.x, o.y end
+	local king = kingOf(s)
+	local x = king and clearX(s, tx, ty, o.y, king) or o.x
+	if o.y > s.lineY and o.y < pitch.king.y and obstructed(s, x, o.y, tx, ty) then
+		local delta = x >= 0 and -0.50 or 0.50
+		local reach = throw.kingReach()
+		local best = king and gapTo(x, o.y, tx, ty, king.x, king.y) or reach
+		local choice = x
+		local attempts = plan.tune.flatHand == 1 and 2 or 1
+		for _ = 1, attempts do
+			local step = x + delta
+			delta = -delta
+			if abs(step) <= throw.tune.halfWidth and not obstructed(s, step, o.y, tx, ty) then
+				local gap = king and gapTo(step, o.y, tx, ty, king.x, king.y) or reach
+				if gap >= reach then return step, o.y end
+				-- Some targets are themselves inside the warning radius.
+				-- Only improve clearance there. The warning stays on.
+				if attempts == 2 and best < reach and gap > best then choice, best = step, gap end
+			end
+		end
+		return choice, o.y
 	end
-	return o.x, o.y
+	return x, o.y
 end
 
 -- The line from the stance to the circle passes within the king's reach, for a guarded
@@ -543,7 +715,11 @@ end
 function throw.defaultArc(s)
 	if s.projectile == "kubb" then return plan.arcFor("drill") end
 	local dx, dy = s.markerX - s.playerX, s.markerY - s.playerY
-	return plan.arcFor("baton", math.sqrt(dx * dx + dy * dy))
+	return plan.arcFor("baton", math.sqrt(dx * dx + dy * dy), s.law)
+end
+
+function throw.timedBackLimit()
+	if throw.tune.timedLimit then return plan.timedBackLimit() end
 end
 
 local function replan(s)
@@ -559,27 +735,27 @@ local function replan(s)
 		-- a drill runs on by the ground and less with spin (drill.slideFor)
 		surface = s.surface, law = s.law, spin = kubb and s.spin or 0,
 	}
-	-- a baton's circle on a piece (a standing target within snapRadius of its
-	-- centre) aims the baton's centre through it at the piece's aim height
-	-- (plan.aimZFor), and the arc ends on that piece's near face (s.aimFace, m
-	-- along the throw from the stance); an empty spot is aimed at the ground
-	-- (scenes/throw.lua replan)
-	local on = circleOn(s)
+	local on
+	q.aimZ, on = throw.aimHeight(s, s.markerX, s.markerY, s.markerOnId)
 	if on then
 		local king = on.kind == "king"
-		q.aimZ = plan.aimZFor(king and "king" or "kubb")
 		local dx, dy = s.markerX - s.playerX, s.markerY - s.playerY
 		local d = sqrt(dx * dx + dy * dy)
 		local along = d > 0 and ((on.x - s.playerX) * dx + (on.y - s.playerY) * dy) / d or 0
 		s.aimFace = along - (king and body.kinds.king.hx or body.kinds.kubb.hx)
 	else
-		q.aimZ, s.aimFace = 0, nil
+		s.aimFace = nil
 	end
 	local sol = plan.solve(q, {})
+	-- A stance or aim change can lift the floor above the player's kept
+	-- ARC. Use the reachable line now and keep the choice for the return.
+	local raised
+	s.arcMin, raised = plan.arcFloor(q, throw.timedBackLimit())
+	if raised and sol.release < s.arcMin then
+		q.release = s.arcMin
+		plan.solve(q, sol)
+	end
 	s.sol = sol
-	-- the lowest release this throw can be planned at (plan.solve's drive floor, 0.16):
-	-- ARC's real range for the throw in hand (throw.controls)
-	s.arcMin = plan.arcFloor(q)
 	s.swivel, s.loftDeg = sol.swivel, sol.loft
 	s.planLevel, s.planMeter, s.planDirty = throw.levelFor(s), q.meter, false
 end
@@ -746,8 +922,49 @@ function throw.new(opts)
 	return s
 end
 
+-- A reminder of a previous miss, never a prediction or a change to the shot.
+-- Project the fallen box onto the across-lane and vertical axes at its new
+-- pose. Check the drawn arc there, including the reach of a turning baton.
+function throw.laneBlocker(s)
+	if not s.lastBlocker or s.watching or s.projectile ~= "baton" then return end
+	local p = itemById(s, s.lastBlocker)
+	if not p or not p.debris or not p.toppled or p.kind ~= "kubb" then return end
+	local x, y, h = arcOrigin(s)
+	local dx, dy = s.markerX - x, s.markerY - y
+	local length = sqrt(dx * dx + dy * dy)
+	if length < 0.001 then return end
+	dx, dy = dx / length, dy / length
+	local u, v = p.x - x, p.y - y
+	local along = u * dx + v * dy
+	if along <= 0 or along >= length then return end
+	local box, baton = body.kinds.kubb, body.kinds.baton
+	local function extent(nx, ny, nz)
+		local a, b, c = quat.rotate(p.qw, -p.qx, -p.qy, -p.qz, nx, ny, nz)
+		if body.tune.rounded > 0 then return tw.piece.extent(box, a,b,c) end
+		return abs(a) * box.hx + abs(b) * box.hy + abs(c) * box.hz
+	end
+	if abs(u * dy - v * dx) > extent(dy, -dx, 0) + baton.r then return end
+	local curve, z = carryArc(s)
+	if curve then
+		local i = 1
+		while i < curve.n and curve.r[i] < along do i = i + 1 end
+		local r0, r1 = curve.r[i-1], curve.r[i]
+		local f = r1 > r0 and min(1, (along - r0) / (r1 - r0)) or 1
+		z = curve.z[i-1] + f * (curve.z[i] - curve.z[i-1])
+	else
+		local vx, vy, vz, duration = arcLaunch(s)
+		local speed = sqrt(vx * vx + vy * vy)
+		if speed <= 0 then return end
+		local t = min(along / speed, duration)
+		z = h + vz * t - 0.5 * (s.law and s.law.g or flight.tune.g) * t * t
+	end
+	if z > p.z + extent(0, 0, 1) + baton.length / 2 then return end
+	return { id = p.id, x = p.x, y = p.y, z = p.z }
+end
+
 -- The match: set the next throw up (scenes/throw.lua throw.prepare).
 function throw.prepare(s, setup)
+	s.lastBlocker = nil
 	if setup.surface then s.surface = setup.surface end
 	s.side = setup.side
 	throw.setPieces(s, setup.pieces, setup.debris)
@@ -984,7 +1201,13 @@ function throw.controls(s)
 	}
 	if kubb then
 		out.spin = { min = -pt.spinSteps, max = pt.spinSteps, value = s.spin, default = 0, tick = pt.spinTick,
-			step = 1, unit = "taps", radPerTap = pt.spinPerStep, baseRad = drill.tune.spiral, scope = "turn" }
+			step = 1, unit = "taps", radPerTap = pt.spinPerStep, baseRad = drill.launchSpin(0), scope = "turn" }
+		if drill.tune.zeroSpin == 1 then
+			-- The first tap includes the wrist spiral. Each further tap
+			-- adds radPerTap. Expose the current signed rate directly.
+			out.spin.firstRad = drill.launchSpin(pt.spinPerStep)
+			out.spin.launchRad = drill.launchSpin(s.spin * pt.spinPerStep)
+		end
 	else
 		out.tilt = { min = -pt.tiltMaxDeg, max = pt.tiltMaxDeg, value = s.tilt, default = 0, tick = pt.tiltTickDeg,
 			step = pt.tiltStepDeg, unit = "deg", scope = "throw" }
@@ -1163,6 +1386,9 @@ function throw.dial(s, aiming)
 	st.powerLo, st.powerHi = P and P.powerLo, P and P.powerHi
 	st.releaseLo, st.releaseHi = P and P.releaseLo, P and P.releaseHi
 	st.deadDeg, st.overDeg = swing.tune.startBackDeg, throw.tune.overDeg
+	-- An accepted timed tap at the top of the sweep must not round up
+	-- to the crank's sky penalty when its samples enter the swing.
+	st.timedStopMax = throw.tune.timedLimit and (swing.tune.skyDeg - 1 / tw.tune.touch.precision) or nil
 	local stop = s.lastStop
 	if stop and stop > 180 then stop = 180 end
 	st.lastBack, st.lastStop, st.prompt = s.lastBack, stop, nil
@@ -1201,6 +1427,15 @@ function throw.showAim(s, a)
 	-- computer aims at (a.on), not the one the circle was on before (a
 	-- play-test match: four batons of a turn labelled a4 were aimed at a3)
 	if s.cpuTarget then s.markerX, s.markerY, s.markerOnId = P.tx, P.ty, a.on end
+	if watchedPlan(s) then
+		-- Keep the camera and ARC on the same clean line. cpuLaunch still
+		-- plays the actual swing, including its miss.
+		s.swivel, s.release, s.aimFace = P.swivel, P.release, nil
+		if s.projectile == "baton" then s.tilt = a.tilt or 0 end
+		s.arcMin = plan.arcFloor({ projectile = s.projectile, px = a.x, py = a.y, tx = P.tx, ty = P.ty,
+			aimZ = plan.aimZFor(a.on == "king" and "king" or "kubb"), meter = P.level.meter, law = s.law },
+			plan.timedBackLimit())
+	end
 	aimCamera(s)
 end
 
@@ -1254,10 +1489,8 @@ end
 -- fire): plan.launch against the solved plan. Returns L and how.
 function throw.playerLaunch(s, r)
 	local kubb = s.projectile == "kubb"
-	-- (no level: the solution's, the person's meter at this distance)
-	local o = { projectile = kubb and "kubb" or "baton", tilt = s.tilt, spin = s.spin }
 	if stale(s) then replan(s) end
-	local L = plan.launch(s.sol, r, o, {})
+	local L = plan.timedLaunch(s.sol, r, s.tilt, s.spin, s)
 	return L, kubb and "drill" or "baton"
 end
 
@@ -1362,7 +1595,7 @@ function throw.fire(s, L, how, info)
 	local handZ, handFwd, handTip = nil, nil, nil
 	if not kubb then
 		local _
-		handZ, handFwd, _, _, handTip = flight.handAt(sqrt((s.markerX - s.playerX) ^ 2 + (s.markerY - s.playerY) ^ 2), s.law)
+		handZ, handFwd, _, _, handTip = plan.handAt(sqrt((s.markerX - s.playerX) ^ 2 + (s.markerY - s.playerY) ^ 2), s.law, L.tip ~= nil, s.playerY)
 		-- the square arrival (plan.squareFor): the launch says how the baton leaned as the
 		-- hand let go (L.tip, the action's launch.tip); a launch without it, the hand's own
 		if L.tip ~= nil then handTip = L.tip end
@@ -1380,7 +1613,7 @@ function throw.fire(s, L, how, info)
 	local pieces = {}
 	for i, it in ipairs(s.items) do
 		pieces[i] = { id = it.id, kind = it.kind, x = it.x, y = it.y, z = it.z,
-			qw = it.qw, qx = it.qx, qy = it.qy, qz = it.qz, toppled = it.toppled }
+			qw = it.qw, qx = it.qx, qy = it.qy, qz = it.qz, toppled = it.toppled, seatAnchor = it.seatAnchor }
 	end
 	local w = phys.new { surface = s.surface, pieces = pieces, windX = s.windX, windY = s.windY,
 		ground = s.ground, scene = s.scene, side = s.side }
@@ -1494,12 +1727,13 @@ function throw.fire(s, L, how, info)
 		if rb then
 			it.x, it.y, it.z, it.qw, it.qx, it.qy, it.qz = rb.x, rb.y, rb.z, rb.qw, rb.qx, rb.qy, rb.qz
 			it.toppled = rb.toppled
+			it.seatAnchor = rb.seatAnchor
 		end
 	end
 	if kubb then
 		local rb = res.bodies[b.id]
 		s.projItem = { id = b.id, kind = "kubb", x = rb.x, y = rb.y, z = rb.z, qw = rb.qw, qx = rb.qx,
-			qy = rb.qy, qz = rb.qz, toppled = rb.toppled }
+			qy = rb.qy, qz = rb.qz, toppled = rb.toppled, seatAnchor = rb.seatAnchor }
 	else
 		s.projItem = nil
 	end
