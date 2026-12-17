@@ -183,10 +183,21 @@ async function playAndResign(page, { winner = true, side = "A" } = {}) {
 async function replayAndBack(page) {
   await page.click("[data-test=watch-replay]");
   await page.waitForSelector("[data-test=replay-bar]");
-  await page.click("[data-speed='4']").catch(() => {});
+  // Replay can finish between checking for the end card and pressing NEXT.
+  // Waiting for the vanished bar for Playwright's 30 s would let the held
+  // receipt run past the game's 15 s request timeout. Keep the real deadline.
+  const press = async (selector) => {
+    try {
+      await page.click(selector, { timeout: 750 });
+    } catch (error) {
+      if (!(await page.locator("[data-test=replay-back-to-pitch]").count()))
+        throw error;
+    }
+  };
+  await press("[data-speed='4']");
   for (let i = 0; i < 40; i++) {
     if (await page.locator("[data-test=replay-back-to-pitch]").count()) break;
-    await page.click("[data-test=replay-next]").catch(() => {});
+    await press("[data-test=replay-next]");
     await page.waitForTimeout(100);
   }
   await page.click("[data-test=replay-back-to-pitch]");
