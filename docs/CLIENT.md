@@ -2420,8 +2420,9 @@ host alone is the app; throwingwood.com's reading pages are not.
 - **The manifest** (`/manifest.webmanifest`, `manifest()` in `src/site/pwa.mjs`): id and
   scope `/`, the launcher as `start_url` (`/` on the game's host, `/play/` in a local
   build), standalone, any orientation, the pages' green as the theme and the paper as
-  the background, icons at 192 and 512 and a maskable 512 (`public/icons/`, drawn by
-  `npm run images` from `src/site/art.mjs`). It is also what a Trusted Web Activity for
+  the background, icons at 192 and 512 and a maskable 512 (`public/icons/`), the same picture as the
+  apple-touch-icon: the iPhone app's default icon, Park, copied to `art/app-icon.png`
+  and scaled by `npm run images`. It is also what a Trusted Web Activity for
   Google Play would be built from; nothing for Play is here yet.
 - **The head** (`pwaHead`): the launcher and the game pages (`/practice/`, `/pitch/`,
   `/settings/`) name the manifest and carry Safari's Home Screen tags (title "Throwing
