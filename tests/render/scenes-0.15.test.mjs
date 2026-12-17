@@ -365,10 +365,11 @@ function checkInkastBlur(geometry) {
   let inside = 0,
     outside = 0;
   for (let i = 0; i < plain.length; i += 4) {
-    const changed = (a, b) =>
-      [0, 1, 2].some((k) => Math.abs(a[i + k] - b[i + k]) > 8);
-    if (!changed(moving, plain)) continue;
-    if (changed(plain, background)) inside++;
+    const changed = (a, b, threshold) =>
+      [0, 1, 2].some((k) => Math.abs(a[i + k] - b[i + k]) > threshold);
+    if (!changed(moving, plain, 8)) continue;
+    // Even a partly covered edge pixel belongs to the still silhouette.
+    if (changed(plain, background, 0)) inside++;
     else outside++;
   }
   assert.ok(inside > 10, "the rotating faces are visible");

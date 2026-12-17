@@ -2101,13 +2101,14 @@ function drawSolids(
     else if (kind === "king") drawKing(ctx, cam, k, s, P, set, paint, lt);
     else drawBox(ctx, cam, k, s, P, kind === "kubb" ? set : null, paint, lt);
     if (boundary) {
-      ctx.restore();
       if (kind === "kubb" || kind === "stake") {
+        // Keep the inner half of the stroke, so ink cannot bridge a real gap.
         boxOutline(ctx, boundary);
         ctx.strokeStyle = paint.litOf?.(s.item)?.ink ?? paint.ink;
-        ctx.lineWidth = sizes(s, cam, k).ow;
+        ctx.lineWidth = 2 * sizes(s, cam, k).ow;
         ctx.stroke();
       }
+      ctx.restore();
     }
     return boundary ?? P.S;
   };
