@@ -1,6 +1,16 @@
 [
   {
     "part": "web",
+    "version": "3.2.2",
+    "date": "2026-12-17",
+    "engine": "3.2.0",
+    "notes": [
+      "Watching a pitch's replay after a throw for first no longer trips an error.",
+      "On a phone held upright, the advantage line no longer covers the throw's steps, and a distance stays on one line with its m."
+    ]
+  },
+  {
+    "part": "web",
     "version": "3.2.1",
     "date": "2026-12-17",
     "engine": "3.2.0",
