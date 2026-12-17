@@ -4,7 +4,13 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { test } from "node:test";
 import { Engine } from "../../src/engine/index.js";
-import { timedSamples } from "../../src/game/timed.js";
+import {
+  beginDescent,
+  descentAt,
+  powerTap,
+  timedRelease,
+  timedSamples,
+} from "../../src/game/timed.js";
 
 const directory = process.env.KUBB_DEVELOPMENT_ENGINE;
 test(
@@ -20,20 +26,46 @@ test(
     try {
       assert.ok(e.geometry.kubb.outline.length > 16);
       e.newPractice({ surface: "grass" });
+      function taps(plan, delay = 0) {
+        const stroke = beginDescent(0, "standard");
+        const back = (plan.powerLo + plan.powerHi) / 2;
+        const power = descentAt(back, stroke);
+        powerTap(stroke, power);
+        const release = power + (back + plan.release) / stroke.sweep;
+        const shot = timedRelease(stroke, release + delay);
+        assert.equal(shot.why, undefined);
+        return e.frame({ touch: timedSamples(shot) });
+      }
       for (let trial = 0; trial < 2; trial++) {
         const { plan } = e.aim().aim;
         assert.ok(Math.abs(plan.dist - 1) < 1e-8);
-        const touch = timedSamples({
-          back: (plan.powerLo + plan.powerHi) / 2,
-          stop: plan.release,
-        });
-        const { action, recording } = e.frame({ touch });
+        const { action, recording } = taps(plan);
         assert.equal(action.launch.tumble, 0);
         assert.equal(action.launch.tip, Math.PI / 2);
         assert.equal(recording.result.hit, "k1");
         assert.equal(recording.result.down, 5);
         e.call("reset");
       }
+      // Hold power at the mark. Sliding ARC through 90 must not add
+      // half a turn. Release timing changes the line alone.
+      const lines = [];
+      for (const arc of [89.99, 90, 90.01]) {
+        for (const delay of [-0.01, 0, 0.01]) {
+          e.setStance(1.32, 2.35);
+          e.setArc(arc);
+          const { plan } = e.aim().aim;
+          assert.ok(Math.abs(plan.dist - 1.8) < 1e-8);
+          const { action, recording } = taps(plan, delay);
+          const { launch } = action;
+          assert.ok(Math.abs(launch.loft - 28.8) < 0.004);
+          assert.ok(Math.abs(launch.tip - Math.PI / 2) < 0.001);
+          assert.ok(launch.tumble >= 0 && launch.tumble < 0.001);
+          assert.equal(recording.timeline.contacts[0].idB, "k1");
+          if (arc === 90) lines.push(launch.swivel);
+          e.call("reset");
+        }
+      }
+      assert.ok(lines[0] > lines[1] && lines[1] > lines[2]);
       e.call("setDrill", { on: true });
       e.call("setDrill", { on: false });
       assert.ok(Math.abs(e.aim().aim.plan.dist - 1) < 1e-8);
