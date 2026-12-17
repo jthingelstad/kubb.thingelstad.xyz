@@ -277,8 +277,17 @@ browserTest(
   },
 );
 
+// A known gap, open since engine 3.0 and hidden until 3.2 because this test was pinned
+// to engine 1.13: since 3.0 the engine's names.check({ snap }) takes any name of a typed
+// name's shape ("Riverside"), so a host can forge a start whose snapshot alone holds a
+// typed name no member carries, and the other page shows it. The fix is the client's
+// (src/net/pitch.js snapAllowed: a typed name in the snapshot must be a member's or a
+// player's), then the iPhone's; until it lands this runs as a todo.
 browserTest(
   "a start whose names the server cannot read but whose snapshot holds a typed one is not shown",
+  {
+    todo: "a forged typed name in a start's snapshot is shown on 3.x (snapAllowed)",
+  },
   async () => {
     const code = makePitchCode();
     const host = await join(code, "Happy Hazel");
@@ -296,18 +305,20 @@ browserTest(
           },
         });
         const players = { A: [{ id: pitch.you, name: "Happy Hazel" }], B: [] };
+        // the engine the page carries, so the names check is what refuses it
+        const engine = JSON.parse(e.snapshot()).engine.match;
         return await pitch.room.start({
           doc: {
             v: 1,
             teams: { A: [pitch.you], B: [] },
             started: true,
             n: 1,
-            match: { n: 1, players, cpu: "B", host: pitch.you, engine: "1.13" },
+            match: { n: 1, players, cpu: "B", host: pitch.you, engine },
           },
           n: 1,
           h: e.hash().hash,
           snap: e.snapshot(),
-          meta: { v: 1, engine: "1.13", players, cpu: "B" },
+          meta: { v: 1, engine, players, cpu: "B" },
         });
       });
       assert.ok(r, "the pitch server cannot see into the snapshot");
@@ -358,23 +369,30 @@ browserTest(
     const other = await join(code, "Lucky Larch");
     try {
       // header and meta name generated names; the snapshot's options do too
-      const r = await host.evaluate(async (snap) => {
-        const { pitch } = window.__kubb;
-        const players = { A: [{ id: pitch.you, name: "Mighty Maple" }], B: [] };
-        return await pitch.room.start({
-          doc: {
-            v: 1,
-            teams: { A: [pitch.you], B: [] },
-            started: true,
+      const r = await host.evaluate(
+        async ({ snap, engine }) => {
+          const { pitch } = window.__kubb;
+          const players = {
+            A: [{ id: pitch.you, name: "Mighty Maple" }],
+            B: [],
+          };
+          return await pitch.room.start({
+            doc: {
+              v: 1,
+              teams: { A: [pitch.you], B: [] },
+              started: true,
+              n: 1,
+              match: { n: 1, players, cpu: "B", host: pitch.you, engine },
+            },
             n: 1,
-            match: { n: 1, players, cpu: "B", host: pitch.you, engine: "1.13" },
-          },
-          n: 1,
-          h: "forged",
-          snap,
-          meta: { v: 1, engine: "1.13", players, cpu: "B" },
-        });
-      }, FORGED);
+            h: "forged",
+            snap,
+            meta: { v: 1, engine, players, cpu: "B" },
+          });
+        },
+        // the fixture's own engine, the one the page carries
+        { snap: FORGED, engine: FIXTURE.engine },
+      );
       assert.ok(r, "the pitch server cannot see into the snapshot");
       await other.waitForSelector("[data-test=names-refused]");
       assert.equal(

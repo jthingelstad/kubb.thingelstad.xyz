@@ -67,7 +67,7 @@ test("the reel package is the same every time, named by its contents, with what 
   for (const name of [
     "index.mjs",
     "package.json",
-    "engines/1.13.json",
+    "engines/3.2.json",
     "node_modules/wasmoon/dist/glue.wasm",
   ])
     assert.ok(text.includes(name), name);

@@ -341,6 +341,7 @@ end
 
 local function poseCopy(p)
 	if not p then return nil end
+	p = tw.raising.flat(p)
 	return { x = p.x, y = p.y, standing = p.standing and true or false, angle = p.angle or 0 }
 end
 
@@ -537,12 +538,19 @@ function match.settleStanding(m, s)
 	local wake = nil
 	for _, p in ipairs(s.pieces) do
 		local e, k = d.exact[p.id], body.kinds[p.kind]
-		if e and e.standing and not p.toppled and p.z and k then
+		if e and p.pose.lean and p.toppled and p.z then
+			-- A rethrow or a lowering may have taken away the prop.
+			wake = wake or {}
+			wake[#wake + 1] = p.id
+		elseif e and e.standing and not p.toppled and p.z and k then
 			local cosTol = p.kind == "kubb" and cosKubb or cosTol
-			-- the long axis (column 3 of the rotation) and the lowest corner
+			-- Height of the lowest point along the local vertical. Preserve
+			-- the control's square corner even on the old cut profile.
 			local qw, qx, qy, qz = p.qw, p.qx, p.qy, p.qz
 			local r31, r32, r33 = 2 * (qx * qz - qw * qy), 2 * (qy * qz + qw * qx), 1 - 2 * (qx * qx + qy * qy)
-			local gap = p.z - (k.hx * math.abs(r31) + k.hy * math.abs(r32) + k.hz * math.abs(r33))
+			local extent = body.tune.rounded > 0 and tw.piece.extent(k, r31, r32, r33)
+				or (k.hx * math.abs(r31) + k.hy * math.abs(r32) + k.hz * math.abs(r33))
+			local gap = p.z - extent
 			if math.abs(r33) < cosTol or gap > gapTol then
 				wake = wake or {}
 				wake[#wake + 1] = p.id
@@ -563,7 +571,10 @@ function match.settleStanding(m, s)
 	local eps = debris.tune.matchEps
 	for _, p in ipairs(s.pieces) do
 		local rb = res.bodies[p.id]
-		if rb and not p.toppled then
+		if rb and p.toppled and p.role == "field" and tw.outcome.tune.inkastLean > 0
+			and (p.pose.lean or rb.touched) then
+			g.kubbs[p.id].pose = outcome.inkastPose(side,rb)
+		elseif rb and not p.toppled then
 			local piece = p.id == "king" and g.king or g.kubbs[p.id]
 			local wp = frame.pose(side, (outcome.poseOf(rb.x, rb.y, rb.z, rb.qw, rb.qx, rb.qy, rb.qz)))
 			local old = piece.pose
@@ -717,6 +728,134 @@ function match.resolve(m, res, illegal)
 	return o
 end
 
+-- A put-back is a placement by hand, outside the solver. Test the
+-- actual shapes, including tilted pieces, in a scratch world. A contact
+-- already within the ordinary rest tolerance is not an obstruction.
+local function reach(b, x, y)
+	if b.shape == 1 then return tw.collide.extent(b, x, y, 0) end
+	local u = math.abs(x*b.r13 + y*b.r23)
+	if b.rim == 0 then return b.hl*u + b.r end
+	return b.ec*u + b.rc*math.sqrt(math.max(0, 1-u*u)) + b.rim
+end
+
+local function replaceLoose(w, b, e, stayIn)
+	local function blocker()
+		for _, other in ipairs(w.bodies) do
+			if tw.collide.depth(b,other) > 0 then return other end
+		end
+	end
+	b.z = b.z - body.lowestZ(b)
+	local first = blocker()
+	if first then
+		-- A separating plane gives a clear placement in one step. If
+		-- that would hit another piece, pass its support plane too.
+		-- Never move a neighbour to make room. Test the shortest
+		-- translation first on ties by keeping the search order fixed.
+		local n, best = tw.raising.tune.searchDirections, math.huge
+		local x, y = e.x, e.y
+		for i = 0, n-1 do
+			if tw.raising.probe then tw.raising.probe() end
+			local angle = 2*math.pi*i/n
+			local u, v = math.cos(angle), math.sin(angle)
+			local r = reach(b,u,v)
+			local other = first
+			for _ = 1, #w.bodies do
+				local d = (other.x-x)*u + (other.y-y)*v + r + reach(other,u,v) + tw.rect.eps
+				if d >= best then break end
+				b.x, b.y = x+d*u, y+d*v
+				if stayIn and not pitch.onPitch(b.x,b.y) then break end
+				other = blocker()
+				if not other then
+					best, e.x, e.y = d, b.x, b.y
+					break
+				end
+			end
+		end
+	end
+	b.x, b.y, e.z = e.x, e.y, b.z
+end
+
+local function clearPutBack(m, s, res, annulled)
+	local d, g = m.debris, m.game
+	local toss = s.kind == "toss"
+	if annulled and #d.list == 0 then return end
+	-- II.B.7 and II.B.4a can return a standing piece to a place
+	-- now occupied by fallen wood. On Z only the new baton is new.
+	local returned = {}
+	if not annulled then
+		for _, p in ipairs(s.pieces) do
+			local rb = res.bodies[p.id]
+			local k = g.kubbs[p.id]
+			if toss then
+				if rb and rb.touched and k and (k.kind == "base" or k.half == s.side) then
+					returned[#returned+1] = p.id
+				end
+			elseif rb and (p.id == "king" or (k and k.where == "pitch"))
+				and (rb.toppled or not pitch.onPitch(rb.x, rb.y)) then
+				returned[#returned+1] = p.id
+			end
+		end
+		if #returned == 0 then return end
+	end
+	local pieces = outcome.pieces(g, "A")
+	debris.applyExact(d, pieces, "A")
+	local w = world.new{surface=match.surfaceName(g), ground=m.ground, scene=m.scene,
+		side="A", pieces=match.worldPieces{pieces=pieces, debris=debris.pieces(d, "A")}}
+	local function blocked(b)
+		if annulled then
+			if b.id ~= s.batonId then return false end
+			for _, other in ipairs(w.bodies) do
+				if tw.collide.depth(b,other) > world.tune.slop then return true end
+			end
+		else
+			for _, id in ipairs(returned) do
+				if tw.collide.depth(b,w.byId[id]) > world.tune.slop then return true end
+			end
+		end
+		return false
+	end
+	if toss then
+		-- II.C.4b restores the home Kubb immediately. A fouled drill
+		-- stays out for scoring but is still wood on the field until
+		-- the round ends. Do not start the next throw inside the prop.
+		for _, k in ipairs(g:onPitch()) do
+			local e = d.exact[k.id]
+			if k.kind == "field" and k.half ~= s.side and e and blocked(w.byId[k.id]) then
+				replaceLoose(w, w.byId[k.id], e)
+				k.pose.x, k.pose.y = e.x, e.y
+				e.ex, e.ey = e.x, e.y
+			end
+		end
+		return
+	end
+	if not annulled then
+		-- A pushed Kubb can have a standing neighbor slide into
+		-- its old footprint. Keep the returned piece fixed. Move a
+		-- displaced neighbor only as far as needed to stand clear,
+		-- without taking it off the pitch or replanting its foot.
+		local fixed = {}
+		for _,id in ipairs(returned) do fixed[id]=true end
+		for _,k in ipairs(g:onPitch()) do
+			local e, b = d.exact[k.id], w.byId[k.id]
+			if e and e.standing and not fixed[k.id] and blocked(b) then
+				replaceLoose(w,b,e,true)
+				k.pose.x,k.pose.y = e.x,e.y
+				e.ex,e.ey = e.x,e.y
+				if e.seatAnchor then e.seatAnchor=false end
+			end
+		end
+	end
+	for _, e in ipairs(d.list) do
+		local b = w.byId[e.id]
+		if blocked(b) then
+			-- Keep the ruling, score, and all unobstructed wood fixed.
+			-- Put the loose piece back on the ground at the nearest
+			-- available spot, in deterministic list and search order.
+			replaceLoose(w, b, e)
+		end
+	end
+end
+
 -- After the engine has ruled on a throw: what stays lying on the pitch for
 -- the next throw of this turn. The thrown baton lies where it came to rest;
 -- every kubb this throw toppled that the engine took off the pitch (into a
@@ -727,6 +866,10 @@ end
 -- exact poses (core/debris); the game over: nothing.
 function match.carryDebris(m, s, res, turn, batonRec)
 	local g, d = m.game, m.debris
+	local putBack = batonRec and batonRec.token == "Z"
+	-- An annulled blow does not dislodge planted wood, even if a
+	-- piece returned to its initial location before the ruling.
+	local restoreGrip = putBack and world.tune.seatHistory > 0
 	if g.phase == "over" then
 		debris.clear(d)
 		return
@@ -734,8 +877,11 @@ function match.carryDebris(m, s, res, turn, batonRec)
 	if g.turn ~= turn then
 		-- the turn is over: its debris is picked up, but the standing
 		-- pieces stay as this throw left them
-		debris.recordExact(d, g, res, s.side)
+		if not restoreGrip then debris.recordExact(d, g, res, s.side) end
 		debris.begin(d, g.turn)
+		if not putBack and s.kind=="baton" and tw.raising.tune.clearPlacements>0 then
+			clearPutBack(m,s,res,false)
+		end
 		return
 	end
 	if s.kind == "toss" then
@@ -743,8 +889,14 @@ function match.carryDebris(m, s, res, turn, batonRec)
 		-- judged (out ones too), and any it struck: only their exact rest
 		-- poses are carried. A kubb whose support was picked up at the
 		-- judgment lies flat where it is, not floating at its old height.
-		debris.recordExact(d, g, res, s.side)
+		debris.recordExact(d, g, res, s.side, world.tune.seatHistory > 0)
 		local j = g.judgment
+		-- Lowering changes the height even when the footprint did
+		-- not move. Never restore the old elevated pose at that XY.
+		for _, id in ipairs(j and j.loweredIds or {}) do
+			d.exact[id] = nil
+			d.settle = true
+		end
 		for _, id in ipairs(j and j.lifted or {}) do
 			d.exact[id] = nil
 			d.settle = true
@@ -754,9 +906,9 @@ function match.carryDebris(m, s, res, turn, batonRec)
 		if j and ((j.rethrow or 0) > 0 or (j.rescue or 0) > 0 or (j.punish or 0) > 0) then
 			d.settle = true
 		end
+		if tw.raising.tune.clearPlacements > 0 then clearPutBack(m, s, res, false) end
 		return
 	end
-	local putBack = batonRec and batonRec.token == "Z"
 	if not putBack then
 		debris.carry(d, res, s.side)
 		for _, id in ipairs(res.toppled or {}) do
@@ -765,7 +917,8 @@ function match.carryDebris(m, s, res, turn, batonRec)
 		end
 	end
 	if s.batonId then debris.add(d, s.batonId, "baton", res, s.side) end
-	debris.recordExact(d, g, res, s.side)
+	if not restoreGrip then debris.recordExact(d, g, res, s.side) end
+	if tw.raising.tune.clearPlacements > 0 then clearPutBack(m, s, res, putBack) end
 end
 
 -- Resign: the team on turn gives up (DESIGN 7: `G` on its own turn).

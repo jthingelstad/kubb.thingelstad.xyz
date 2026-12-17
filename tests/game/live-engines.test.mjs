@@ -1,9 +1,9 @@
 // A live older engine on a pitch (docs/ENGINES.md "Play on the newest and the live,
 // replays for 28 days") through the real controller, the built site and the local
 // pitch server and api (tools/pitch-dev.mjs). The site's own live older engine is used
-// when it carries one (2.1 and 1.13 beside 3.0 since web 1.75.0, for the 2.1.2 and the
-// App Store's 2.0 apps; the first of them, 2.1, stands for the older engine).
-// When it carries none, the built site is given one after it is built: a second engine
+// when it carries one (the first of them, newest first, stands for the older engine).
+// When it carries none (web 3.2.0 carries 3.2 alone, docs/ENGINES.md), the built site
+// is given one after it is built: a second engine
 // made at test time (tests/engine/engine-fixture.mjs: the vendored sources with only the
 // version changed, one minor below the newest) as a bundle beside the newest's, marked
 // `live` in every page's engines map as tools/build.mjs marks one pinned live. A web
@@ -55,8 +55,8 @@ const LIVE = carriedEngines().find(
 );
 const OLD = LIVE?.mm ?? `${major}.${minor - 1}`;
 const OLD_VERSION = LIVE?.version ?? `${OLD}.9`;
-// what a page announces: the newest and every live older engine, newest first (3.0, 2.1
-// and 1.13 since web 1.75.0), or the newest and the one made here
+// what a page announces: the newest and every live older engine, newest first, or the
+// newest and the one made here
 const ALL = LIVE
   ? [
       NEW,
@@ -68,6 +68,41 @@ const ALL = LIVE
 
 // The built site at root given a live older engine: its bundle under assets/, and an
 // entry in every page's engines map.
+function addLiveEngine(root) {
+  const tree = fs.mkdtempSync(path.join(os.tmpdir(), "kubb-live-engine-"));
+  try {
+    writeEngineTree(tree, OLD_VERSION);
+    const file = `assets/lua-sources-${OLD}-test.json`;
+    fs.writeFileSync(path.join(root, file), bundleText(tree).text);
+    const block =
+      /(<script type="application\/json" id="kubb-config">)([^<]*)(<\/script>)/;
+    let pages = 0;
+    for (const e of fs.readdirSync(root, {
+      recursive: true,
+      withFileTypes: true,
+    })) {
+      if (!e.isFile() || !e.name.endsWith(".html")) continue;
+      const html = path.join(e.parentPath, e.name);
+      const text = fs.readFileSync(html, "utf8");
+      const m = text.match(block);
+      if (!m) continue;
+      const config = JSON.parse(m[2]);
+      if (!config.engines?.[NEW]) continue;
+      config.engines[OLD] = {
+        version: OLD_VERSION,
+        luaUrl: `/${file}`,
+        live: true,
+      };
+      const json = JSON.stringify(config).replace(/</g, "\\u003c");
+      fs.writeFileSync(html, text.replace(block, `$1${json}$3`));
+      pages++;
+    }
+    if (!pages) throw new Error("no game page with an engines map");
+  } finally {
+    fs.rmSync(tree, { recursive: true, force: true });
+  }
+}
+
 let env, rooms;
 before(async () => {
   if (!available) return;

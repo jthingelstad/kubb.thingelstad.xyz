@@ -199,19 +199,19 @@ browserTest(
         host,
         () => window.__kubb.pitch.room.doc?.teams.B.length === 1,
       );
-      // what a page says: the newest, marked, and the live older ones beside it (3.0, 2.1
-      // and 1.13 for older TestFlight and App Store builds)
+      // what a page says: the newest, marked, and the live older ones beside it (none
+      // since web 3.2.0: 3.2 alone, docs/ENGINES.md)
       await waitFor(
         guest,
         () =>
           // the whole version since engine 3.0.3, with bot names
-          window.__kubb.pitch.room.me.engine === "3.1.1+engines" &&
+          window.__kubb.pitch.room.me.engine === "3.2.0+engines" &&
           window.__kubb.pitch.room.me.features?.join() === "botNames" &&
-          window.__kubb.pitch.room.me.engines.join() === "3.1,3.0,2.1,1.13",
+          window.__kubb.pitch.room.me.engines.join() === "3.2",
       );
       await freeze(watcher, IPHONE_09);
       await sawMember(host, "0.9+engines");
-      assert.equal(await roomEngine(host), "3.1");
+      assert.equal(await roomEngine(host), "3.2");
       assert.equal(await host.isHidden("[data-test=lobby-engine]"), true);
       // the options are drawn (the Computer row shows only while a side is empty)
       await lobbyOptions(host);
@@ -222,7 +222,7 @@ browserTest(
       for (const p of [host, guest])
         await waitFor(p, () => !!window.__kubb.pitch.state().matchEngine);
       const [h, g] = await Promise.all([pst(host), pst(guest)]);
-      assert.equal(h.matchEngine, "3.1");
+      assert.equal(h.matchEngine, "3.2");
       const v = await host.evaluate(() => window.__kubb.engine.version);
       assert.deepEqual(
         [h.engine, g.engine, h.announced, g.announced],
@@ -230,7 +230,7 @@ browserTest(
       );
       assert.deepEqual(
         await host.evaluate(() => window.__kubb.engines.carried()),
-        ["3.1", "3.0", "2.1", "1.13"],
+        ["3.2"],
       );
       for (const p of [host, guest, watcher]) assert.deepEqual(p.errors, []);
     } finally {

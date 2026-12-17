@@ -1,12 +1,24 @@
 [
   {
     "part": "web",
-    "version": "3.1.34",
+    "version": "3.2.0",
     "date": "2026-12-17",
-    "engine": "3.1.1",
+    "engine": "3.2.0",
     "notes": [
+      "New throws on engine 3.2: ARC sets how high the baton leaves your hand, and the release tells you if you let go EARLY, ON TIME or LATE.",
       "Tap to centre your aim. Drag for a close look at the wood and let go to keep your exact aim, even between two kubbs.",
-      "In the Backyard, the throw meter and hints now follow the setting you picked for that game."
+      "In the Backyard, the throw meter and hints now follow the setting you picked for that game.",
+      "Games from earlier versions can no longer be continued or replayed. Online play needs the newest app on iPhone."
+    ]
+  },
+  {
+    "part": "engine",
+    "version": "3.2.0",
+    "date": "2026-12-17",
+    "throws": "changed",
+    "notes": [
+      "ARC sets the launch angle, and letting go early pulls right, late pulls left.",
+      "Your thrower steps in a little when a kubb or stake would block the throw. The wood has rounder edges everywhere it touches."
     ]
   },
   {

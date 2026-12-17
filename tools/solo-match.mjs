@@ -119,9 +119,13 @@ export async function playSolo(setup, sources = bundleLua()) {
       const hi = d.powerHi ?? 130;
       const rlo = d.releaseLo ?? 72;
       const rhi = d.releaseHi ?? 108;
-      // a fair hand: mostly inside the power and release windows, sometimes not
-      const back = lo - 4 + rnd() * (hi - lo + 8);
-      const stop = rlo - 6 + rnd() * (rhi - rlo + 12);
+      // a fair hand: mostly inside the power and release windows, sometimes not. The
+      // miss scales with each window (engine 3.2's are far narrower than the 18 and 36
+      // degrees the fixed 4 and 6 were made for), so the hand stays as fair as before.
+      const pm = (hi - lo) * (4 / 18),
+        rm = (rhi - rlo) * (6 / 36);
+      const back = lo - pm + rnd() * (hi - lo + 2 * pm);
+      const stop = rlo - rm + rnd() * (rhi - rlo + 2 * rm);
       const action = dialThrow(engine, back, stop, 1050 + rnd() * 450);
       if (!action) {
         if (++misses > 20) throw new Error("the dial made no throw");

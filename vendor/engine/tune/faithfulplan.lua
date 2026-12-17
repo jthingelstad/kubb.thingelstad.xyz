@@ -38,7 +38,7 @@ import "core/body"
 import "core/flight"
 import "core/autothrow"
 import "core/throwplan"
-import "tune/drillaim"
+import "tune/fieldaim"
 
 local body, flight, autothrow, plan = tw.body, tw.flight, tw.autothrow, tw.plan
 
@@ -59,6 +59,15 @@ function tune.dragFor(kind)
 	local m = body.massOf(kind, bk)
 	if m == m0 then return k end
 	return k * m0 / m
+end
+
+-- A local equipment profile can select masses after the host tune.
+-- Recalculate from the original constants once, before creating bodies.
+function tune.refreshDrag()
+	local dk = flight.tune.dragK
+	local kinds = {}
+	for kind in pairs(dk) do kinds[#kinds + 1] = kind end
+	for _, kind in ipairs(kinds) do dk[kind] = tune.dragFor(kind) end
 end
 
 -- The computer's hand on the real pieces (1.7.0; docs/notes/computer-player.md "The hand on
@@ -86,15 +95,17 @@ local applied = false
 function tune.apply()
 	if applied then return end
 	applied = true
-	tw.drill.tune.measuredAim = tw.tune.drillaim
-	local dk = flight.tune.dragK
-	local kinds = {}
-	for kind in pairs(dk) do kinds[#kinds + 1] = kind end
-	for _, kind in ipairs(kinds) do dk[kind] = tune.dragFor(kind) end
+	tw.drill.tune.measuredAim = tw.tune.fieldaim
+	tw.drill.tune.zeroSpin = 1
+	plan.tune.flatHand = 1
+	autothrow.tune.sharedHand = 1
+	tune.refreshDrag()
 	for _, name in ipairs(tune.arm) do
 		local m = assert(plan.meters[name], "no plan.meters." .. name)
 		m.arm = 1
 	end
+	-- Only the faithful hand has been measured on the six/seven corner play.
+	autothrow.tune.inkast.pro.corner = 1
 	local ap = autothrow.tune.apart
 	for name, byLevel in pairs(tune.hand) do
 		local t = assert(ap[name], "no autothrow.tune.apart." .. name)

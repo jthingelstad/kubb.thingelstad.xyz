@@ -24,7 +24,6 @@ import {
   socialOff,
   sit,
   addBot,
-  lobbyOptions,
 } from "./browser.mjs";
 import { startPitchServer } from "../../tools/pitch-dev.mjs";
 import { makePitchCode } from "../../src/net/pitch-client.js";
@@ -608,7 +607,7 @@ browserTest(
 );
 
 browserTest(
-  "the lobby: a seat added, re-levelled and removed; six a team; START with no person; Kid",
+  "the lobby: a seat added, re-levelled and removed; six a team; START with no person; no Kid",
   async () => {
     // These pages take the site's file with every social part off, and read
     // "computer" (with `bots` on, "bot": the two tests above).
@@ -722,84 +721,13 @@ browserTest(
     });
     assert.deepEqual(fit, { over: 0, small: 0, wide: true });
 
-    // Kid: gone from the web (src/game/kid-mode.js), so no Kid match switch, on 2.1 or
-    // on 1.13. A pitch on 1.13 is kept live for the App Store's 2.0 apps (the host
-    // announces only 1.13, as such an iPhone on the pitch makes it play), and a 2.0 host
-    // may still choose Kid there: written into the document here as that app writes it,
-    // every seat reads Kid, keeping its own level for when Kid goes off, and the switch
-    // is there only to turn it off
+    // Kid: gone from the web (src/game/kid-mode.js), so no Kid match switch. (A Kid
+    // pitch on 1.13 went with web 3.2.0: 3.2 alone, docs/ENGINES.md.)
     assert.equal(
       await host.locator("[data-key=computer-kid]").count(),
       0,
-      "2.1: no Kid match switch",
+      "no Kid match switch",
     );
-    await host.evaluate(() => {
-      const p = window.__kubb.pitch;
-      p.carries = ["1.13"];
-      p.roomKey = null;
-      p.renderLobby();
-    });
-    await waitFor(host, () => {
-      const p = window.__kubb.pitch;
-      p.roomKey = null;
-      return p.roomEngine().engine === "1.13";
-    });
-    assert.equal(
-      await host.locator("[data-key=computer-kid]").count(),
-      0,
-      "1.13: no Kid match switch",
-    );
-    const kidByTwoZero = () =>
-      host.evaluate(() =>
-        window.__kubb.pitch.room.update((d) => ({
-          ...d,
-          settings: { ...d.settings, computer: "kid" },
-        })),
-      );
-    await kidByTwoZero();
-    await waitFor(host, () =>
-      [...document.querySelectorAll("[data-seat]")].every(
-        (r) => r.dataset.level === "kid",
-      ),
-    );
-    await waitFor(guest, () =>
-      [...document.querySelectorAll("[data-seat]")].every((r) =>
-        r.textContent.endsWith("Kid"),
-      ),
-    );
-    await host.evaluate(() =>
-      document
-        .querySelector("[data-test=lobby-opt-computer]")
-        ?.scrollIntoView({ block: "center" }),
-    );
-    await shot(host, "kid-pitch-computer-row-390x844");
-    await host.evaluate(() =>
-      document
-        .querySelector("[data-test=team-B-kid]")
-        ?.scrollIntoView({ block: "center" }),
-    );
-    await shot(host, "kid-pitch-with-seats-390x844");
-    // the game's options: under OPTIONS on a phone (the Pickers board's Game options)
-    await lobbyOptions(host);
-    await host.click("[data-key=computer-kid] .seg-btn[data-value=off]");
-    await waitFor(host, () =>
-      [...document.querySelectorAll("[data-seat]")].every(
-        (r) => r.dataset.level === "club",
-      ),
-    );
-    await waitFor(
-      host,
-      () => !document.querySelector("[data-key=computer-kid]"),
-    );
-    await host.click("[data-test=lobby-options-done]");
-    await kidByTwoZero();
-    await waitFor(
-      host,
-      () => window.__kubb.pitch.room.doc.settings?.computer === "kid",
-    );
-    await host.click("[data-test=lobby-start]");
-    await waitFor(host, () => window.__kubb.pitch.mode === "match");
-    assert.equal(await host.evaluate(() => window.__kubb.game.need?.kid), true);
     assert.deepEqual(host.errors, []);
     await host.ctx.close();
     await guest.ctx.close();

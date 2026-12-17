@@ -75,11 +75,27 @@ world.tune = {
 	iterations = 4,        -- velocity passes per step with the position bias (guess: enough for
 	                       -- a kubb on its edge and three-kubb dominoes at 240 Hz)
 	relaxIterations = 1,   -- passes without the bias
+	contactIterations = 0, -- development: converge each connected set, max passes per stage
 	slop = 0.0005,         -- m of overlap left alone (stops resting contacts flickering)
 	pushRate = 0.2,        -- fraction of the overlap beyond slop removed per step
 	maxPush = 0.5,         -- m/s cap on the push-apart speed
 	margin = 0.002,        -- m; contacts are made this far before touching, plus the distance
 	                       -- the pieces can close in one step (speculative contacts)
+	releaseDig = 0,       -- development: leave the turf plug behind upon detachment
+	pairDisk = 0,         -- development: solve wood friction in the full contact plane
+	contactMomentum = 0,  -- development: carry solved world angular momentum across a pose change
+	contactFrame = 0,     -- development: freeze all contact arms and inertia through rebound
+	supportGraph = 0,     -- development: follow pressure through a stack before sleeping
+	supportPatch = 0,     -- development: solve simultaneous supports of a rounded block together
+	supportDrag = 0,      -- development: share a ground load continuously between side and end
+	blockPatch = 0,       -- development: simultaneous rounded block contacts share the load
+	blockSplit = 0,       -- development: approach moving rounded blocks before solving impact
+	groundSplit = 0,      -- development: separate distinct fast ground arrivals within a substep
+	coupledDig = 0,       -- development: solve a rounded block's dig with its ground reaction
+	groundDisk = 0,       -- development: solve a block's two ground tangents together
+	groundSub = 0,        -- development: use the island step for ground approaches too
+	warmClosing = 0,      -- development: discard the last impulse if already separating
+	contactOnPressure = 0, -- development: keep free flight and fresh turf until an impulse
 	restitutionSpeed = 0.4,-- m/s; slower impacts do not bounce
 	batonTurnHold = 1,     -- share of the ground's rolling resistance (surf.roll) that also holds a
 	                       -- baton's end-over-end turn on the ground (all of it holds its roll
@@ -105,6 +121,9 @@ world.tune = {
 	                       -- first step since 1.0 (from 4 s into a throw in 0.18)
 	warm = 0.9,            -- fraction of last step's ground impulses applied up front
 	gyro = true,           -- gyroscopic term (torque-free precession; implicit, stable)
+	freeTurn = 0,          -- exact symmetric-top motion between contacts, absent air torque
+	airSplit = 0,          -- development: symmetric air kicks around this many exact free turns,
+	                       -- or 0 for the original flightTurns integrator
 	flightTurns = 4,       -- a drilled kubb's turn in flight (the air's turn, the gyroscopic term
 	                       -- and its attitude) is stepped this many times a step: a drill spinning
 	                       -- at 25 rad/s or more precesses too far in one 1/240 s step (docs/notes/physics.md,
@@ -122,7 +141,8 @@ world.tune = {
 	pitchLength = 8,
 	outMargin = 0.04,      -- m beyond a pitch line before a center counts as out (base kubbs
 	                       -- stand centered on the baselines)
-	maxTime = 12,          -- s; a throw is called at rest after this long regardless
+	maxTime = 12,          -- s before an unfinished throw reaches its deadline
+	gravityClock = 0,     -- development: allow equal free-fall times on low-gravity pitches
 	islands = 0,           -- n > 0 (built switched off; tune/faithful.lua): the island, every awake piece within
 	                       -- reach of another piece, is stepped in n substeps of dt / n, its pair contacts
 	                       -- warm started substep to substep and step to step; the rest once (world.step,
@@ -145,6 +165,7 @@ world.tune = {
 	                       -- (docs/notes/physics.md "The real pieces")
 	seatSlide = 0.005,     -- m the base slides before the turf lets it go
 	seatLift = 0.003,      -- m it lifts
+	seatHistory = 0,      -- carry the original grip or its loss across throws
 	seatOn = 1,            -- 1 (as shipped from 1.0.0): a kubb standing plumb leans in its seat in
 	                       -- the turf, up to its surface's `seat` (world.seat). 0: kubbs stand
 	                       -- plumb, as before 1.0. The owner, 2026-11-22: "yes turn on the kubbs
@@ -156,7 +177,7 @@ world.tune = {
 	                       -- opts.ground; else the surface's default pitch, seed 0). In place of the
 	                       -- texture's hashed cells, its bump tilt and the seat's hashed lean
 	                       -- (docs/notes/physics.md "The pitch"). 0: the plane with the texture, as before
-	stakeHeight = 0.15,    -- m above the ground (6 inches, Jamie 2026-11-14); stakes are fixed posts of radius pitch.stakeRadius
+	stakeHeight = body.kinds.stake.length,    -- m above the ground (6 inches, Jamie 2026-11-14); stakes are fixed posts of radius pitch.stakeRadius
 	-- the air's drag on a thrown piece per kind (world.airDrag) is
 	-- tw.flight.tune.dragK, the figure the aim solves with
 	aeroK = 0.00022,       -- the air's turn on a drilled kubb in flight (world.aeroTurn): rho (k2 - k1)
@@ -175,6 +196,8 @@ world.tune = {
 --               and ramp goes 0 -> 1 between digSpeed and digSpeed + digRamp
 --   digSpeed, digRamp  m/s
 --   digLever    m; rolling resistance lever (per unit dig) a dug-in body gets
+--   impactStiffness  optional N/m normal loading scale for rounded blocks.
+--               A missing or nonpositive value leaves the plane rigid.
 --   digTime     s; how fast that lever fades
 --   roll        m; rolling resistance lever for the round baton at all times
 --   boxRoll     (optional; foam) m: rolling resistance lever for a box (a kubb, the king)
@@ -191,13 +214,13 @@ world.tune = {
 --               bumpSpeed m/s) meets ground sloped up to bump (times its
 --               steepness squared) each way, and that step's push and friction
 --               lean with it, so it is turned and nothing is added
---     drag      1/s: a lying piece or a baton touching the ground with its
---               full weight loses this share of its ground speed a second (the
---               blades hold it; pressed more lightly, less)
+--     drag      1/s: a piece lying on the ground with its full weight loses
+--               this share of its ground speed and spin a second. With
+--               supportDrag, the side's share of the load sets this rate
+--               and the end's share sets the footMu and hold effects below.
 --     grip, gripSpeed  1/s and m/s: and this much more a second below
 --               gripSpeed, so it stops instead of creeping
 --     footMu, footSpeed  (optional; snow) a piece standing on an end
---               (within 30 degrees of upright: a kubb, the king or a baton)
 --               whose foot slides faster than footSpeed m/s ploughs: a
 --               resistance at the foot of at most footMu times the ground's
 --               push, so it tips the way it is going where the surface's own
@@ -211,7 +234,7 @@ world.tune = {
 --               has slid since it last left the ground (snow piles up in front
 --               of it), so a slide starts slick and ends heavy
 --     hold      1/s (optional; grid): a kubb or the king standing on an end
---               (within 30 degrees of upright) on the ground loses this share of
+--               on the ground loses this share of
 --               its turn about the level axes a second, at its full weight (its
 --               rocking: pressed more lightly, less). A rate, not a lever, so it
 --               never holds a piece balanced past its edge: a glancing touch
@@ -419,6 +442,7 @@ function world.addStakes(w)
 		b.r = r
 		b.hl = h / 2 - r
 		b.radius = h / 2
+		if b.rim > 0 then body.rodRim(b, b.rim) end
 		body.setPose(b, s.x, s.y, h / 2, 1, 0, 0, 0)
 		b.awake = false
 	end
@@ -447,7 +471,10 @@ end
 -- while nothing plays) use the same, so a kubb does not jump when a throw's world is built.
 local COS_SEAT <const> = 0.866   -- cos 30 degrees: a kubb standing within this of upright is seated (tune.seatHold)
 
-function world.seat(surface, kind, x, y, qw, qx, qy, qz, pitch)
+function world.seat(surface, kind, x, y, qw, qx, qy, qz, pitch, anchor)
+	-- A new placement can lean or seat in the turf. Restoring an
+	-- existing contact must not move it, even if it is exactly upright.
+	if kind == "kubb" and world.tune.seatHistory > 0 and anchor ~= nil then return qw, qx, qy, qz, false end
 	if type(surface) == "string" then surface = world.surfaces[surface] end
 	if pitch then
 		return qw, qx, qy, qz, (kind == "kubb" or kind == "king") and qx == 0 and qy == 0
@@ -470,6 +497,25 @@ function world.seat(surface, kind, x, y, qw, qx, qy, qz, pitch)
 	return qw, qx, qy, qz, true
 end
 
+-- A grip can only have started with the foot against the ground. Its
+-- center is at most one tilted half-diagonal above the contact point.
+-- Use the same foot, slide and lift as the running solver. Allow only
+-- roundoff from encoding the pose and changing throwing ends.
+function world.validSeat(p, a)
+	local k, t = body.kinds.kubb, world.tune
+	local eps = 1e-10
+	local qw, qx, qy, qz = p.qw, p.qx, p.qy, p.qz
+	if abs(qw^2 + qx^2 + qy^2 + qz^2 - 1) > eps then return false end
+	local _, _, ux, _, _, uy, _, _, uz = quat.toMatrix(qw, qx, qy, qz)
+	if abs(uz) <= COS_SEAT or p.toppled then return false end
+	local maxZ = sqrt((k.hx^2 + k.hy^2) * (1 - COS_SEAT^2))
+	if a.z < -eps or a.z > maxZ + eps then return false end
+	local h = uz > 0 and k.hz or -k.hz
+	local dx, dy, dz = p.x - h * ux - a.x, p.y - h * uy - a.y, p.z - h * uz - a.z
+	return dx^2 + dy^2 <= (t.seatSlide + eps)^2 and dz <= t.seatLift + eps
+		and p.z - h * uz >= -t.slop - eps
+end
+
 -- Add a piece at rest on the ground. p = { id, kind, x, y, yaw } stands a
 -- kubb or king up (a baton lies along yaw); or give a full pose
 -- p.qw, p.qx, p.qy, p.qz (z is then chosen so it rests on the ground unless
@@ -486,7 +532,9 @@ function world.addPiece(w, p)
 		end
 	end
 	local seated
-	qw, qx, qy, qz, seated = world.seat(w.surface, p.kind, p.x or 0, p.y or 0, qw, qx, qy, qz, w.pitch)
+	local anchor = p.seatAnchor
+	if world.tune.seatHistory <= 0 then anchor = nil end
+	qw, qx, qy, qz, seated = world.seat(w.surface, p.kind, p.x or 0, p.y or 0, qw, qx, qy, qz, w.pitch, anchor)
 	body.setPose(b, p.x or 0, p.y or 0, 0, qw, qx, qy, qz)
 	if p.z and not seated then
 		b.z = p.z
@@ -501,14 +549,18 @@ function world.addPiece(w, p)
 	-- the ground, and that end's ground contact slots (core/collide: a box's corners 1 to 4
 	-- at local -z and 5 to 8 at +z; a bevelled box's ring 1 to 8 and 9 to 16)
 	local sm = w.surface.seatMu or 0
-	if world.tune.seatHold > 0 and p.kind == "kubb" and sm > 0 and not b.toppled and abs(b.r33) > COS_SEAT then
+	if anchor ~= false and world.tune.seatHold > 0 and p.kind == "kubb" and sm > 0 and not b.toppled and abs(b.r33) > COS_SEAT then
 		local s = (b.r33 > 0) and 1 or -1
 		local per = (b.bevel > 0) and 8 or 4
 		b.seated = true
 		b.seatLo = (s > 0) and 1 or (per + 1)
 		b.seatHi = b.seatLo + per - 1
 		b.seatS = s
-		b.seatX, b.seatY, b.seatZ = b.x - s * b.hz * b.r13, b.y - s * b.hz * b.r23, b.z - s * b.hz * b.r33
+		if anchor then
+			b.seatX, b.seatY, b.seatZ = anchor.x, anchor.y, anchor.z
+		else
+			b.seatX, b.seatY, b.seatZ = b.x - s * b.hz * b.r13, b.y - s * b.hz * b.r23, b.z - s * b.hz * b.r33
+		end
 	end
 	return b
 end
@@ -571,6 +623,12 @@ function world.batonLaunchState(x, lineY, swivel, loftDeg, speed, tumbleRate, ti
 	local dx, dy = sin(swivel), cos(swivel)
 	local lx, ly, lz = launchDir(swivel, loftDeg)
 	local tau = rad(tiltDeg or 0)
+	-- A motionless turn plane for a level, end-on cylinder changes only
+	-- the arbitrary roll of its local axes. Give equivalent launches
+	-- identical frames. Keep the measured tilt in the action for replay.
+	if body.tune.rounded > 0 and tw.flight.levelGrip(tumbleRate, tip) then
+		tau = 0
+	end
 	-- u: "up" of the turning plane, z turned about d toward the right by tau
 	local rx, ry = dy, -dx
 	local st, ct = sin(tau), cos(tau)
@@ -744,6 +802,7 @@ local K_GF <const> = 78      -- the step in which the bounce passes take the man
 local K_PS <const> = 79      -- the contact's gap (B's own surface is sep along -n from the point)
 local K_LW <const>, K_LW1 <const>, K_LW2 <const> = 80, 81, 82   -- (tune.islands) a pair contact's impulses
                                                                 -- before the bounce passes: its warm start
+local K_DIG <const> = 83     -- candidate rolling lever (m) for the first press on a patch
 local MF_MAX <const> = 8     -- the most records a manifold takes (body.tune.rimPoints)
 
 local REC = {}   -- the records of this step's active contacts, 1 .. nRec (reused)
@@ -757,9 +816,20 @@ local BOUNCE = {}   -- the records a bounce pass solves, 1 .. nBounce (reused)
 
 -- Per body, filled each step: position, bounding radius, awake, speed bound.
 local BX, BY, BZ, BR, AW, SPD, NXT = {}, {}, {}, {}, {}, {}, {}
+local DRAG = { ends = {}, first = {}, last = {} }   -- end share and span of loaded ground records
 -- Per awake body, its velocity before this step's forces (world.step stage 1),
 -- for the trapezoid move of a body with no contact (stage 5)
 local OVX, OVY, OVZ = {}, {}, {}
+local OWX, OWY, OWZ = {}, {}, {}
+local function rememberMotion(b, i)
+	OVX[i], OVY[i], OVZ[i] = b.vx, b.vy, b.vz
+	if world.tune.contactMomentum > 0 then
+		b.gyroX, b.gyroY, b.gyroZ = 0, 0, 0
+	end
+	if world.tune.freeTurn > 0 then
+		OWX[i], OWY[i], OWZ[i] = b.wx, b.wy, b.wz
+	end
+end
 -- Bodies woken in this step's pair loop (indices), and for each the index below
 -- which its pairs with sleepers were passed untested (world.step).
 local WK, WLO = {}, {}
@@ -781,8 +851,7 @@ local cFeat = C.feat
 -- velocity past it, and k = 0.5 rho Cd A / m per kind (b.dragK,
 -- tw.flight.tune.dragK, where the figures and their sources are). Still air
 -- or wind, the same quadratic drag; the aim solves with it in still air
--- (flight.carry). Applied by world.step and the lone step alike (written out
--- there, term for term: no call per step), right after gravity, only to
+-- (flight.carry). Applied by world.step and the lone step alike, right after gravity, only to
 -- w.projectile until its first contact: after that the
 -- pieces move slowly and briefly through the air (a kubb knocked flying at
 -- 3 m/s for 0.3 s would lose about 5 cm/s) and the ground's forces dwarf it.
@@ -793,6 +862,38 @@ local function airDrag(w, b, dt)
 	b.vx, b.vy, b.vz = b.vx + kd * rx, b.vy + kd * ry, b.vz + kd * rz
 end
 world.airDrag = airDrag
+
+-- Integrate the centre only when no contact impulse acted on the body.
+local function moveFree(b, vx, vy, vz, h)
+	b.x, b.y, b.z = b.x + (vx + b.vx) * h, b.y + (vy + b.vy) * h, b.z + (vz + b.vz) * h
+end
+
+-- Clean baton in the vertical plane of its launch. Use the world's actual
+-- fixed steps, including the order of gravity and drag. Interpolate inside a
+-- step rather than changing the simulation rate with the number of dashes.
+-- No geometry, impacts, rotation or wind enter this centre-line preview.
+function world.batonArc(speed, loft, h, law, duration, n, ranges, heights)
+	local dt, g = world.tune.dt, law and law.g or world.tune.g
+	local _, dy, dz = launchDir(0, loft)
+	local air = { windX = 0, windY = 0 }
+	local b = { x = 0, y = 0, z = h, vx = 0, vy = speed * dy, vz = speed * dz,
+		dragK = tw.flight.tune.dragK.baton * (law and law.drag or 1) }
+	ranges[0], heights[0] = 0, h
+	local t, y, z = 0, 0, h
+	for i = 1, n do
+		local at = duration * i / n
+		while t < at do
+			y, z = b.y, b.z
+			local vy, vz = b.vy, b.vz
+			b.vz = vz - g * dt
+			airDrag(air, b, dt)
+			moveFree(b, 0, vy, vz, 0.5 * dt)
+			t = t + dt
+		end
+		local f = 1 - (t - at) / dt
+		ranges[i], heights[i] = y + f * (b.y - y), z + f * (b.z - z)
+	end
+end
 
 -- The air's turn on the thrown piece in flight (2026-11-16, "Drilling"): a
 -- block moving at an angle to its long axis is turned broadside by the air
@@ -872,8 +973,24 @@ end
 -- it is normalized and the rotation matrix, world inverse inertia and world
 -- spin are made once at the end. Called by the lone step and by world.step's
 -- stage 5, so the two stay identical; stage 1 applies neither term to it.
--- Written out: one call a step, no tables, one square root.
+-- The original integrator below stays available for replay.
 local function flightTurn(w, b, dt, n, useGyro)
+	-- Normalizing a first-order quaternion step turns a spinning face by
+	-- 2 atan(|w| h / 2) instead of |w| h. A check of the nose alone misses
+	-- that phase loss. Split the air torque symmetrically around the same
+	-- exact free motion used between bounces. The relative air velocity
+	-- stays fixed over dt, but each kick sees the updated attitude.
+	local parts = world.tune.airSplit
+	if parts > 0 and useGyro and b.Ix == b.Iy then
+		local h = dt / parts
+		aeroTurn(w, b, 0.5 * h)
+		for i = 1, parts do
+			body.freeTurn(b, b.wx, b.wy, b.wz, h)
+			-- Adjacent half kicks at the same attitude combine.
+			aeroTurn(w, b, i == parts and 0.5 * h or h)
+		end
+		return
+	end
 	local hs = dt / n
 	local h = 0.5 * hs
 	local r11, r12, r13, r21, r22, r23, r31, r32, r33 =
@@ -964,6 +1081,8 @@ end
 -- K_REST): the normal impulse, then the friction, capped at mu times the
 -- normal impulse accumulated so far. Returns the largest change it made to
 -- any impulse (N s), for the bounce passes' convergence test.
+local friction = {}  -- shared by the single-point and patch solvers below
+
 -- A rim end's manifold (K_GN, set in world.step's prepare): the records of one end of a
 -- rim baton against the ground or one other piece, normals alike. Solved together, as a
 -- flat face meets a plane: their normal impulses solved as one small system in each pass (so
@@ -977,7 +1096,111 @@ end
 -- square on the ground was pushed aside (0.57 m/s from a plumb drop; docs/notes/physics.md
 -- "The real pieces"). Returns the largest change it made to any impulse.
 local MF_EPS <const> = 1e-6
-local MK, MS, MB, MF, MV, ML, ML0, MA, MI = {}, {}, {}, {}, {}, {}, {}, {}, {}   -- (reused: no tables a step)
+local MS, MB, MF, MV, ML, ML0, MA, MI = { pivots = {} }, {}, {}, {}, {}, {}, {}, {}   -- (reused: no tables a step)
+-- A contact's arms and inverse inertia are fixed at preparation. The
+-- integrator advances the bodies before relaxation and restitution.
+-- Use that same frame for the centre of pressure and the twist too.
+local function manifoldFrame(b)
+	local f = b.manifoldFrame
+	if not f then f = {}; b.manifoldFrame = f end
+	f.x, f.y, f.z = b.x, b.y, b.z
+	f.i11, f.i12, f.i13 = b.i11, b.i12, b.i13
+	f.i22, f.i23, f.i33 = b.i22, b.i23, b.i33
+end
+
+-- Factor the active contact matrix with partial pivoting. The lower
+-- triangle stores multipliers in the order applied. A later pivot swaps
+-- only the remaining columns, leaving earlier operations in place.
+local function factorPatch(matrix, lu, n)
+	for row = 1, n do
+		local dst, src = (row-1)*MF_MAX, (MI[row]-1)*MF_MAX
+		for col = 1, n do lu[dst+col] = matrix[src+MI[col]] end
+		lu[dst+row] = lu[dst+row] * (1 + MF_EPS) + 1e-12
+	end
+	for c = 1, n do
+		local base = (c-1)*MF_MAX
+		local p, pv = c, abs(lu[base+c])
+		for row = c+1, n do
+			local v = abs(lu[(row-1)*MF_MAX+c])
+			if v > pv then p, pv = row, v end
+		end
+		lu.pivots[c] = p
+		if p ~= c then
+			local other = (p-1)*MF_MAX
+			for j = c, n do lu[base+j], lu[other+j] = lu[other+j], lu[base+j] end
+		end
+		local d = lu[base+c]
+		for row = c+1, n do
+			local off = (row-1)*MF_MAX
+			local f = lu[off+c] / d
+			lu[off+c] = f
+			if f ~= 0 then
+				for j = c+1, n do lu[off+j] = lu[off+j] - f * lu[base+j] end
+			end
+		end
+	end
+end
+
+-- The arms, normals and inverse masses belong to the prepared contact
+-- frame. Only the right-hand side changes between solver passes. Reuse
+-- storage on the pooled head record, rebuilding it at every preparation.
+local function preparePatch(h)
+	local n = h[K_GN]
+	local b = h[K_KIND] == 2 and h[K_B]
+	local MK = h.matrix
+	if not MK then
+		MK = { full = { pivots = {} } }
+		h.matrix = MK
+	end
+	local im2 = h[K_A].im + (b and b.im or 0)
+	for k = 1, n do
+		local rk = REC[h[K_G1 + k - 1]]
+		-- A slanted rim under load can develop high sliding friction.
+		-- That friction can lift the rim faster than the pressure itself.
+		-- Bound the ratio of those normal speed changes by mu |Knt|/Knn.
+		-- Compute once in the contact frame for each point in this patch.
+		rk.rimFeedback = nil
+		if world.tune.pairDisk > 0 and h[K_KIND] == 1 and h[K_A].shape == 2 then
+			local cx = rk[K_ANX] * rk[K_WA1X] + rk[K_ANY] * rk[K_WA1Y]
+			local cy = rk[K_ANX] * rk[K_WA2X] + rk[K_ANY] * rk[K_WA2Y]
+			local scale = rk[K_MU] * rk[K_MN]
+			-- With aligned sliding feedback k the remaining signed error
+			-- factor is 1 - (1+k)/sqrt(1+k^2), bounded by sqrt(2)-1
+			-- in magnitude. The correction tends to a full pass at k=0.
+			rk.rimFeedback = sqrt(1 + scale*scale*(cx*cx + cy*cy))
+		end
+		for j = k, n do
+			local rj = REC[h[K_G1 + j - 1]]
+			local v = im2 * (rk[K_NX] * rj[K_NX] + rk[K_NY] * rj[K_NY] + rk[K_NZ] * rj[K_NZ])
+				+ rk[K_ANX] * rj[K_WANX] + rk[K_ANY] * rj[K_WANY] + rk[K_ANZ] * rj[K_WANZ]
+			if b then v = v + rk[K_BNX] * rj[K_WBNX] + rk[K_BNY] * rj[K_WBNY] + rk[K_BNZ] * rj[K_WBNZ] end
+			MK[(k - 1) * MF_MAX + j], MK[(j - 1) * MF_MAX + k] = v, v
+		end
+	end
+	for k = 1, n do MI[k] = k end
+	factorPatch(MK, MK.full, n)
+end
+
+-- In two perpendicular directions along the face, a friction push
+-- along one changes slip along both. Include the off-diagonal term
+-- of J I^-1 J^T. Otherwise the chosen coordinate axes affect a slide.
+function friction.crossMass(b,x,y,z,u,v,w)
+	return x*(b.i11*u + b.i12*v + b.i13*w) + y*(b.i12*u + b.i22*v + b.i23*w)
+		+ z*(b.i13*u + b.i23*v + b.i33*w)
+end
+
+-- A friction disk has no preferred basis. Comparing components
+-- separately can end a pass early simply by rotating the pitch.
+-- Keep the core's component test when using its axis solver.
+function DRAG.tangentChange(dm, dx, dy)
+	if world.tune.pairDisk > 0 or world.tune.groundDisk > 0 then
+		local d2 = dx*dx + dy*dy
+		if d2 > dm*dm then return sqrt(d2) end
+		return dm
+	end
+	return max(dm, abs(dx), abs(dy))
+end
+
 local function solveManifold(tk, h)
 	local n, kind = h[K_GN], h[K_KIND]
 	local a = h[K_A]
@@ -1008,17 +1231,7 @@ local function solveManifold(tk, h)
 		end
 		MV[q + 1], ML0[q + 1] = vn, r[K_LN]
 	end
-	local im2 = ima + imb
-	for k = 1, n do
-		local rk = REC[h[K_G1 + k - 1]]
-		for j = k, n do
-			local rj = REC[h[K_G1 + j - 1]]
-			local v = im2 * (rk[K_NX] * rj[K_NX] + rk[K_NY] * rj[K_NY] + rk[K_NZ] * rj[K_NZ])
-				+ rk[K_ANX] * rj[K_WANX] + rk[K_ANY] * rj[K_WANY] + rk[K_ANZ] * rj[K_WANZ]
-			if b then v = v + rk[K_BNX] * rj[K_WBNX] + rk[K_BNY] * rj[K_WBNY] + rk[K_BNZ] * rj[K_WBNZ] end
-			MK[(k - 1) * MF_MAX + j], MK[(j - 1) * MF_MAX + k] = v, v
-		end
-	end
+	local MK = h.matrix
 	-- the velocity each point would have with none of the manifold's pushes, less its target
 	for k = 1, n do
 		local v = MV[k]
@@ -1026,43 +1239,43 @@ local function solveManifold(tk, h)
 		MF[k] = REC[h[K_G1 + k - 1]][tk] - v   -- what K l must make
 		MA[k] = true
 	end
-	for _ = 1, 2 * n + 2 do
-		-- solve the active set (Gaussian elimination with partial pivoting, on MS / MB)
+	-- Dropping a negative point and adding a closing point can cycle
+	-- on a nearly flat patch. The last trial may balance a large push
+	-- against a large pull. Clipping off the pull would create energy.
+	-- If the fast search stalls, check the subsets (at most eight
+	-- points) for nonnegative loads and no closing unloaded point.
+	local fast, best = 2*n + 2, math.huge
+	local limit = fast + (1 << n)
+	for pass = 1, limit do
+		if pass > fast then
+			local mask = pass - fast - 1
+			for k = 1, n do MA[k] = (mask & (1 << (k-1))) ~= 0 end
+		end
+		-- solve the active set (apply the recorded row operations to MB)
 		local na = 0
 		for k = 1, n do
 			if MA[k] then na = na + 1; MI[na] = k end
 		end
-		for a1 = 1, na do
-			local k = MI[a1]
-			for a2 = 1, na do MS[(a1 - 1) * MF_MAX + a2] = MK[(k - 1) * MF_MAX + MI[a2]] end
-			MS[(a1 - 1) * MF_MAX + a1] = MS[(a1 - 1) * MF_MAX + a1] * (1 + MF_EPS) + 1e-12
-			MB[a1] = MF[k]
+		-- The first pass uses every point. A reduced system has its own
+		-- scratch, so it cannot overwrite the next pass's full factor.
+		local lu = MK.full
+		if na ~= n then
+			lu = MS
+			factorPatch(MK, lu, na)
 		end
+		for c = 1, na do MB[c] = MF[MI[c]] end
 		for c = 1, na do
-			local p, pv = c, abs(MS[(c - 1) * MF_MAX + c])
-			for r2 = c + 1, na do
-				local v = abs(MS[(r2 - 1) * MF_MAX + c])
-				if v > pv then p, pv = r2, v end
-			end
-			if p ~= c then
-				for c2 = 1, na do
-					MS[(c - 1) * MF_MAX + c2], MS[(p - 1) * MF_MAX + c2] = MS[(p - 1) * MF_MAX + c2], MS[(c - 1) * MF_MAX + c2]
-				end
-				MB[c], MB[p] = MB[p], MB[c]
-			end
-			local d = MS[(c - 1) * MF_MAX + c]
-			for r2 = c + 1, na do
-				local f = MS[(r2 - 1) * MF_MAX + c] / d
-				if f ~= 0 then
-					for c2 = c, na do MS[(r2 - 1) * MF_MAX + c2] = MS[(r2 - 1) * MF_MAX + c2] - f * MS[(c - 1) * MF_MAX + c2] end
-					MB[r2] = MB[r2] - f * MB[c]
-				end
+			local p = lu.pivots[c]
+			if p ~= c then MB[c], MB[p] = MB[p], MB[c] end
+			for row = c + 1, na do
+				local f = lu[(row - 1) * MF_MAX + c]
+				if f ~= 0 then MB[row] = MB[row] - f * MB[c] end
 			end
 		end
 		for c = na, 1, -1 do
 			local v = MB[c]
-			for c2 = c + 1, na do v = v - MS[(c - 1) * MF_MAX + c2] * MB[c2] end
-			MB[c] = v / MS[(c - 1) * MF_MAX + c]
+			for c2 = c + 1, na do v = v - lu[(c - 1) * MF_MAX + c2] * MB[c2] end
+			MB[c] = v / lu[(c - 1) * MF_MAX + c]
 		end
 		for k = 1, n do ML[k] = 0 end
 		local worst, wk = 0, 0
@@ -1084,7 +1297,17 @@ local function solveManifold(tk, h)
 				end
 			end
 			if sk == 0 then break end
+			if pass > fast and -sink < best then
+				-- Retain the feasible loads with the least residual in
+				-- case roundoff prevents a strict solution. The empty
+				-- subset is always feasible. MV is now free scratch.
+				best = -sink
+				for k = 1, n do MV[k] = ML[k] end
+			end
 			MA[sk] = true
+		end
+		if pass == limit then
+			for k = 1, n do ML[k] = MV[k] end
 		end
 	end
 	for q = 0, n - 1 do
@@ -1093,6 +1316,10 @@ local function solveManifold(tk, h)
 		local lam = ML[q + 1]
 		if lam < 0 then lam = 0 end
 		local old = r[K_LN]
+		-- Limit the correction per pass, leaving the converged impulse
+		-- and friction limit unchanged. Otherwise a buried tip can
+		-- alternate between the full trial pressure and none at all.
+		if r.rimFeedback then lam = old + (lam - old) / r.rimFeedback end
 		r[K_LN] = lam
 		if lam > r[K_LNMAX] then r[K_LNMAX] = lam end
 		local d = lam - old
@@ -1106,6 +1333,92 @@ local function solveManifold(tk, h)
 			end
 		end
 	end
+	-- A block on the pitch gets one friction disk per loaded point.
+	-- Use the same slip snapshot for every point (a Jacobi pass).
+	-- Share the correction by normal load. With weights w summing to
+	-- one, the kinetic cost of the combined velocity change is bounded
+	-- by the sum of individual costs divided by w (Cauchy-Schwarz).
+	-- Scaling slip by w gives that local step without dividing by a
+	-- grazing load. Friction at the corners already accounts for twist.
+	if kind == 1 and a.sideRadius then
+		local total = 0
+		for i = 1, n do total = total + REC[h[K_G1 + i - 1]][K_LN] end
+		local vx, vy, wx, wy, wz = avx, avy, awx, awy, awz
+		for q = 0, n - 1 do
+			local r = REC[h[K_G1 + q]]
+			local o1, o2 = r[K_LT1], r[K_LT2]
+			local lam = r[K_LN]
+			local l1, l2 = 0, 0
+			if lam > 0 then
+				local v1 = vx + wy * r[K_A1Y] + wz * r[K_A1Z]
+				local v2 = vy + wx * r[K_A2X] + wz * r[K_A2Z]
+				local cross = r[K_A1Y] * r[K_WA2Y] + r[K_A1Z] * r[K_WA2Z]
+				local share = lam / total
+				l1, l2 = friction.disk(1 / r[K_MT1], 1 / r[K_MT2], cross, o1, o2,
+					v1 * share, v2 * share, r[K_MU] * lam)
+			end
+			r[K_LT1], r[K_LT2] = l1, l2
+			local d1, d2 = l1 - o1, l2 - o2
+			if d1 ~= 0 or d2 ~= 0 then
+				dm = DRAG.tangentChange(dm, d1, d2)
+				avx, avy = avx + ima * d1, avy + ima * d2
+				awx = awx + d1 * r[K_WA1X] + d2 * r[K_WA2X]
+				awy = awy + d1 * r[K_WA1Y] + d2 * r[K_WA2Y]
+				awz = awz + d1 * r[K_WA1Z] + d2 * r[K_WA2Z]
+			end
+		end
+		a.vx, a.vy, a.vz, a.wx, a.wy, a.wz = avx, avy, avz, awx, awy, awz
+		return dm
+	end
+	-- The same simultaneous friction update for two blocks. Solve
+	-- the normal loads together above, then use each point's own
+	-- tangent plane and both bodies' incoming motion. Applying the
+	-- first endpoint's friction before reading the other endpoint
+	-- gives even a symmetric edge strike a sideways kick.
+	if b and a.sideRadius and b.sideRadius then
+		local total = 0
+		for q = 0, n - 1 do total = total + REC[h[K_G1 + q]][K_LN] end
+		local vx, vy, vz = avx-bvx, avy-bvy, avz-bvz
+		local x, y, z, u, v, w = awx, awy, awz, bwx, bwy, bwz
+		for q = 0, n - 1 do
+			local r = REC[h[K_G1 + q]]
+			local n1, n2, n3 = r[K_T1X], r[K_T1Y], r[K_T1Z]
+			local m1, m2, m3 = r[K_T2X], r[K_T2Y], r[K_T2Z]
+			local o1, o2 = r[K_LT1], r[K_LT2]
+			local l1, l2 = 0, 0
+			local lam = r[K_LN]
+			if lam > 0 then
+				local v1 = vx*n1 + vy*n2 + vz*n3
+					+ x*r[K_A1X] + y*r[K_A1Y] + z*r[K_A1Z]
+					- u*r[K_B1X] - v*r[K_B1Y] - w*r[K_B1Z]
+				local v2 = vx*m1 + vy*m2 + vz*m3
+					+ x*r[K_A2X] + y*r[K_A2Y] + z*r[K_A2Z]
+					- u*r[K_B2X] - v*r[K_B2Y] - w*r[K_B2Z]
+				local share = lam/total
+				l1, l2 = friction.point(r, lam, o1, o2, v1*share, v2*share)
+			end
+			r[K_LT1], r[K_LT2] = l1, l2
+			local d1, d2 = l1-o1, l2-o2
+			if d1 ~= 0 or d2 ~= 0 then
+				-- Use the norm so rotating the tangent basis cannot change the stopping pass.
+				dm = max(dm, sqrt(d1*d1 + d2*d2))
+				local dx, dy, dz = d1*n1+d2*m1, d1*n2+d2*m2, d1*n3+d2*m3
+				avx, avy, avz = avx+ima*dx, avy+ima*dy, avz+ima*dz
+				bvx, bvy, bvz = bvx-imb*dx, bvy-imb*dy, bvz-imb*dz
+				awx = awx+d1*r[K_WA1X]+d2*r[K_WA2X]
+				awy = awy+d1*r[K_WA1Y]+d2*r[K_WA2Y]
+				awz = awz+d1*r[K_WA1Z]+d2*r[K_WA2Z]
+				bwx = bwx-d1*r[K_WB1X]-d2*r[K_WB2X]
+				bwy = bwy-d1*r[K_WB1Y]-d2*r[K_WB2Y]
+				bwz = bwz-d1*r[K_WB1Z]-d2*r[K_WB2Z]
+			end
+		end
+		a.vx, a.vy, a.vz, a.wx, a.wy, a.wz = avx, avy, avz, awx, awy, awz
+		b.vx, b.vy, b.vz, b.wx, b.wy, b.wz = bvx, bvy, bvz, bwx, bwy, bwz
+		return dm
+	end
+	local fa, fb = a, b
+	if world.tune.contactFrame > 0 then fa, fb = a.manifoldFrame, b and b.manifoldFrame end
 	-- the centre of pressure, the push, its friction coefficient and the friction so far
 	local S, cx, cy, cz, mu, L1o, L2o, sc = 0, 0, 0, 0, 0, 0, 0, 0
 	for q = 0, n - 1 do
@@ -1123,7 +1436,7 @@ local function solveManifold(tk, h)
 	local wnx, wny, wnz, vnx, vny, vnz = 0, 0, 0, 0, 0, 0   -- I^-1 n of a and of b
 	if S > 0 then
 		cx, cy, cz, mu, sc = cx / S, cy / S, cz / S, mu / S, sc / S
-		local rax, ray, raz = cx - a.x, cy - a.y, cz - a.z
+		local rax, ray, raz = cx - fa.x, cy - fa.y, cz - fa.z
 		-- the slip at the centre
 		local dvx = avx + awy * raz - awz * ray
 		local dvy = avy + awz * rax - awx * raz
@@ -1132,7 +1445,7 @@ local function solveManifold(tk, h)
 		if b then
 			-- B's arm reaches B's own surface, sep along -n from the point on A, as the
 			-- records' own (world.step's prepare): the pushes' mean gap at the centre
-			rbx, rby, rbz = cx - nx * sc - b.x, cy - ny * sc - b.y, cz - nz * sc - b.z
+			rbx, rby, rbz = cx - nx * sc - fb.x, cy - ny * sc - fb.y, cz - nz * sc - fb.z
 			dvx = dvx - (bvx + bwy * rbz - bwz * rby)
 			dvy = dvy - (bvy + bwz * rbx - bwx * rbz)
 			dvz = dvz - (bvz + bwx * rby - bwy * rbx)
@@ -1140,34 +1453,43 @@ local function solveManifold(tk, h)
 		local v1 = dvx * t1x + dvy * t1y + dvz * t1z
 		local v2 = dvx * t2x + dvy * t2y + dvz * t2z
 		-- the effective mass along each tangent at the centre
-		local i11, i12, i13, i22, i23, i33 = a.i11, a.i12, a.i13, a.i22, a.i23, a.i33
+		local i11, i12, i13, i22, i23, i33 = fa.i11, fa.i12, fa.i13, fa.i22, fa.i23, fa.i33
 		local jx, jy, jz = ray * t1z - raz * t1y, raz * t1x - rax * t1z, rax * t1y - ray * t1x
+		local joint = world.tune.pairDisk > 0
+		local x1,y1,z1 = jx,jy,jz
 		local k1 = ima + jx * (i11 * jx + i12 * jy + i13 * jz) + jy * (i12 * jx + i22 * jy + i23 * jz)
 			+ jz * (i13 * jx + i23 * jy + i33 * jz)
 		jx, jy, jz = ray * t2z - raz * t2y, raz * t2x - rax * t2z, rax * t2y - ray * t2x
+		local cross = joint and friction.crossMass(fa,x1,y1,z1,jx,jy,jz) or 0
 		local k2 = ima + jx * (i11 * jx + i12 * jy + i13 * jz) + jy * (i12 * jx + i22 * jy + i23 * jz)
 			+ jz * (i13 * jx + i23 * jy + i33 * jz)
 		wnx, wny, wnz = i11 * nx + i12 * ny + i13 * nz, i12 * nx + i22 * ny + i23 * nz, i13 * nx + i23 * ny + i33 * nz
 		local kt = nx * wnx + ny * wny + nz * wnz
 		local tw = awx * nx + awy * ny + awz * nz
 		if b then
-			local j11, j12, j13, j22, j23, j33 = b.i11, b.i12, b.i13, b.i22, b.i23, b.i33
+			local j11, j12, j13, j22, j23, j33 = fb.i11, fb.i12, fb.i13, fb.i22, fb.i23, fb.i33
 			jx, jy, jz = rby * t1z - rbz * t1y, rbz * t1x - rbx * t1z, rbx * t1y - rby * t1x
+			x1,y1,z1 = jx,jy,jz
 			k1 = k1 + imb + jx * (j11 * jx + j12 * jy + j13 * jz) + jy * (j12 * jx + j22 * jy + j23 * jz)
 				+ jz * (j13 * jx + j23 * jy + j33 * jz)
 			jx, jy, jz = rby * t2z - rbz * t2y, rbz * t2x - rbx * t2z, rbx * t2y - rby * t2x
+			if joint then cross = cross + friction.crossMass(fb,x1,y1,z1,jx,jy,jz) end
 			k2 = k2 + imb + jx * (j11 * jx + j12 * jy + j13 * jz) + jy * (j12 * jx + j22 * jy + j23 * jz)
 				+ jz * (j13 * jx + j23 * jy + j33 * jz)
 			vnx, vny, vnz = j11 * nx + j12 * ny + j13 * nz, j12 * nx + j22 * ny + j23 * nz, j13 * nx + j23 * ny + j33 * nz
 			kt = kt + nx * vnx + ny * vny + nz * vnz
 			tw = tw - (bwx * nx + bwy * ny + bwz * nz)
 		end
-		L1, L2 = L1o - v1 / k1, L2o - v2 / k2
-		local cap = mu * S
-		local m2 = L1 * L1 + L2 * L2
-		if m2 > cap * cap then
-			local s = cap / sqrt(m2)
-			L1, L2 = L1 * s, L2 * s
+		if joint then
+			L1,L2 = friction.disk(k1,k2,cross,L1o,L2o,v1,v2,mu*S)
+		else
+			L1, L2 = L1o - v1 / k1, L2o - v2 / k2
+			local cap = mu * S
+			local m2 = L1 * L1 + L2 * L2
+			if m2 > cap * cap then
+				local s = cap / sqrt(m2)
+				L1, L2 = L1 * s, L2 * s
+			end
 		end
 		-- the twist: the points' mean distance from the centre is the friction's lever
 		local lever = 0
@@ -1183,10 +1505,10 @@ local function solveManifold(tk, h)
 			if T > tcap then T = tcap elseif T < -tcap then T = -tcap end
 		end
 	elseif h[K_TW] ~= 0 then
-		local i11, i12, i13, i22, i23, i33 = a.i11, a.i12, a.i13, a.i22, a.i23, a.i33
+		local i11, i12, i13, i22, i23, i33 = fa.i11, fa.i12, fa.i13, fa.i22, fa.i23, fa.i33
 		wnx, wny, wnz = i11 * nx + i12 * ny + i13 * nz, i12 * nx + i22 * ny + i23 * nz, i13 * nx + i23 * ny + i33 * nz
 		if b then
-			local j11, j12, j13, j22, j23, j33 = b.i11, b.i12, b.i13, b.i22, b.i23, b.i33
+			local j11, j12, j13, j22, j23, j33 = fb.i11, fb.i12, fb.i13, fb.i22, fb.i23, fb.i33
 			vnx, vny, vnz = j11 * nx + j12 * ny + j13 * nz, j12 * nx + j22 * ny + j23 * nz, j13 * nx + j23 * ny + j33 * nz
 		end
 	end
@@ -1198,8 +1520,7 @@ local function solveManifold(tk, h)
 		local d1, d2 = l1 - r[K_LT1], l2 - r[K_LT2]
 		r[K_LT1], r[K_LT2] = l1, l2
 		if d1 ~= 0 or d2 ~= 0 then
-			if d1 > dm then dm = d1 elseif -d1 > dm then dm = -d1 end
-			if d2 > dm then dm = d2 elseif -d2 > dm then dm = -d2 end
+			dm = DRAG.tangentChange(dm, d1, d2)
 			local px, py, pz = d1 * t1x + d2 * t2x, d1 * t1y + d2 * t2y, d1 * t1z + d2 * t2z
 			avx, avy, avz = avx + ima * px, avy + ima * py, avz + ima * pz
 			awx = awx + d1 * r[K_WA1X] + d2 * r[K_WA2X]
@@ -1225,6 +1546,111 @@ local function solveManifold(tk, h)
 	return dm
 end
 
+-- Holding the current normal pressure fixed, minimize the contact's kinetic
+-- energy over the circular Coulomb disk. In the unconstrained case both
+-- tangential velocities vanish. When sliding, (K + t I) p = u, |p| = cap.
+-- K is the complete symmetric 2x2 inverse effective mass in the plane.
+-- The previous impulse o is already in v, hence u = K o - v.
+function friction.disk(k1, k2, c, o1, o2, v1, v2, cap)
+	if cap <= 0 then return 0, 0 end
+	local u = k1 * o1 + c * o2 - v1
+	local v = k2 * o2 + c * o1 - v2
+	local d = k1*k2 - c*c
+	local x,y = (k2*u-c*v)/d, (k1*v-c*u)/d
+	local n2 = x*x+y*y
+	if n2 <= cap*cap then return x,y end
+	-- Solve for p/cap on a unit disk. Keep the normal multiplier in
+	-- velocity units so that a tiny (grazing) load does not overflow.
+	k1, k2, c = k1 * cap, k2 * cap, c * cap
+	-- Bound the secular root from below by the largest eigenvalue,
+	-- then use Newton on the reciprocal norm (monotone, concave).
+	local t = max(0,sqrt(u*u+v*v) - 0.5*(k1+k2+sqrt((k1-k2)*(k1-k2)+4*c*c)))
+	for _ = 1, 7 do
+		local a,b = k1+t,k2+t
+		d = a*b - c*c
+		x,y = (b*u-c*v)/d,(a*v-c*u)/d
+		n2 = x*x+y*y
+		local n = sqrt(n2)
+		if n <= (1+1e-9) then break end
+		t = t + (n - 1) * n2 * d / (b*x*x - 2*c*x*y + a*y*y)
+	end
+	local s = cap/sqrt(n2)
+	return x*s,y*s
+end
+
+-- A previously unloaded point can enter a two-cycle: its new
+-- friction alone unloads the point next pass, so friction disappears
+-- too and the original load returns. The target normal speed then lies
+-- between zero impulse and the trial load with its own friction.
+local function groundLoad(r, lam, v1, v2, cross, l1, l2)
+	local ax, ay = r[K_ANX], r[K_ANY]
+	local cx = ax * r[K_WA1X] + ay * r[K_WA1Y]
+	local cy = ax * r[K_WA2X] + ay * r[K_WA2Y]
+	local kn = 1 / r[K_MN]
+	if cx * l1 + cy * l2 < kn * lam then return lam, l1, l2 end
+	local lo, hi = 0, lam
+	local k1, k2, mu = 1 / r[K_MT1], 1 / r[K_MT2], r[K_MU]
+	local n
+	for _ = 1, 48 do
+		n = (lo + hi) * 0.5
+		local d = n - lam
+		l1, l2 = friction.disk(k1, k2, cross, 0, 0, v1 + cx * d, v2 + cy * d, mu * n)
+		local gap = kn * d + cx * l1 + cy * l2
+		if abs(gap) < 1e-12 then break end
+		if gap > 0 then hi = n else lo = n end
+	end
+	return n, l1, l2
+end
+
+-- A resisting couple changes the velocity of the corner supplying its
+-- pressure. Applying it after the solve can turn sticking into a skid
+-- and add a second rebound. Revise it alongside the normal and friction
+-- impulses instead. Each loaded corner contributes lever * normal impulse.
+function DRAG.solveDig(h, a, n)
+	local limit = 0
+	if n > 0 then
+		for q = 0, n - 1 do
+			local r = REC[h[K_G1 + q]]
+			limit = limit + r[K_LN] * max(a.dig, r[K_DIG])
+		end
+	else
+		limit = h[K_LN] * max(a.dig, h[K_DIG])
+	end
+	-- Remove the previous trial correction first. In the fixed impact
+	-- frame a square block has one transverse inertia and one axial.
+	-- Project the angular impulse that would stop each part onto its
+	-- allowed disk or interval. Zero pressure removes the trial entirely.
+	local wx, wy, wz = a.wx - h.dwx, a.wy - h.dwy, a.wz - h.dwz
+	local x, y, z = 0, 0, 0
+	if limit > 0 then
+		local u, v, w = h.axisX, h.axisY, h.axisZ
+		local spin = u*wx + v*wy + w*wz
+		local px, py, pz = wx - u*spin, wy - v*spin, wz - w*spin
+		local mag = sqrt(px*px + py*py + pz*pz)
+		local f = mag > 0 and min(1, limit * a.iIx / mag) or 0
+		local cap = limit * world.tune.kubbSpinHold * a.iIz
+		local axial = min(cap, max(-cap, spin))
+		x, y, z = -f*px - axial*u, -f*py - axial*v, -f*pz - axial*w
+	end
+	-- Express the change as an impulse at the bounding radius for
+	-- comparison with the other constraints' convergence tolerance.
+	local dx, dy, dz = x-h.dwx, y-h.dwy, z-h.dwz
+	local dm = sqrt(dx*dx + dy*dy + dz*dz) * a.Ix / a.radius
+	a.wx, a.wy, a.wz = wx + x, wy + y, wz + z
+	h.dwx, h.dwy, h.dwz = x, y, z
+	return dm
+end
+
+-- A fixed partner contributes no angular response. For a moving pair
+-- the two sign reversals on the second body cancel in this product.
+function friction.point(r,lam,o1,o2,v1,v2)
+	local cross = r[K_A1X]*r[K_WA2X] + r[K_A1Y]*r[K_WA2Y] + r[K_A1Z]*r[K_WA2Z]
+	if r[K_KIND] == 2 then
+		cross = cross + r[K_B1X]*r[K_WB2X] + r[K_B1Y]*r[K_WB2Y] + r[K_B1Z]*r[K_WB2Z]
+	end
+	return friction.disk(1/r[K_MT1],1/r[K_MT2],cross,o1,o2,v1,v2,r[K_MU]*lam)
+end
+
 local function solve(tk, list, n)
 	local dm = 0
 	for i = 1, n do
@@ -1234,6 +1660,7 @@ local function solve(tk, list, n)
 			if gn > 0 then
 				local d = solveManifold(tk, r)
 				if d > dm then dm = d end
+				if r[K_KIND] == 1 and r.solveDig then dm = max(dm, DRAG.solveDig(r, r[K_A], gn)) end
 			end
 			goto continue
 		end
@@ -1258,11 +1685,8 @@ local function solve(tk, list, n)
 			end
 			local lam = old - r[K_MN] * (vn - r[tk])
 			if lam < 0 then lam = 0 end
-			r[K_LN] = lam
-			if lam > r[K_LNMAX] then r[K_LNMAX] = lam end
 			local d = lam - old
 			if d ~= 0 then
-				if d > dm then dm = d elseif -d > dm then dm = -d end
 				avz = avz + ima * d
 				awx, awy, awz = awx + d * r[K_WANX], awy + d * r[K_WANY], awz + d * r[K_WANZ]
 			end
@@ -1270,24 +1694,43 @@ local function solve(tk, list, n)
 			local v1 = avx + awy * a1y + awz * a1z
 			local v2 = avy + awx * a2x + awz * a2z
 			local o1, o2 = r[K_LT1], r[K_LT2]
-			local l1, l2 = o1 - r[K_MT1] * v1, o2 - r[K_MT2] * v2
-			local cap = r[K_MU] * lam
-			local m2 = l1 * l1 + l2 * l2
-			if m2 > cap * cap then
-				local s = (m2 > 0) and (cap / sqrt(m2)) or 0
-				l1, l2 = l1 * s, l2 * s
+			local l1, l2
+			if world.tune.groundDisk > 0 and a.shape == 1 then
+				local cross = a1y * r[K_WA2Y] + a1z * r[K_WA2Z]
+				l1, l2 = friction.disk(1 / r[K_MT1], 1 / r[K_MT2], cross, o1, o2, v1, v2, r[K_MU] * lam)
+				if old == 0 and lam > 0 and o1 == 0 and o2 == 0 then
+					local prior = lam
+					lam, l1, l2 = groundLoad(r, lam, v1, v2, cross, l1, l2)
+					if lam ~= prior then
+						local dl = lam - prior
+						avz = avz + ima * dl
+						awx, awy, awz = awx + dl * r[K_WANX], awy + dl * r[K_WANY], awz + dl * r[K_WANZ]
+					end
+				end
+			else
+				l1, l2 = o1 - r[K_MT1] * v1, o2 - r[K_MT2] * v2
+				local cap = r[K_MU] * lam
+				local m2 = l1 * l1 + l2 * l2
+				if m2 > cap * cap then
+					local s = (m2 > 0) and (cap / sqrt(m2)) or 0
+					l1, l2 = l1 * s, l2 * s
+				end
 			end
+			d = lam - old
+			if d > dm then dm = d elseif -d > dm then dm = -d end
+			r[K_LN] = lam
+			if lam > r[K_LNMAX] then r[K_LNMAX] = lam end
 			r[K_LT1], r[K_LT2] = l1, l2
 			local d1, d2 = l1 - o1, l2 - o2
 			if d1 ~= 0 or d2 ~= 0 then
-				if d1 > dm then dm = d1 elseif -d1 > dm then dm = -d1 end
-				if d2 > dm then dm = d2 elseif -d2 > dm then dm = -d2 end
+				dm = DRAG.tangentChange(dm, d1, d2)
 				avx, avy = avx + ima * d1, avy + ima * d2
 				awx = awx + d1 * r[K_WA1X] + d2 * r[K_WA2X]
 				awy = awy + d1 * r[K_WA1Y] + d2 * r[K_WA2Y]
 				awz = awz + d1 * r[K_WA1Z] + d2 * r[K_WA2Z]
 			end
 			a.vx, a.vy, a.vz, a.wx, a.wy, a.wz = avx, avy, avz, awx, awy, awz
+			if r.solveDig then dm = max(dm, DRAG.solveDig(r, a, 0)) end
 		elseif kind >= 3 then
 			-- B asleep or static, or a landing on a tilted patch (4): nothing
 			-- moves on the other side
@@ -1311,18 +1754,22 @@ local function solve(tk, list, n)
 			local v2 = avx * t2x + avy * t2y + avz * t2z
 				+ awx * r[K_A2X] + awy * r[K_A2Y] + awz * r[K_A2Z]
 			local o1, o2 = r[K_LT1], r[K_LT2]
-			local l1, l2 = o1 - r[K_MT1] * v1, o2 - r[K_MT2] * v2
-			local cap = r[K_MU] * lam
-			local m2 = l1 * l1 + l2 * l2
-			if m2 > cap * cap then
-				local s = (m2 > 0) and (cap / sqrt(m2)) or 0
-				l1, l2 = l1 * s, l2 * s
+			local l1, l2
+			if world.tune.pairDisk > 0 then
+				l1,l2 = friction.point(r,lam,o1,o2,v1,v2)
+			else
+				l1, l2 = o1 - r[K_MT1] * v1, o2 - r[K_MT2] * v2
+				local cap = r[K_MU] * lam
+				local m2 = l1 * l1 + l2 * l2
+				if m2 > cap * cap then
+					local s = (m2 > 0) and (cap / sqrt(m2)) or 0
+					l1, l2 = l1 * s, l2 * s
+				end
 			end
 			r[K_LT1], r[K_LT2] = l1, l2
 			local d1, d2 = l1 - o1, l2 - o2
 			if d1 ~= 0 or d2 ~= 0 then
-				if d1 > dm then dm = d1 elseif -d1 > dm then dm = -d1 end
-				if d2 > dm then dm = d2 elseif -d2 > dm then dm = -d2 end
+				dm = DRAG.tangentChange(dm, d1, d2)
 				local px, py, pz = d1 * t1x + d2 * t2x, d1 * t1y + d2 * t2y, d1 * t1z + d2 * t2z
 				avx, avy, avz = avx + ima * px, avy + ima * py, avz + ima * pz
 				awx = awx + d1 * r[K_WA1X] + d2 * r[K_WA2X]
@@ -1362,18 +1809,22 @@ local function solve(tk, list, n)
 				+ awx * r[K_A2X] + awy * r[K_A2Y] + awz * r[K_A2Z]
 				- bwx * r[K_B2X] - bwy * r[K_B2Y] - bwz * r[K_B2Z]
 			local o1, o2 = r[K_LT1], r[K_LT2]
-			local l1, l2 = o1 - r[K_MT1] * v1, o2 - r[K_MT2] * v2
-			local cap = r[K_MU] * lam
-			local m2 = l1 * l1 + l2 * l2
-			if m2 > cap * cap then
-				local s = (m2 > 0) and (cap / sqrt(m2)) or 0
-				l1, l2 = l1 * s, l2 * s
+			local l1, l2
+			if world.tune.pairDisk > 0 then
+				l1,l2 = friction.point(r,lam,o1,o2,v1,v2)
+			else
+				l1, l2 = o1 - r[K_MT1] * v1, o2 - r[K_MT2] * v2
+				local cap = r[K_MU] * lam
+				local m2 = l1 * l1 + l2 * l2
+				if m2 > cap * cap then
+					local s = (m2 > 0) and (cap / sqrt(m2)) or 0
+					l1, l2 = l1 * s, l2 * s
+				end
 			end
 			r[K_LT1], r[K_LT2] = l1, l2
 			local d1, d2 = l1 - o1, l2 - o2
 			if d1 ~= 0 or d2 ~= 0 then
-				if d1 > dm then dm = d1 elseif -d1 > dm then dm = -d1 end
-				if d2 > dm then dm = d2 elseif -d2 > dm then dm = -d2 end
+				dm = DRAG.tangentChange(dm, d1, d2)
 				local px, py, pz = d1 * t1x + d2 * t2x, d1 * t1y + d2 * t2y, d1 * t1z + d2 * t2z
 				avx, avy, avz = avx + ima * px, avy + ima * py, avz + ima * pz
 				awx = awx + d1 * r[K_WA1X] + d2 * r[K_WA2X]
@@ -1391,6 +1842,65 @@ local function solve(tk, list, n)
 		::continue::
 	end
 	return dm
+end
+
+-- Carry each push to the ground and back before integrating motion.
+-- Slop limits position correction, not the velocity a contact can
+-- still have. A row can still be closing when every gap is within
+-- slop. Keep each connected set in contact order with its own stopping
+-- test so a second impact elsewhere cannot extend this one's solve.
+local contactGroups = {}
+function contactGroups.prepare(n)
+	local groups = contactGroups
+	for i = 1, n do
+		local r = REC[i]
+		r[K_A].solveGroup = 0
+		if r[K_B] then r[K_B].solveGroup = 0 end
+	end
+	local count = 0
+	for i = 1, n do
+		local r = REC[i]
+		local a = r[K_A]
+		if a.solveGroup == 0 then
+			count = count + 1
+			if not groups[count] then groups[count] = {} end
+			groups[count].n = 0
+			a.solveGroup = count
+			local grew = true
+			while grew do
+				grew = false
+				for j = 1, n do
+					local x, y = REC[j][K_A], REC[j][K_B]
+					if y and x.solveGroup ~= y.solveGroup
+						and (x.solveGroup == count or y.solveGroup == count) then
+						x.solveGroup, y.solveGroup = count, count
+						grew = true
+					end
+				end
+			end
+		end
+	end
+	for i = 1, n do
+		local r = REC[i]
+		local group = groups[r[K_A].solveGroup]
+		group.n = group.n + 1
+		group[group.n] = r
+	end
+	return count
+end
+
+-- Carry the push and remove it through the same chain before rebound.
+-- Both passes use the row solver's impulse tolerance.
+function contactGroups.solve(tk, count, least, t)
+	local groups = contactGroups
+	local limit = max(least, t.contactIterations)
+	for i = 1, count do
+		local group = groups[i]
+		for pass = 1, limit do
+			local change = solve(tk, group, group.n)
+			if pass >= least and change < t.restitutionTol then break end
+		end
+	end
 end
 
 -- Is a box lying on a whole face? The face down is the one whose axis is
@@ -1430,7 +1940,8 @@ local function flatOn(b, tol, a1, a2, a3)
 	if a1 < 0 then a1 = -a1 end
 	if a2 < 0 then a2 = -a2 end
 	if a3 < 0 then a3 = -a3 end
-	local hx2, hy2, hz2 = 2 * b.hx, 2 * b.hy, 2 * b.hz
+	local r, e = b.sideRadius or 0, b.endRadius or 0
+	local hx2, hy2, hz2 = 2 * (b.hx-r), 2 * (b.hy-r), 2 * (b.hz-e)
 	if a3 >= a1 and a3 >= a2 then return hx2 * a1 <= tol and hy2 * a2 <= tol end
 	if a1 >= a2 then return hy2 * a2 <= tol and hz2 * a3 <= tol end
 	return hx2 * a1 <= tol and hz2 * a3 <= tol
@@ -1647,7 +2158,7 @@ end
 -- the forces from above and keeps loneSlack (m) in hand for rounding.
 world.loneFlight = true
 local LONE_SLACK <const> = 0.001
-local COS_END <const> = 0.866   -- cos 30 degrees: within this of upright is "on an end"
+local COS_END <const> = 0.866   -- legacy drag: within 30 degrees of upright is "on an end"
 
 local function loneRefresh(w)
 	local bodies = w.bodies
@@ -1667,6 +2178,17 @@ local function loneRefresh(w)
 	w.loneEpoch = epoch
 end
 
+-- A dig is resistance at this patch of ground. Preserve it through
+-- ordinary rocking, but leave it behind when a bounce clears the patch.
+local function decayDig(b, t, dt, surf, impulse)
+	if t.releaseDig > 0 and impulse <= 0 and body.lowestZ(b) > t.margin then
+		b.dig = 0
+	else
+		b.dig = b.dig * exp(-dt / surf.digTime)
+		if b.dig < 1e-5 then b.dig = 0 end
+	end
+end
+
 -- One step of the lone body b, or false if it might touch something.
 local function loneStep(w, b, t, P)
 	local dt, g = t.dt, w.law and w.law.g or t.g
@@ -1678,6 +2200,7 @@ local function loneStep(w, b, t, P)
 	local spin = sqrt(wx * wx + wy * wy + wz * wz) * 1.5 * r
 	local low = b.z - r - t.margin - LONE_SLACK
 	-- the ground: every point is above the ground contact margin
+	if t.groundSub > 0 then avz = sqrt(vx * vx + vy * vy + vz * vz) end
 	if low <= (avz + g * dt + spin) * dt then return false end
 	-- the pairs: higher than every other body's bounding sphere by the reach
 	if low - w.loneTop <= (sqrt(vx * vx + vy * vy + vz * vz) + g * dt + spin) * dt then return false end
@@ -1687,16 +2210,13 @@ local function loneStep(w, b, t, P)
 	w.awakeCount = 1
 	b.vz = vz - g * dt
 	if b == w.projectile and not w.firstContact then
-		-- the air's drag (airDrag, written out)
-		local k = b.dragK
-		local rx, ry, rz = w.windX - b.vx, w.windY - b.vy, -b.vz
-		local kd = k * dt * sqrt(rx * rx + ry * ry + rz * rz)
-		b.vx, b.vy, b.vz = b.vx + kd * rx, b.vy + kd * ry, b.vz + kd * rz
+		airDrag(w, b, dt)
 	end
 	-- the turn: a drill in flight takes the air's turn and the gyroscopic
 	-- term in substeps as it moves (flightTurn); anything else here
 	local drillTurn = b.aeroK and b == w.projectile and not w.firstContact
-	if not drillTurn and t.gyro then gyro(b, dt) end
+	local freeTurn = t.freeTurn > 0 and t.gyro and b.Ix == b.Iy and (not drillTurn or b.aeroK == 0)
+	if not freeTurn and not drillTurn and t.gyro then gyro(b, dt) end
 	b.groundImpulse = 0
 	b.plough = 0   -- in the air: as the full step does for a body off the ground
 	-- 2-4. no contacts
@@ -1705,8 +2225,10 @@ local function loneStep(w, b, t, P)
 	nRec = 0
 	-- 5. integrate (no contact: the trapezoid move, as world.step's stage 5)
 	local h = 0.5 * dt
-	b.x, b.y, b.z = b.x + (vx + b.vx) * h, b.y + (vy + b.vy) * h, b.z + (vz + b.vz) * h
-	if drillTurn then
+	moveFree(b, vx, vy, vz, h)
+	if freeTurn then
+		body.freeTurn(b, wx, wy, wz, dt)
+	elseif drillTurn then
 		flightTurn(w, b, dt, t.flightTurns, t.gyro)
 	else
 		local qw, qx, qy, qz = b.qw, b.qx, b.qy, b.qz
@@ -1744,10 +2266,7 @@ local function loneStep(w, b, t, P)
 	w.time = w.time + dt
 	w.steps = w.steps + 1
 	w.loneStep = w.steps
-	if b.dig > 0 then
-		b.dig = b.dig * exp(-dt / w.surface.digTime)
-		if b.dig < 1e-5 then b.dig = 0 end
-	end
+	if b.dig > 0 then decayDig(b, t, dt, w.surface, 0) end
 	local sinTopple = sin(rad(t.toppleDeg))
 	local r33 = b.r33
 	if b.shape == 1 and not b.toppled and r33 <= sinTopple and r33 >= -sinTopple then b.toppled = true; b.toppleT = w.time end
@@ -1759,11 +2278,169 @@ local function loneStep(w, b, t, P)
 	return true
 end
 
+-- The search margin alone cannot wake a piece. Check the
+-- same approach speed and gap used by the speculative normal constraint.
+-- Both possible contact points have the same velocity along the normal.
+local function reachesSleeper(b,first,dt)
+	for k=first,C.n do
+		local gap=cSep[k]
+		if gap<=0 then return true end
+		local x,y,z=cPx[k]-b.x,cPy[k]-b.y,cPz[k]-b.z
+		local vx=b.vx+b.wy*z-b.wz*y
+		local vy=b.vy+b.wz*x-b.wx*z
+		local vz=b.vz+b.wx*y-b.wy*x
+		local vn=vx*cNx[k]+vy*cNy[k]+vz*cNz[k]
+		if cA[k]~=b then vn=-vn end
+		if gap+vn*dt<=0 then return true end
+	end
+	return false
+end
+
+local function warmScale(factor, dt, previous, closing)
+	-- A longer step may need more support, but even a slow closing
+	-- contact can carry a transient squeeze from a neighbour. Let
+	-- the solver find any extra load instead of multiplying the guess.
+	if closing > 0 and dt > previous then return factor end
+	return factor * dt / previous
+end
+
+-- Both a direct hit and a neighbour can wake a piece after the force
+-- pass. A tentative contact may carry no pressure. In that case moveFree
+-- needs this body's own velocity before gravity, just like an awake body.
+local function wakeInStep(b, i, stamp, dt, g, cut)
+	wake(b)
+	rememberMotion(b, i)
+	b.vz = b.vz - g * dt
+	b.groundImpulse = 0
+	b.wokeStep = stamp
+	if ISL then
+		b.inRun = stamp
+		if SEL == 1 then b.isle, b.contactCut = ISLE, cut end
+		b.runPrev, b.runNow = b.runNow or -2, stamp
+		b.dtPrev, b.dtNow = b.dtNow or dt, dt
+	end
+	AW[i] = true
+	local vx, vy, vz, wx, wy, wz = b.vx, b.vy, b.vz, b.wx, b.wy, b.wz
+	SPD[i] = sqrt(vx * vx + vy * vy + vz * vz) + sqrt(wx * wx + wy * wy + wz * wz) * b.radius
+end
+
+-- The blades resist slip where the wood presses, including slip from spin.
+-- Slowing the centre and the turn independently can apply the opposite
+-- torque to the one a sliding foot should feel. As in the friction solve,
+-- take one velocity snapshot and average the corrections by normal load.
+-- Each point alone dissipates energy, so their convex combination does too.
+function DRAG.apply(b, i, tex, rate, gi, dt, g)
+	local sideTime = (1 - DRAG.ends[i]) * dt
+	local amount = min(b.m, gi / (g * dt)) * sideTime
+	local vx, vy, vz, wx, wy, wz = b.vx, b.vy, b.vz, b.wx, b.wy, b.wz
+	local jx, jy, jz, dwx, dwy, dwz, path = 0, 0, 0, 0, 0, 0, 0
+	for k = DRAG.first[i], DRAG.last[i] do
+		local r = REC[k]
+		local ln = r[K_LN]
+		if ln > 0 then
+			-- Use the contact arms from the impulse solve. K_A1 and
+			-- K_A2 are arm x tangent, also the two angular Jacobians.
+			local u = vx*r[K_T1X] + vy*r[K_T1Y] + vz*r[K_T1Z] + wx*r[K_A1X] + wy*r[K_A1Y] + wz*r[K_A1Z]
+			local v = vx*r[K_T2X] + vy*r[K_T2Y] + vz*r[K_T2Z] + wx*r[K_A2X] + wy*r[K_A2Y] + wz*r[K_A2Z]
+			local s2 = u*u + v*v
+			if s2 > 1e-18 then
+				local weight = ln / gi
+				local f = rate
+				if s2 < tex.gripSpeed * tex.gripSpeed then f = f + tex.grip end
+				if tex.plough then
+					local d = sqrt(s2) * sideTime
+					path = path + weight * d
+					f = f + tex.plough * (b.plough + d)
+				end
+				-- Cap at the impulse stopping slip along its own direction.
+				-- This is a new force after integration, so apply the torque
+				-- with the body's current inverse inertia.
+				local tx = u*r[K_A1X] + v*r[K_A2X]
+				local ty = u*r[K_A1Y] + v*r[K_A2Y]
+				local tz = u*r[K_A1Z] + v*r[K_A2Z]
+				local dx = b.i11*tx + b.i12*ty + b.i13*tz
+				local dy = b.i12*tx + b.i22*ty + b.i23*tz
+				local dz = b.i13*tx + b.i23*ty + b.i33*tz
+				local stop = s2 / (b.im*s2 + tx*dx + ty*dy + tz*dz)
+				local scale = weight * min(f * amount, stop)
+				jx = jx - scale * (u*r[K_T1X] + v*r[K_T2X])
+				jy = jy - scale * (u*r[K_T1Y] + v*r[K_T2Y])
+				jz = jz - scale * (u*r[K_T1Z] + v*r[K_T2Z])
+				dwx, dwy, dwz = dwx - scale*dx, dwy - scale*dy, dwz - scale*dz
+			end
+		end
+	end
+	b.plough = b.plough + path
+	b.vx, b.vy, b.vz = vx + b.im*jx, vy + b.im*jy, vz + b.im*jz
+	b.wx, b.wy, b.wz = wx + dwx, wy + dwy, wz + dwz
+end
+
+-- A sleeping piece or fixture can carry a load, as can a piece
+-- pressing on the turf. Follow the upward impulse through *all* the
+-- loaded pairs before any piece sleeps. Two neighbours pressing one
+-- another in midair have no such root. Each pass either reaches at
+-- least one more body or ends, independent of the contact order.
+function DRAG.markSupports(stamp, m, nPair)
+	local grew
+	repeat
+		grew = false
+		for i = 1, m do
+			local r = REC[i]
+			if r[K_IDX] > nPair then break end
+			if r[K_LN] > 0 then
+				-- Net push on A, including friction on an inclined face.
+				-- A discarded trial impulse cannot hold anything up.
+				local z = r[K_LN]*r[K_NZ] + r[K_LT1]*r[K_T1Z] + r[K_LT2]*r[K_T2Z]
+				local a, b = r[K_A], r[K_B]
+				if z < 0 then a, b = b, a end
+				if z ~= 0 and a and a.supportStep ~= stamp and a.groundImpulse == 0
+					and (not b or b.groundImpulse > 0 or b.supportStep == stamp) then
+					a.supportStep, grew = stamp, true
+				end
+			end
+		end
+	until not grew
+end
+
+-- Resolve the finite loading of a rounded block on yielding ground
+-- inside the existing impulse solve. No extra force, persistent crater
+-- or movement of the pitch plane. See docs/PIECES.md for the estimate.
+--
+-- Require an actual, loaded arrival in this step. At that instant a
+-- second corner can still be above the plane. Estimate the compression
+-- scale d from m_eff*v^2 = (k/yield)*d^2 at that point. Give it the
+-- fraction max(0, 1-gap/d) of its full normal velocity change (1+e)*v.
+-- This is a linear approximation to the loading phase. The coupled
+-- pressure solve determines whether that corner actually carries load.
+function DRAG.loadTurf(h, stiffness, rs, dt, pitch)
+	local first = math.huge
+	for q = 0, h[K_GN] - 1 do
+		local r = REC[h[K_G1 + q]]
+		if r.impact then first = min(first, max(0, cSep[r[K_IDX]] / -r[K_V0])) end
+	end
+	if first > dt then return end
+	for q = 0, h[K_GN] - 1 do
+		local r = REC[h[K_G1 + q]]
+		local speed = -r[K_V0]
+		if speed > rs then
+			local idx = r[K_IDX]
+			local gap = max(0, cSep[idx] - speed * first)
+			local yield = pitch and h[K_A].gYf[cSlot[idx]] or 1
+			local loss = gap * sqrt(stiffness / (r[K_MN] * yield))
+			if loss < speed then
+				-- Never permit penetration beyond the ordinary plane constraint.
+				r[K_REST] = max(r[K_RELAX], r[K_E] * speed - (1 + r[K_E]) * loss)
+			end
+		end
+	end
+end
+
 -- One run of the step's stages over the bodies SEL takes, for dt, stamped `stamp`
 -- (world.step: the whole step, or with tune.islands a substep of the island or the rest).
-local function run(w, t, dt, stamp, P)
+local function run(w, t, dt, stamp, P, cut)
 	local invDt = 1 / dt
 	local surf = w.surface
+	local stiffness = t.supportPatch > 0 and (surf.impactStiffness or 0) or 0
 	local biteFade = 1 - dt / (surf.biteTime or 1)
 	local PITCH, PATCHES = w.pitch, w.patches   -- (tune.ground) the pitch, and the view of its material or false
 	local bodies, nb = w.bodies, w.n
@@ -1835,6 +2512,7 @@ local function run(w, t, dt, stamp, P)
 		if ISL and take then
 			-- (tune.islands) this run's bodies, and each one's runs (its warm starts' stamps)
 			take = SEL == 0 or (b.isle == ISLE) == (SEL == 1)
+			if cut then take = take and b.contactCut == cut end
 			if take then
 				b.inRun = stamp
 				-- (never run yet: as the world's first step, where every ground slot's stamp, -1,
@@ -1845,18 +2523,20 @@ local function run(w, t, dt, stamp, P)
 		end
 		if take then
 			awakeCount = awakeCount + 1
-			OVX[i], OVY[i], OVZ[i] = b.vx, b.vy, b.vz
+			rememberMotion(b, i)
 			b.vz = b.vz - g * dt
 			if inAir and b == proj then
-				-- the air's drag (airDrag, written out)
-				local k = b.dragK
-				local rx, ry, rz = w.windX - b.vx, w.windY - b.vy, -b.vz
-				local kd = k * dt * sqrt(rx * rx + ry * ry + rz * rz)
-				b.vx, b.vy, b.vz = b.vx + kd * rx, b.vy + kd * ry, b.vz + kd * rz
+				airDrag(w, b, dt)
 			end
 			-- a drill in flight takes the air's turn and the gyroscopic term
 			-- in substeps as it moves (stage 5, flightTurn)
-			if useGyro and not (inAir and b == proj and b.aeroK) then gyro(b, dt) end
+			if useGyro and not (inAir and b == proj and b.aeroK) then
+				local wx, wy, wz = b.wx, b.wy, b.wz
+				gyro(b, dt)
+				if t.contactMomentum > 0 then
+					b.gyroX, b.gyroY, b.gyroZ = b.wx-wx, b.wy-wy, b.wz-wz
+				end
+			end
 			b.groundImpulse = 0
 		end
 	end
@@ -1945,26 +2625,15 @@ local function run(w, t, dt, stamp, P)
 								or a.wx * a.wx + a.wy * a.wy + a.wz * a.wz > wakeAng2
 								or a.wokeStep == stamp then o, s = b, j end
 						end
+						-- A fresh row must also wait for an actual approach.
+						-- Once reached, wake its neighbours in this same solve.
+						if o and t.contactOnPressure > 0
+							and a.wokeStep ~= stamp and b.wokeStep ~= stamp
+							and not reachesSleeper(o==a and b or a,before+1,dt) then o=nil end
 						if o then
-							epoch = epoch + 1
-							o.awake = true
-							o.everAwake = true
-							o.sleepTime = 0
-							o.vz = o.vz - g * dt
-							o.groundImpulse = 0
-							AW[s] = true
-							local vx, vy, vz, wx, wy, wz = o.vx, o.vy, o.vz, o.wx, o.wy, o.wz
-							SPD[s] = sqrt(vx * vx + vy * vy + vz * vz) + sqrt(wx * wx + wy * wy + wz * wz) * o.radius
+							wakeInStep(o, s, stamp, dt, g, cut)
 							for k = s, 1, -1 do
 								if NXT[k] > s then NXT[k] = s else break end
-							end
-							-- the group it rests against wakes with it (below)
-							o.wokeStep = stamp
-							if ISL then
-								o.inRun = stamp
-								if SEL == 1 then o.isle = ISLE end
-								o.runPrev, o.runNow = o.runNow or -2, stamp
-								o.dtPrev, o.dtNow = o.dtNow or dt, dt
 							end
 							nWoke = nWoke + 1
 							WK[nWoke] = s
@@ -2047,22 +2716,7 @@ local function run(w, t, dt, stamp, P)
 								else capsuleCapsule(a, b, margin) end
 							end
 							if C.n > before then
-								epoch = epoch + 1
-								c.awake = true
-								c.everAwake = true
-								c.sleepTime = 0
-								c.vz = c.vz - g * dt
-								c.groundImpulse = 0
-								c.wokeStep = stamp
-								if ISL then
-									c.inRun = stamp
-									if SEL == 1 then c.isle = ISLE end
-									c.runPrev, c.runNow = c.runNow or -2, stamp
-									c.dtPrev, c.dtNow = c.dtNow or dt, dt
-								end
-								AW[k] = true
-								local vx, vy, vz, wx, wy, wz = c.vx, c.vy, c.vz, c.wx, c.wy, c.wz
-								SPD[k] = sqrt(vx * vx + vy * vy + vz * vz) + sqrt(wx * wx + wy * wy + wz * wz) * c.radius
+								wakeInStep(c, k, stamp, dt, g, cut)
 								nWoke = nWoke + 1
 								WK[nWoke] = k
 								WLO[nWoke] = nb + 1
@@ -2081,11 +2735,27 @@ local function run(w, t, dt, stamp, P)
 	for i = 1, nb do
 		local b = bodies[i]
 		if b.awake and (not ISL or b.inRun == stamp) then
+			-- Split the up vector parallel and perpendicular to the long axis.
+			-- Their vertical components are r33² and 1-r33², the end and side
+			-- shares. Use the contact pose, even if the body turns during the step.
+			if t.supportDrag > 0 then DRAG.ends[i] = min(1, b.r33 * b.r33) end
 			local nvz = -b.vz
 			if nvz < 0 then nvz = 0 end
 			local wx, wy, wz = b.wx, b.wy, b.wz
-			local margin = tmargin + nvz * dt + sqrt(wx * wx + wy * wy + wz * wz) * b.radius * dt
-			if b.shape == 1 then groundBox(b, margin) else groundCapsule(b, margin) end
+			local rimSpeed = sqrt(wx * wx + wy * wy + wz * wz) * b.radius
+			local margin = tmargin + nvz * dt + rimSpeed * dt
+			if b.sideRadius and stiffness > 0 then
+				-- Include the whole potential patch even on a very short
+				-- substep. The point mass is at most the body mass. The
+				-- wider search cannot start a landing on its own.
+				local approach = nvz + rimSpeed
+				if approach > t.restitutionSpeed and body.lowestZ(b) <= approach * dt then
+					local yield = PATCHES and 1 + surf.field.digVar or 1
+					margin = max(margin, approach * (dt + sqrt(b.m * yield / stiffness)))
+				end
+			end
+			-- Only the solve advances the rim's ground contact history.
+			if b.shape == 1 then groundBox(b, margin) else groundCapsule(b, margin, true) end
 		end
 	end
 	if P then local now = pc(); P.ground = P.ground + now - pt; pt = now end
@@ -2095,6 +2765,7 @@ local function run(w, t, dt, stamp, P)
 	-- 3. prepare: one record per contact with an awake body
 	local slop, pushRate, maxPush = t.slop, t.pushRate, t.maxPush
 	local warmF, pairMu, pairE = t.warm, t.pairMu, t.pairE
+	local pressure = t.contactOnPressure > 0
 	local warm = false
 	local m = 0
 	for i = 1, n do
@@ -2115,9 +2786,18 @@ local function run(w, t, dt, stamp, P)
 			local r = REC[m]
 			if not r then r = {}; REC[m] = r end
 			r[K_A], r[K_B], r[K_IDX] = a, b, i
-			a.cStep = stamp
-			if b then b.cStep = stamp end
+			if not pressure then
+				a.cStep = stamp
+				if b then b.cStep = stamp end
+			end
 			local px, py, pz = cPx[i], cPy[i], cPz[i]
+			if cA[i].static and cA[i].rim > 0 then
+				-- The pin supplied a point on its own surface. After
+				-- swapping sides, take moments at the moving wood.
+				local gap = cSep[i]
+				px, py, pz = px + gap*nx, py + gap*ny, pz + gap*nz
+				cPx[i], cPy[i], cPz[i] = px, py, pz
+			end
 			local ax, ay, az = a.x, a.y, a.z
 			local rax, ray, raz = px - ax, py - ay, pz - az
 			local ima = a.im
@@ -2141,6 +2821,7 @@ local function run(w, t, dt, stamp, P)
 				-- the ground: n = +z, t1 = +x, t2 = +y. (ra x d) and I^-1 (ra x d)
 				-- with the zero terms left out.
 				r[K_KIND] = 1
+				r.solveDig = false
 				r[K_NX], r[K_NY], r[K_NZ] = 0, 0, 1
 				r[K_T1X], r[K_T1Y], r[K_T1Z], r[K_T2X], r[K_T2Y], r[K_T2Z] = 1, 0, 0, 0, 1, 0
 				-- n: j = (ray, -rax, 0)
@@ -2165,7 +2846,8 @@ local function run(w, t, dt, stamp, P)
 				local v0 = avz + awx * anx + awy * any
 				r[K_V0] = v0
 				if AT_ON then r[K_U] = v0 end
-				if v0 < -t.restitutionSpeed then a.impact = stamp end
+				if pressure then r[K_DIG] = 0
+				elseif v0 < -t.restitutionSpeed then a.impact = stamp end
 				-- surface friction and bounce, dig, warm start
 				local k = cSlot[i]
 				local mu, e = surf.mu, surf.e
@@ -2173,13 +2855,22 @@ local function run(w, t, dt, stamp, P)
 				local biteVar = 0
 				local sx, sy = 0, 0
 				local ln, l1, l2 = 0, 0, 0
-				if (not ISL and a.gStamp[k] == stamp - 1) or (ISL and a.gStamp[k] == a.runPrev) then
+				-- A speculative slot may have been in the margin for several
+				-- steps before it presses. Sample dig and bite at the press.
+				if (not pressure or a.gN[k] > 0)
+					and ((not ISL and a.gStamp[k] == stamp - 1) or (ISL and a.gStamp[k] == a.runPrev)) then
 					dig = a.gDig[k]
 					-- the bite weakens as the edge works the turf loose
 					if a.gN[k] > 0 then bite = a.gBite[k] * biteFade end
 					-- (tune.islands: the impulses of a run of another length, scaled to this one)
 					local wf = warmF
-					if ISL then wf = warmF * dt / a.dtPrev end
+					if ISL then wf = warmScale(warmF, dt, a.dtPrev, t.warmClosing) end
+					-- The ground cache includes the complete reaction to a
+					-- landing or a blow through neighbouring wood. Neither is
+					-- sustained support. Reusing it can launch a resting baton
+					-- even if the substep length stays the same.
+					if t.warmClosing > 0 and (v0 >= 0 or (ISL and
+						(a.impact == a.runPrev or a.bounceStep == a.runPrev))) then wf = 0 end
 					ln, l1, l2 = a.gN[k] * wf, a.gT1[k] * wf, a.gT2[k] * wf
 				else
 					-- a new contact: how steeply and how fast did it arrive?
@@ -2237,7 +2928,8 @@ local function run(w, t, dt, stamp, P)
 						if PITCH then dig = dig * a.gYf[k]   -- (tune.ground) the ground's yield there
 						elseif tex then dig = dig * (1 + tex.digVar * u3) end
 						local lever = surf.digLever * min(1, dig)
-						if lever > a.dig then a.dig = lever end
+						if pressure then r[K_DIG] = lever
+						elseif lever > a.dig then a.dig = lever end
 					end
 				end
 				if not bite then
@@ -2265,6 +2957,16 @@ local function run(w, t, dt, stamp, P)
 				r[K_MU] = mu * (1 + dig) * a.gMf[k] + bite
 				-- (tune.seatHold) the turf round a seated base holds its foot
 				if a.seated and k >= a.seatLo and k <= a.seatHi then r[K_MU] = r[K_MU] + surf.seatMu end
+				-- Snow ploughs at the slipping, loaded points on the wood.
+				-- The point directly under a tipped piece's centre may be in air.
+				local tex = surf.texture
+				if t.supportDrag > 0 and tex and tex.footMu then
+					local vx = avx + awy * raz - awz * ray
+					local vy = avy + awz * rax - awx * raz
+					if vx * vx + vy * vy > tex.footSpeed * tex.footSpeed then
+						r[K_MU] = r[K_MU] + tex.footMu * DRAG.ends[a.index]
+					end
+				end
 				local ef = 1 - dig
 				if ef < 0 then ef = 0 end
 				r[K_E] = e * ef * a.gEf[k]
@@ -2391,7 +3093,8 @@ local function run(w, t, dt, stamp, P)
 						local PS, PF, PB = pw.S, pw.F, pw.B
 						for q = 1, pw.n do
 							if PS[q] == prev and PF[q] == f and PB[q] == other then
-								local sc = warmF * dt / a.dtPrev
+								local sc = warmScale(warmF, dt, a.dtPrev, t.warmClosing)
+								if t.warmClosing > 0 and v0 >= 0 then sc = 0 end
 								local ln = pw.N[q] * sc
 								local fx, fy, fz = pw.X[q] * sc, pw.Y[q] * sc, pw.Z[q] * sc
 								r[K_LN] = ln
@@ -2411,9 +3114,12 @@ local function run(w, t, dt, stamp, P)
 	-- one normal, are one manifold (solveManifold). Its ground contacts are slots 1, 3 to
 	-- rimN + 1 (the end at -u) and 2, rimN + 2 to 2 rimN (+u); its contacts with a piece
 	-- slots 11 and 12
-	-- (core/collide). Nothing runs here in a step with no rim baton.
+	-- (core/collide). Rounded blocks can also have several points on
+	-- flat ground. Each gets one patch (3), including speculative points
+	-- so that the set of loaded corners can change inside a solve.
+	-- Patch 4 groups aligned points between the same two blocks.
 	MANIFOLDS = false
-	if anyRim then
+	if anyRim or t.supportPatch > 0 or t.blockPatch > 0 then
 		nGH = 0
 		for i = 1, m do
 			local r = REC[i]
@@ -2425,7 +3131,13 @@ local function run(w, t, dt, stamp, P)
 			if kind == 1 or kind == 4 then
 				-- (a landing on a tilted patch, kind 4, has the patch's normal: all of an end's
 				-- points are in one patch)
-				if a.rim > 0 then e = (s == 1 or (s >= 3 and s <= a.rimN + 1)) and 1 or 2 end
+				if kind == 1 and t.supportPatch > 0 and a.sideRadius then
+					e = 3
+				elseif a.rim > 0 then
+					e = (s == 1 or (s >= 3 and s <= a.rimN + 1)) and 1 or 2
+				end
+			elseif t.blockPatch > 0 and kind == 2 and a.sideRadius and r[K_B].sideRadius then
+				e = 4
 			elseif s == 11 or s == 12 then
 				e = s
 			end
@@ -2435,7 +3147,12 @@ local function run(w, t, dt, stamp, P)
 				local head = nil
 				for g = 1, nGH do
 					local h = REC[GH[g]]
+					-- An end slot belongs to the original rim and its
+					-- partner, even where both static partners become false.
+					local j = h[K_IDX]
 					if GE[g] == e and h[K_A] == a and h[K_B] == b and h[K_GN] < MF_MAX
+						and (body.tune.rounded <= 0 or
+							(cA[j] == cA[idx] and cB[j] == cB[idx]))
 						and h[K_KIND] == r[K_KIND]
 						and h[K_NX] * nx + h[K_NY] * ny + h[K_NZ] * nz > 0.9999 then
 						head = h
@@ -2459,7 +3176,26 @@ local function run(w, t, dt, stamp, P)
 		-- a manifold of one point is a contact as any other
 		for g = 1, nGH do
 			local h = REC[GH[g]]
-			if h[K_GN] == 1 then h[K_GN] = 0 end
+			if GE[g] == 3 and t.coupledDig > 0 and pressure then
+				local a = h[K_A]
+				for q = 0, h[K_GN] - 1 do
+					if a.dig > 0 or REC[h[K_G1 + q]][K_DIG] > 0 then
+						h.solveDig, a.digStep = true, stamp
+						h.dwx, h.dwy, h.dwz = 0, 0, 0
+						h.axisX, h.axisY, h.axisZ = a.r13, a.r23, a.r33
+						break
+					end
+				end
+			end
+			if h[K_GN] == 1 then
+				h[K_GN] = 0
+			else
+				preparePatch(h)
+				if t.contactFrame > 0 and GE[g] ~= 3 and GE[g] ~= 4 then
+					manifoldFrame(h[K_A])
+					if h[K_KIND] == 2 then manifoldFrame(h[K_B]) end
+				end
+			end
 		end
 	end
 	-- warm start the ground contacts (n = +z, t1 = +x, t2 = +y), after every
@@ -2526,7 +3262,23 @@ local function run(w, t, dt, stamp, P)
 
 	if P then local now = pc(); P.prepare = P.prepare + now - pt; pt = now end
 	-- 4. solve with the push bias
-	for _ = 1, t.iterations do solve(K_BIAS, REC, m) end
+	local groupCount = t.contactIterations > 0 and m > 0 and contactGroups.prepare(m)
+	if groupCount and t.iterations > 0 then
+		contactGroups.solve(K_BIAS, groupCount, t.iterations, t)
+	else
+		for _ = 1, t.iterations do solve(K_BIAS, REC, m) end
+	end
+	-- The swept margin finds candidates. Only a solved impulse can
+	-- interrupt free flight, including the air's turn on a drill.
+	if pressure then
+		for i = 1, m do
+			local r = REC[i]
+			if r[K_LN] > 0 then
+				r[K_A].cStep = stamp
+				if r[K_B] then r[K_B].cStep = stamp end
+			end
+		end
+	end
 
 	if P then local now = pc(); P.solve = P.solve + now - pt; pt = now end
 	-- 5. integrate positions (quaternion step, normalize, rotation matrix and
@@ -2542,11 +3294,20 @@ local function run(w, t, dt, stamp, P)
 		local b = bodies[i]
 		if b.awake and (not ISL or b.inRun == stamp) then
 			if b.cStep == stamp then
+				if t.contactMomentum > 0 then
+					b.oldAx, b.oldAy, b.oldAz = b.r13, b.r23, b.r33
+				end
 				b.x, b.y, b.z = b.x + b.vx * dt, b.y + b.vy * dt, b.z + b.vz * dt
 			else
-				b.x, b.y, b.z = b.x + (OVX[i] + b.vx) * h, b.y + (OVY[i] + b.vy) * h, b.z + (OVZ[i] + b.vz) * h
+				moveFree(b, OVX[i], OVY[i], OVZ[i], h)
 			end
-			if inAir and b == proj and b.aeroK and b.cStep ~= stamp then
+			local drillTurn = inAir and b == proj and b.aeroK
+			if b.cStep ~= stamp and t.freeTurn > 0 and useGyro and b.Ix == b.Iy
+				and (not drillTurn or b.aeroK == 0) then
+				-- The implicit gyro prediction belongs to the contact
+				-- solver. Without a load, start from the original spin.
+				body.freeTurn(b, OWX[i], OWY[i], OWZ[i], dt)
+			elseif drillTurn and b.cStep ~= stamp then
 				-- the thrown piece in flight: its turn in substeps (flightTurn)
 				flightTurn(w, b, dt, t.flightTurns, useGyro)
 			else
@@ -2585,7 +3346,11 @@ local function run(w, t, dt, stamp, P)
 
 	if P then local now = pc(); P.integrate = P.integrate + now - pt; pt = now end
 	-- 6. relax: remove the push-apart speed
-	for _ = 1, t.relaxIterations do solve(K_RELAX, REC, m) end
+	if groupCount and t.relaxIterations > 0 then
+		contactGroups.solve(K_RELAX, groupCount, t.relaxIterations, t)
+	else
+		for _ = 1, t.relaxIterations do solve(K_RELAX, REC, m) end
+	end
 
 	if P then local now = pc(); P.relax = P.relax + now - pt; pt = now end
 	-- 7. restitution, the bounce of each contact that arrived faster than
@@ -2626,9 +3391,26 @@ local function run(w, t, dt, stamp, P)
 	local any, pair, row = false, false, false
 	for i = 1, m do
 		local r = REC[i]
-		if r[K_V0] < -rs and r[K_LNMAX] > 0 and r[K_E] > 0 then
+		-- A nearer point on the ground or another piece can unload
+		-- a speculative contact completely. Its earlier trial peak
+		-- must not start a rebound. The normal constraint stays in
+		-- the patch so a real rebound can still bring it into play.
+		if pressure and r[K_LN] == 0 then
+			r[K_LNMAX] = 0
+		end
+		-- A fully plugged end has zero restitution. It still needs the
+		-- same coupled impact solve, with zero normal speed as the target.
+		local dug = r[K_KIND] == 1 and r[K_A].digStep == stamp
+		r.impact = r[K_V0] < -rs and r[K_LNMAX] > 0 and (r[K_E] > 0 or dug)
+		if r.impact then
 			any = true
 			local kind = r[K_KIND]
+			-- Converge the entire turf patch even on a flat landing.
+			-- A microscopic tilt can round the dig lever to zero, but
+			-- friction still transfers pressure between heel and toe.
+			if dug or (kind == 1 and stiffness > 0 and r[K_A].sideRadius) then
+				r[K_A].rowStep, row = stamp, true
+			end
 			if kind ~= 1 then
 				pair = true
 				r[K_A].bounceStep = stamp
@@ -2652,6 +3434,23 @@ local function run(w, t, dt, stamp, P)
 						end
 					elseif b.bounceStep == stamp then
 						a.bounceStep = stamp; a.rowStep = stamp; grew = true; row = true
+					end
+				end
+			end
+		end
+		-- The reaction under a struck block couples the wood impulse
+		-- to the turf just as an extra piece couples a row. Continue
+		-- only that connected group until the usual impulse tolerance.
+		if t.supportPatch > 0 and MANIFOLDS then
+			for g = 1, nGH do
+				local h = REC[GH[g]]
+				local a = h[K_A]
+				if GE[g] == 3 and a.bounceStep == stamp then
+					for q = 0, h[K_GN] - 1 do
+						if REC[h[K_G1 + q]][K_LNMAX] > 0 then
+							a.rowStep, row = stamp, true
+							break
+						end
 					end
 				end
 			end
@@ -2688,8 +3487,8 @@ local function run(w, t, dt, stamp, P)
 				for q = 0, h[K_GN] - 1 do
 					local r = REC[h[K_G1 + q]]
 					local a, kind = r[K_A], r[K_KIND]
-					if r[K_LNMAX] > 0 and ((r[K_V0] < -rs and r[K_E] > 0) or (pair and (a.bounceStep == stamp
-						or (kind == 2 and r[K_B].bounceStep == stamp)))) then
+					if r.impact or (r[K_LNMAX] > 0 and pair and (a.bounceStep == stamp
+						or (kind == 2 and r[K_B].bounceStep == stamp))) then
 						h[K_GF] = stamp
 					end
 				end
@@ -2705,14 +3504,17 @@ local function run(w, t, dt, stamp, P)
 				if h[K_GF] == stamp then
 					nb = nb + 1
 					BOUNCE[nb] = r
-					if v0 < -rs and r[K_LNMAX] > 0 and r[K_E] > 0 then
+					if r.impact then
 						r[K_REST] = -r[K_E] * v0
 					else
 						r[K_REST] = r[K_RELAX]
-						if AT_ON and kind == 1 and r[K_U] < -rs and r[K_E] > 0 then r[K_REST] = -r[K_E] * r[K_U] end
+						if AT_ON and kind == 1 and r[K_U] < -rs and r[K_E] > 0
+							and (not a.sideRadius or t.supportPatch == 0 or r[K_LNMAX] > 0) then
+							r[K_REST] = -r[K_E] * r[K_U]
+						end
 					end
 				end
-			elseif v0 < -rs and r[K_LNMAX] > 0 and r[K_E] > 0 then
+			elseif r.impact then
 				nb = nb + 1
 				BOUNCE[nb] = r
 				r[K_REST] = -r[K_E] * v0
@@ -2726,6 +3528,14 @@ local function run(w, t, dt, stamp, P)
 				-- does, -e times the approach it met. Held at rest instead, the ground took
 				-- a baton's downward push on a kubb's top edge with no give back
 				if AT_ON and kind == 1 and r[K_U] < -rs and r[K_E] > 0 then r[K_REST] = -r[K_E] * r[K_U] end
+			end
+		end
+		if MANIFOLDS and stiffness > 0 then
+			for g = 1, nGH do
+				local h = REC[GH[g]]
+				if GE[g] == 3 and h[K_GF] == stamp then
+					DRAG.loadTurf(h, stiffness, rs, dt, PITCH)
+				end
 			end
 		end
 		local tol, least, most = t.restitutionTol, t.restitutionIterations, t.restitutionMaxIterations
@@ -2753,12 +3563,31 @@ local function run(w, t, dt, stamp, P)
 	end
 
 	if P then local now = pc(); P.restitution = P.restitution + now - pt; pt = now end
+	-- Impulses up to and including rebound were computed at the old pose.
+	-- For equal transverse inertias, I_old = Ix Id + (Iz-Ix) u u^T where
+	-- u was the long axis. The gyro prediction is a change in velocity
+	-- caused by rotating the inertia, not an external impulse. Remove it
+	-- before converting the contact solution into world angular momentum.
+	if t.contactMomentum > 0 and useGyro and m > 0 then
+		for i = 1, nb do
+			local b = bodies[i]
+			if b.awake and b.cStep == stamp and (not ISL or b.inRun == stamp) and b.Ix == b.Iy then
+				local x, y, z = b.oldAx, b.oldAy, b.oldAz
+				local wx, wy, wz = b.wx-b.gyroX, b.wy-b.gyroY, b.wz-b.gyroZ
+				local d = (b.Iz-b.Ix) * (wx*x + wy*y + wz*z)
+				b.wx, b.wy, b.wz = body.invInertiaMul(b, b.Ix*wx+d*x, b.Ix*wy+d*y, b.Ix*wz+d*z)
+			end
+		end
+	end
 	-- 8. store ground impulses; touches
 	local proj = w.projectile
 	for i = 1, m do
 		local r = REC[i]
 		local idx = r[K_IDX]
 		local kind = r[K_KIND]
+		-- A contact can unload again during restitution. Discard its
+		-- peak before recording any hit, sound, support or first touch.
+		if pressure and r[K_LN] == 0 then r[K_LNMAX] = 0 end
 		if kind == 1 or kind == 4 then
 			local a = r[K_A]
 			local k = cSlot[idx]
@@ -2769,6 +3598,15 @@ local function run(w, t, dt, stamp, P)
 				l1, l2 = l1 * r[K_T1X] + l2 * r[K_T2X], l1 * r[K_T1Y] + l2 * r[K_T2Y]
 			end
 			a.gStamp[k], a.gN[k], a.gT1[k], a.gT2[k] = stamp, ln, l1, l2
+			if pressure and ln > 0 then
+				if r[K_V0] < -t.restitutionSpeed then a.impact = stamp end
+				if r[K_DIG] > a.dig then a.dig = r[K_DIG] end
+			end
+			if t.supportDrag > 0 and ln > 0 then
+				-- Ground records are contiguous per body, in generation order.
+				if a.groundImpulse == 0 then DRAG.first[a.index] = i end
+				DRAG.last[a.index] = i
+			end
 			a.groundImpulse = a.groundImpulse + ln
 			if w.onContact and a == proj and r[K_LNMAX] > 0 then
 				w.onContact(w.time, a, nil, r[K_LNMAX], ln)
@@ -2841,6 +3679,8 @@ local function run(w, t, dt, stamp, P)
 			end
 		end
 	end
+
+	if t.supportGraph > 0 and nPair > 0 then DRAG.markSupports(stamp, m, nPair) end
 
 	if ISL and WARMP then
 		-- (tune.islands) each pair contact's impulses, by its feature, on its A: next run's warm start
@@ -2931,6 +3771,8 @@ local function run(w, t, dt, stamp, P)
 						wx, wy, wz = wx - L * ix, wy - L * iy, wz - L * iz
 					end
 					b.wx, b.wy, b.wz = wx, wy, wz
+				elseif b.digStep == stamp then
+					-- Already solved at the loaded support.
 				elseif t.kubbSpinHold < 1 and b.dig > 0 then
 					-- a kubb's spin about its long axis is held by kubbSpinHold of the
 					-- plug only, the rest of its turn by all of it: as one vector the
@@ -2962,21 +3804,41 @@ local function run(w, t, dt, stamp, P)
 				if boxRoll and b.shape ~= 2 then rollResist(b, boxRoll, load) end
 				local tex = surf.texture
 				if tex then
+					local continuous = t.supportDrag > 0
 					local r33 = b.r33
 					if r33 < 0 then r33 = -r33 end
 					local hd = tex.hold
-					if hd and b.shape == 1 and r33 > COS_END then
+					if hd and b.shape == 1 and (continuous or r33 > COS_END) then
 						-- the grid's hold on a standing kubb's rocking (a rate on its
 						-- turn about the level axes, by how hard it presses)
 						local share = load / (b.m * g * dt)
 						if share > 1 then share = 1 end
+						if continuous then share = share * DRAG.ends[i] end
 						local f = 1 - hd * share * dt
 						if f < 0 then f = 0 end
+						if continuous then
+							-- Solve for the horizontal angular impulse that reduces
+							-- rocking by this fraction. With tilted inertia, fixing wz
+							-- would also torque the vertical axis and can add energy.
+							local s = (f - 1) / (b.i11 * b.i22 - b.i12 * b.i12)
+							local tx = (b.i22 * b.wx - b.i12 * b.wy) * s
+							local ty = (b.i11 * b.wy - b.i12 * b.wx) * s
+							b.wz = b.wz + b.i13 * tx + b.i23 * ty
+						end
 						b.wx, b.wy = b.wx * f, b.wy * f
 					end
 					local vx, vy = b.vx, b.vy
 					local v2 = vx * vx + vy * vy
-					if v2 > 1e-8 then
+					if continuous then
+						if DRAG.ends[i] < 1 and (tex.drag > 0 or tex.grip > 0 or tex.plough) then
+							local rate = tex.drag
+							if PATCHES then
+								local _, th = groundStuff(PATCHES, b.x, b.y)
+								rate = rate * (1 + surf.field.dragVar * th)
+							end
+							DRAG.apply(b, i, tex, rate, gi, dt, g)
+						end
+					elseif v2 > 1e-8 then
 						if r33 > COS_END then
 							-- a piece standing on an end and sliding on snow (a kubb, the
 							-- king, a baton): its foot sinks into the snow and ploughs it,
@@ -3049,10 +3911,7 @@ local function run(w, t, dt, stamp, P)
 				if imp > wt then imp = wt end
 				rollResist(b, t.pairRoll, imp)
 			end
-			if b.dig > 0 then
-				b.dig = b.dig * exp(-dt / surf.digTime)
-				if b.dig < 1e-5 then b.dig = 0 end
-			end
+			if b.dig > 0 then decayDig(b, t, dt, surf, gi) end
 			local r33 = b.r33
 			if b.shape == 1 and not b.toppled and r33 <= sinTopple and r33 >= -sinTopple then b.toppled = true; b.toppleT = w.time end
 			if b.seated then
@@ -3070,7 +3929,9 @@ local function run(w, t, dt, stamp, P)
 			-- awake piece that is itself held up that way (a kubb lying on a
 			-- kubb never touches the ground; Physics fuzz, 2026-11-16)
 			local held = gi > 0 or b.restStep == stamp
-			if not held and b.propStep == stamp then
+			if t.supportGraph > 0 then
+				held = gi > 0 or b.supportStep == stamp
+			elseif not held and b.propStep == stamp then
 				local p = b.propBy
 				held = not p.awake or p.groundImpulse > 0 or p.restStep == stamp
 			end
@@ -3089,7 +3950,9 @@ local function run(w, t, dt, stamp, P)
 				-- (tune.ground) on the pitch: held up by what carries it (supported), checked every
 				-- step once slow long enough
 				if ready and PITCH and groundBox then ready = supported(b, nPair, slop) end
-				if ready and b.mateStep == stamp and b.mateMin > 0
+				-- With pressure-based contacts a zero timer is a loaded
+				-- neighbor still moving, not the absence of a neighbor.
+				if ready and b.mateStep == stamp and (pressure or b.mateMin > 0)
 					and b.mateMin + dt < sleepTime then ready = false end
 				if ready then
 					epoch = epoch + 1
@@ -3107,6 +3970,182 @@ local function run(w, t, dt, stamp, P)
 		end
 	end
 	if P then local now = pc(); P.tail = P.tail + now - pt end
+end
+
+-- At speed, the speculative normal, lever arm and friction can come
+-- from a pose a millimetre or more before contact. A sliding rounded
+-- shoulder can turn appreciably in that distance. Advance both pieces
+-- to just short of the earliest closing feature, then rebuild the
+-- contacts from the new poses. This predicts a boundary only. It never
+-- supplies an impulse or wakes either block.
+function DRAG.blockArrival(a, b, h, margin, threshold)
+	local dx, dy, dz = a.x-b.x, a.y-b.y, a.z-b.z
+	local reach = a.radius + b.radius + margin
+	if dx*dx + dy*dy + dz*dz >= reach*reach then return h end
+	C.n = 0
+	boxBox(a, b, margin)
+	if C.n == 0 then return h end
+	-- The generator ring is a chord approximation to the inset curve.
+	-- Stop one sagitta short. A finer cut than the surface resolution
+	-- would only make tiny, ill-conditioned substeps.
+	local slack = max(a.sideRadius-a.endRadius, b.sideRadius-b.endRadius)
+		* (1 - cos(math.pi / (4 * tw.piece.segments)))
+	local cut = h
+	for k = 1, C.n do
+		local x, y, z = cPx[k]-a.x, cPy[k]-a.y, cPz[k]-a.z
+		local u, v, w = cPx[k]-b.x, cPy[k]-b.y, cPz[k]-b.z
+		local vx = a.vx + a.wy*z - a.wz*y - b.vx - b.wy*w + b.wz*v
+		local vy = a.vy + a.wz*x - a.wx*z - b.vy - b.wz*u + b.wx*w
+		local vz = a.vz + a.wx*y - a.wy*x - b.vz - b.wx*v + b.wy*u
+		local speed = -(vx*cNx[k] + vy*cNy[k] + vz*cNz[k])
+		if speed > threshold and cSep[k] <= speed*h then
+			if cSep[k] <= 2*slack then return h end
+			cut = min(cut, (cSep[k]-slack) / speed)
+		end
+	end
+	return cut
+end
+
+-- A fast approach can cross two corners in the same step. If their
+-- unforced arrivals are distinct, place one boundary between them so
+-- pressure at the first point can change the second point's approach.
+function DRAG.boundary(bodies, nb, h, g, t)
+	local split, fast = h, false
+	for i = 1, nb do
+		local b = bodies[i]
+		b.contactCut = h
+		local moving = b.isle == ISLE and b.awake and b.sideRadius
+		if t.blockSplit > 0 then
+			SPD[i] = 0
+			if moving then
+				SPD[i] = sqrt(b.vx*b.vx + b.vy*b.vy + b.vz*b.vz) + g*h
+					+ sqrt(b.wx*b.wx + b.wy*b.wy + b.wz*b.wz)*b.radius
+				if 2*SPD[i] > t.restitutionSpeed then fast = true end
+			end
+		end
+		if t.groundSplit > 0 and moving and b.groundImpulse <= 0 then
+			local w2 = b.wx * b.wx + b.wy * b.wy + b.wz * b.wz
+			local reach = (sqrt(w2) * b.radius - b.vz + g * h) * h
+			if reach > 0 then
+				local z = body.lowestZ(b)
+				if z > 0 and z <= reach then
+					C.n = 0
+					groundBox(b, reach)
+					local first, second, v1, v2 = h, h, 0, 0
+					for k = 1, C.n do
+						local close = -b.vz - b.wx * (cPy[k] - b.y) + b.wy * (cPx[k] - b.x)
+						if close > t.restitutionSpeed and cSep[k] > 0 then
+							-- gap = speed * time + g * time^2 / 2
+							local time = 2 * cSep[k] / (close + sqrt(close * close + 2 * g * cSep[k]))
+							if time < first then
+								first, second, v1, v2 = time, first, close, v1
+							elseif time < second then
+								second, v2 = time, close
+							end
+						end
+					end
+					-- Advance just past the first arrival by the estimated
+					-- second-order position error from rotation and discrete
+					-- gravity. Keep indistinguishable arrivals together.
+					local errorZ = 0.5 * (g + w2 * b.radius) * h * h
+					if second < h and (second - first) * min(v1, v2) > 2 * errorZ then
+						local when = first + errorZ / v1
+						b.contactCut = when
+						if when < split then split = when end
+					end
+				end
+			end
+		end
+	end
+	if fast then
+		-- Use solver body order, including a moving block behind a
+		-- sleeper. splitStep propagates the cut to their whole group.
+		for i = 1, nb-1 do
+			local a = bodies[i]
+			if a.sideRadius and not a.static then
+				for j = i+1, nb do
+					local b = bodies[j]
+					local speed = SPD[i] + SPD[j]
+					if b.sideRadius and not b.static and speed > t.restitutionSpeed then
+						local cut = DRAG.blockArrival(a, b, h, speed*h, t.restitutionSpeed)
+						if cut < h then
+							a.contactCut, b.contactCut = min(cut,a.contactCut), min(cut,b.contactCut)
+							split = min(split,cut)
+						end
+					end
+				end
+			end
+		end
+	end
+	return split
+end
+
+-- Independent impacts can need different cuts. Only on a split,
+-- propagate the earliest boundary among bodies that could reach each
+-- other in h, including sleepers that a contact could wake. A fixed pin
+-- cannot transmit motion. Distant bodies retain their own step size.
+DRAG.cuts = {}
+function DRAG.splitStep(w, t, h, g, P)
+	local bodies, nb = w.bodies, w.n
+	for i = 1, nb do
+		local b = bodies[i]
+		local v = 0
+		if b.awake then
+			v = sqrt(b.vx*b.vx+b.vy*b.vy+b.vz*b.vz) + g*h
+				+ sqrt(b.wx*b.wx+b.wy*b.wy+b.wz*b.wz)*b.radius
+		end
+		b.splitReach = b.radius + v*h
+	end
+	local changed = true
+	while changed do
+		changed = false
+		for i = 1, nb do
+			local a = bodies[i]
+			if not a.static then
+				for j = i+1, nb do
+					local b = bodies[j]
+					if not b.static and a.contactCut ~= b.contactCut then
+						local d = a.splitReach + b.splitReach + t.margin
+						local x,y,z = a.x-b.x, a.y-b.y, a.z-b.z
+						if x*x+y*y+z*z < d*d then
+							local first = min(a.contactCut,b.contactCut)
+							a.contactCut,b.contactCut,changed = first,first,true
+						end
+					end
+				end
+			end
+		end
+	end
+	-- Run the first parts at the same start time. Resume each at its
+	-- boundary in time order. At most one split per connected set.
+	local start, awake, contacts, resumed = w.time, 0, 0, 0
+	local cuts = DRAG.cuts
+	for i = #cuts, 1, -1 do cuts[i] = nil end
+	for i = 1, nb do
+		local b = bodies[i]
+		if b.awake and b.isle == ISLE then
+			local j = 1
+			while cuts[j] and cuts[j] < b.contactCut do j = j+1 end
+			if cuts[j] ~= b.contactCut then table.insert(cuts,j,b.contactCut) end
+		end
+	end
+	for _,cut in ipairs(cuts) do
+		collide.dt = cut
+		w.runs, w.time = w.runs+1, start
+		run(w, t, cut, w.runs, P, cut)
+		awake, contacts = awake+w.awakeCount, contacts+w.contacts
+		if cut == h then resumed = w.awakeCount end
+	end
+	for _,cut in ipairs(cuts) do
+		if cut < h then
+			collide.dt = h-cut
+			w.runs, w.time = w.runs+1, start+cut
+			run(w, t, h-cut, w.runs, P, cut)
+			resumed, contacts = resumed+w.awakeCount, contacts+w.contacts
+		end
+	end
+	collide.dt = h
+	w.awakeCount, w.contacts, w.time = max(awake,resumed), contacts, start+h
 end
 
 -- (tune.islands) The step with islands: the island (every awake piece within reach of
@@ -3151,6 +4190,11 @@ local function islandStep(w, t, P)
 						and (not c.fixture or nearFixture(c, dx, dy, dz, r + tm + s * dt)) then near = true break end
 				end
 			end
+			-- The ground is also a potential collision partner. An
+			-- unrelated sleeper nearby used to give a landing eight
+			-- times the resolution of the same throw in an empty field.
+			-- Use the same point-speed bound as for moving wood.
+			if not near and t.groundSub > 0 and body.lowestZ(b) <= tm + s * dt then near = true end
 			if near then
 				b.isle = ISLE; island = true
 				if s > fast then fast = s end
@@ -3175,9 +4219,13 @@ local function islandStep(w, t, P)
 		SEL = 1
 		collide.dt = h
 		for s = 1, n do
-			w.runs = w.runs + 1
 			w.time = t0 + (s - 1) * h
-			run(w, t, h, w.runs, P)
+			if (t.groundSplit > 0 or t.blockSplit > 0) and DRAG.boundary(bodies, nb, h, g, t) < h then
+				DRAG.splitStep(w, t, h, g, P)
+			else
+				w.runs = w.runs + 1
+				run(w, t, h, w.runs, P)
+			end
 			if w.awakeCount > awake then awake = w.awakeCount end
 			contacts = contacts + w.contacts
 		end
@@ -3236,12 +4284,23 @@ local function hasAwakeBody(w)
 	return false
 end
 
+-- A fall over the same distance takes time proportional to 1/sqrt(g).
+-- Give low-gravity throws the same number of fall times. This only
+-- extends the outer safety limit. Sleep and all forces are unchanged.
+function world.timeLimit(w)
+	local t = world.tune
+	if t.gravityClock == 1 and w.law and w.law.g and w.law.g > 0 and w.law.g < t.g then
+		return t.maxTime * sqrt(t.g / w.law.g)
+	end
+	return t.maxTime
+end
+
 -- The same tolerance at a partial-run boundary and at the simulation deadline
 -- accounts for the accumulated rounding of the fixed time step.
 local timeEpsilon = 1e-9
 function world.completion(w)
 	if not hasAwakeBody(w) then return "rest" end
-	if w.time >= world.tune.maxTime - timeEpsilon then return "deadline" end
+	if w.time >= world.timeLimit(w) - timeEpsilon then return "deadline" end
 end
 
 -- Existing callers stop at either terminal condition.
@@ -3251,7 +4310,7 @@ end
 
 -- Step until at rest or for at most `seconds` more.
 function world.run(w, seconds)
-	local stop = w.time + (seconds or world.tune.maxTime)
+	local stop = w.time + (seconds or world.timeLimit(w))
 	while not world.isAtRest(w) and w.time < stop - timeEpsilon do world.step(w) end
 	return w
 end
@@ -3289,6 +4348,11 @@ function world.result(w)
 			kind = b.kind, x = b.x, y = b.y, z = b.z, qw = b.qw, qx = b.qx, qy = b.qy, qz = b.qz,
 			toppled = b.toppled, touched = b.touched, out = out, leftPitch = b.leftPitch,
 		}
+		if world.tune.seatHistory > 0 and b.kind == "kubb" then
+			-- nil means a new placement. A loose or thrown piece has no
+			-- anchor, even if it came to rest on an end.
+			r.bodies[b.id].seatAnchor = b.seated and {x=b.seatX,y=b.seatY,z=b.seatZ} or false
+		end
 		if b.touched then
 			if b.kind == "stake" then r.stakesTouched[#r.stakesTouched + 1] = b.id
 			elseif not b.static then r.touched[#r.touched + 1] = b.id end

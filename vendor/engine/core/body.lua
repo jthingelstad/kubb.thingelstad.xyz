@@ -13,6 +13,7 @@
 -- baton's segment runs along local z).
 import "core/tw"
 import "core/quat"
+import "core/piece"
 
 local quat = tw.quat
 local sqrt = math.sqrt
@@ -21,21 +22,10 @@ local body = {}
 
 body.BOX, body.CAPSULE = 1, 2
 
--- Piece sizes and masses (DESIGN 2). Not tunables: the rules fix them.
-body.kinds = {
-	kubb = { shape = 1, hx = 0.035, hy = 0.035, hz = 0.075, mass = 0.40 },
-	king = { shape = 1, hx = 0.045, hy = 0.045, hz = 0.15, mass = 1.2 },
-	-- 30 cm long overall, 4.4 cm diameter: a segment of half length
-	-- 0.15 - 0.022 plus a 0.022 m radius
-	baton = { shape = 2, hl = 0.128, r = 0.022, length = 0.30, mass = 0.25 },
-	-- a pitch stake: a fixed vertical post (static: it never moves). Radius
-	-- from core/pitch; world.addStakes sets its height from world.tune.
-	stake = { shape = 2, hl = 0.135, r = 0.015, length = 0.30, mass = 1, static = true },
-}
+body.kinds = tw.piece.kinds
 
--- The pieces as a weighed tournament set has them (1.5.0, built switched off; the owner
--- weighed a set used at the U.S. Nationals, owner-2026-11-28#s1 to #s5). Each switch
--- defaults to the shapes and weights above (0); docs/notes/physics.md "The real pieces".
+-- Core uses the inexpensive shape. The session control keeps the old cuts
+-- for comparison. The rounded profile replaces the cuts wherever enabled.
 --   realWeights  1: each kind's mass is body.weights[kind] instead of kinds[kind].mass,
 --                and its inertia follows (the same formulas). Read when a body is made.
 --   batonEnd     1: a baton's ends are a flat face with a rounded rim of batonRim (m),
@@ -46,8 +36,8 @@ body.kinds = {
 --                the first turned most against the other piece): 4 lets a box's edge sink
 --                up to rc (1 - cos 45) sin(tip) between two of them, 8 rc (1 - cos 22.5) sin(tip)
 --   bevel        1: a kubb's and the king's four long edges are cut flat, a chamfer of
---                bevelSize (m) each way (the owner's photographs: a flat chamfer on the long
---                edges, the top and bottom edges sharp), so the piece is an octagonal prism
+--                bevelSize (m) each way. Historical approximation, superseded in
+--                the study by the rounded profile. The control is an octagonal prism
 --                (core/collide prismPrism, groundPrism; a baton meets it as before)
 --   rimExact     1: against a box the ring is turned so its first point is the rim's deepest
 --                (eight samples and a golden-section search), not the end centre's normal's
@@ -55,17 +45,17 @@ body.kinds = {
 body.tune = {
 	realWeights = 0,
 	batonEnd = 0,
-	batonRim = 0.007,
+	batonRim = body.kinds.baton.rim,
 	rimPoints = 4,
 	rimExact = 0,
 	bevel = 0,
-	bevelSize = 0.007,
+	bevelSize = tw.piece.legacy.cut,
+	rounded = 0,
+	crown = 0, -- carve the King's crossed grooves into the rounded profile
+	profileInertia = 0, -- include the material removed at edges, grooves and rims
+	recoverContact = 0, -- recover invalid surface points in deep rounded block overlaps
 }
--- kg. Kubb 460 g and baton 320 g, weighed (owner-2026-11-28#s1). The king was not
--- weighed: it is given the weighed kubb's density (460 g over 7 x 7 x 15 cm, 626 kg/m^3)
--- over its 9 x 9 x 30 cm box, 1.52 kg (the engine's 1.2 kg has the engine kubb's
--- density less a tenth). A stake is static: its mass is never used.
-body.weights = { kubb = 0.46, king = 0.46 * (0.09 * 0.09 * 0.30) / (0.07 * 0.07 * 0.15), baton = 0.32 }
+body.weights = tw.piece.legacy.weights
 
 -- The mass a new body of kind k (named kind) gets.
 function body.massOf(kind, k)
@@ -77,10 +67,19 @@ end
 -- Box (full sides a, b, c): Ix = m (b^2 + c^2) / 12, and so on.
 -- Baton: a real baton is a solid wooden cylinder (the capsule is only its
 -- collision shape), so it gets the solid cylinder's inertia:
--- axial m r^2 / 2, transverse m (3 r^2 + L^2) / 12. (With batonEnd its rim takes off
--- about half a percent of the volume, all at the ends: left out.)
+-- axial m r^2 / 2, transverse m (3 r^2 + L^2) / 12. The optional measured
+-- profile integrates these moments from each section of the actual shape.
 function body.inertia(k, mass)
 	local m = mass or k.mass
+	if body.tune.profileInertia > 0 and not k.static then
+		local p
+		if k.shape==1 and k.sideRadius and k.hx==k.hy and body.tune.rounded>0 then
+			p = tw.piece.properties(k, k.crownCut and body.tune.crown>0 and tw.piece.crown(k) or nil)
+		elseif k.shape==2 and k.length and body.tune.batonEnd>0 then
+			p = tw.piece.properties(k,nil,body.tune.batonRim)
+		end
+		if p then return m*p.transverse,m*p.transverse,m*p.axial,p end
+	end
 	if k.shape == 1 then
 		local a, b, c = 2 * k.hx, 2 * k.hy, 2 * k.hz
 		return m * (b * b + c * c) / 12, m * (a * a + c * c) / 12, m * (a * a + b * b) / 12
@@ -90,11 +89,19 @@ function body.inertia(k, mass)
 	return t, t, 0.5 * m * r * r
 end
 
+-- The shaft ends in a disk swept by a ball of radius rho. Recompute
+-- the enclosing sphere too when a pitch sets its own exposed pin size.
+function body.rodRim(b, rho)
+	b.rim, b.rc, b.ec = rho, b.r - rho, b.hl + b.r - rho
+	b.radius = sqrt(b.ec * b.ec + b.rc * b.rc) + rho
+	b.rimN = (body.tune.rimPoints >= 8) and 8 or 4
+end
+
 function body.new(kind, id, shape)
 	local k = shape or body.kinds[kind]
 	assert(k, "unknown body kind " .. tostring(kind))
 	local mass = body.massOf(kind, k)
-	local Ix, Iy, Iz = body.inertia(k, mass)
+	local Ix, Iy, Iz, properties = body.inertia(k, mass)
 	local b = {
 		kind = kind, id = id or kind, shape = k.shape,
 		hx = k.hx or 0, hy = k.hy or 0, hz = k.hz or 0,
@@ -106,6 +113,7 @@ function body.new(kind, id, shape)
 		bevel = 0,
 		seated = false,      -- (world.tune.seatHold) its base held in the turf (world.addPiece)
 		m = mass, im = 1 / mass,
+		properties = properties,
 		Ix = Ix, Iy = Iy, Iz = Iz, iIx = 1 / Ix, iIy = 1 / Iy, iIz = 1 / Iz,
 		x = 0, y = 0, z = 0, vx = 0, vy = 0, vz = 0,
 		qw = 1, qx = 0, qy = 0, qz = 0, wx = 0, wy = 0, wz = 0,
@@ -137,15 +145,17 @@ function body.new(kind, id, shape)
 		index = 0,
 	}
 	if kind == "baton" and body.tune.batonEnd > 0 then
-		-- a flat face at the capsule's tip (hl + r from the centre), its rim rounded by rho:
-		-- the rim is the circle of radius r - rho at hl + r - rho, swept by rho. Its
-		-- farthest point is a little past the capsule's tip, so the bounding sphere grows
-		local rho = body.tune.batonRim
-		b.rim, b.rc, b.ec = rho, b.r - rho, b.hl + b.r - rho
-		b.radius = sqrt(b.ec * b.ec + b.rc * b.rc) + rho
-		b.rimN = (body.tune.rimPoints >= 8) and 8 or 4
+		body.rodRim(b, body.tune.batonRim)
+	elseif kind == "stake" and body.tune.rounded > 0 then
+		body.rodRim(b, k.rim)
 	end
-	if k.shape == 1 and not k.static and body.tune.bevel > 0 then b.bevel = body.tune.bevelSize end
+	if k.shape == 1 and not k.static then
+		if body.tune.rounded > 0 and k.sideRadius then
+			b.sideRadius, b.endRadius = k.sideRadius, k.endRadius
+			b.ring = tw.piece.ring(k, k.endRadius)
+			if k.crownCut and body.tune.crown>0 then b.crown = tw.piece.crown(k) end
+		elseif body.tune.bevel > 0 then b.bevel = body.tune.bevelSize end
+	end
 	if k.static then
 		-- infinite mass: no impulse moves it
 		b.static = true
@@ -194,6 +204,26 @@ function body.setVelocity(b, vx, vy, vz, wx, wy, wz)
 	b.wx, b.wy, b.wz = wx or 0, wy or 0, wz or 0
 end
 
+-- Exact torque-free motion for a symmetric body (Ix = Iy). Its world
+-- angular momentum L and axial spin are constant. Write the angular
+-- velocity as L/Ix plus a turn about local z. The first rotates the
+-- entire frame on the left, the second spins within it on the right.
+function body.freeTurn(b, wx, wy, wz, dt)
+	local ax, ay, az = b.r13, b.r23, b.r33
+	local turn = (1 - b.Iz / b.Ix) * (wx * ax + wy * ay + wz * az)
+	local x, y, z = wx - turn * ax, wy - turn * ay, wz - turn * az
+	local rate = sqrt(x*x + y*y + z*z)
+	if rate == 0 then return end
+	local qw, qx, qy, qz = quat.fromAxisAngle(x/rate, y/rate, z/rate, rate*dt)
+	qw, qx, qy, qz = quat.mul(qw, qx, qy, qz, b.qw, b.qx, b.qy, b.qz)
+	if turn ~= 0 then
+		qw, qx, qy, qz = quat.mul(qw, qx, qy, qz, quat.fromAxisAngle(0, 0, 1, turn*dt))
+	end
+	b.qw, b.qx, b.qy, b.qz = quat.normalize(qw, qx, qy, qz)
+	body.updateDerived(b)
+	b.wx, b.wy, b.wz = x + turn*b.r13, y + turn*b.r23, z + turn*b.r33
+end
+
 -- World inverse inertia times a vector.
 function body.invInertiaMul(b, x, y, z)
 	return b.i11 * x + b.i12 * y + b.i13 * z,
@@ -227,6 +257,7 @@ end
 
 -- The world z of the body's lowest point.
 function body.lowestZ(b)
+	if b.sideRadius then return b.z - tw.piece.extent(b, b.r31, b.r32, b.r33) end
 	if b.shape == 1 then
 		local c = b.bevel or 0
 		if c > 0 then
@@ -252,10 +283,20 @@ end
 
 -- Would a box fall if whatever it leans on were taken away? True when the
 -- plumb line through its centre lands outside the end face it stands on.
--- (A kubb goes at about 25 degrees from upright, the king at about 17.)
-function body.wouldFall(b)
-	local up = math.abs(b.r33)
-	local a, e = math.abs(b.r31), math.abs(b.r32)
+-- A saved pose may pass the shape and the last row of its rotation
+-- instead of constructing a live body.
+function body.wouldFall(b, r31, r32, r33)
+	if not r31 then r31, r32, r33 = b.r31, b.r32, b.r33 end
+	local up = math.abs(r33)
+	local a, e = math.abs(r31), math.abs(r32)
+	if b.sideRadius then
+		-- The moment about the support point changes sign when the
+		-- vertical through the centre passes the centre of the end arc.
+		local r, f = b.sideRadius, b.endRadius
+		local x = math.max(0, (b.hz-f)*a - (b.hx-r)*up)
+		local y = math.max(0, (b.hz-f)*e - (b.hy-r)*up)
+		return x*x + y*y > ((r-f)*up)^2
+	end
 	if (b.bevel or 0) > 0 and b.hz * (a + e) > (b.hx + b.hy - b.bevel) * up then return true end   -- (tune.bevel) the octagon
 	return b.hz * a > b.hx * up or b.hz * e > b.hy * up
 end

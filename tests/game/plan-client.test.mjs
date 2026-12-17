@@ -698,11 +698,13 @@ for (const [kind, prefs, name] of [
 }
 
 // Engine 0.16's drive (src/game/plan-sliders.js, docs/SYSTEM.md "The drive"): a person's
-// baton 1.5 m from a group off the advantage line (tests/fixtures/snap-advantage.json,
-// a computer match's position with Team A handed to a person). ARC's range comes from
-// aim.controls.arc every frame: at 1.5 m it starts at the floor, the drive part is
-// tinted and named; at 8 m the floor is the knee and nothing under it is offered; and it
-// follows while the circle is moved with the plate open.
+// baton 1 m from a group off the advantage line (tests/fixtures/snap-advantage.json,
+// a computer match's position with Team A handed to a person; 1 m since engine 3.2,
+// whose default leaves the hand going down through 1.1 m and rises a little by 1.5 m:
+// its docs/PIECES.md). ARC's range comes from aim.controls.arc every frame: at 1 m it
+// starts at the floor, the drive part is tinted and named; at 8 m the floor is the knee
+// and nothing under it is offered; and it follows while the circle is moved with the
+// plate open.
 const ADVANTAGE = fs.readFileSync("tests/fixtures/snap-advantage.json", "utf8");
 
 async function advantagePage(kind) {
@@ -767,16 +769,16 @@ const arcState = (page) =>
   });
 
 browserTest(
-  "0.16 ARC reaches the drive at 1.5 m, offers nothing under the knee at 8 m, and follows the circle",
+  "0.16 ARC reaches the drive at 1 m, offers nothing under the knee at 8 m, and follows the circle",
   async () => {
     const page = await advantagePage("portrait");
     try {
-      const near = await standAt(page, 1.5);
-      assert.ok(Math.abs(near.dist - 1.5) < 1e-6, `${near.dist}`);
+      const near = await standAt(page, 1);
+      assert.ok(Math.abs(near.dist - 1) < 1e-6, `${near.dist}`);
       await openPlate(page, "arc");
       await nextFrame(page);
       let s = await arcState(page);
-      assert.ok(s.c.min < 1 && s.c.knee === 15, `floor ${s.c.min}`);
+      assert.ok(s.c.min < 3 && s.c.knee === 15, `floor ${s.c.min}`);
       assert.equal(s.min, Math.round(s.c.min), "the range starts at the floor");
       assert.ok(s.plan.release < 15 && s.plan.loft < 0, "the default drives");
       assert.equal(s.head, `DRIVE −${Math.round(-s.plan.loft)}°`);
@@ -806,7 +808,7 @@ browserTest(
       const stand = near.stand;
       await openPlate(page, "arc");
       let last = -1;
-      for (const dd of [1.5, 2.5, 4, 5.25]) {
+      for (const dd of [1, 2.5, 4, 5.25]) {
         await page.evaluate(
           ({ x, y }) => {
             const g = window.__kubb.game;

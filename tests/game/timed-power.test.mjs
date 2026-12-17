@@ -200,7 +200,7 @@ test("the engine reads the tap's power, and a deeper tap at a close group drives
   };
   const on = thrown(6, 0);
   assert.equal(on.power, "ON");
-  assert.equal(on.release, "ON");
+  assert.equal(on.release, "ON TIME");
   assert.equal(on.steady, "STEADY");
   assert.notEqual(thrown(6, 20).power, "ON");
 });

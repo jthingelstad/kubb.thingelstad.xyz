@@ -900,9 +900,10 @@ browserTest(
 // The engine's own raises, not a staged one: the computer's throws of a seeded
 // match (both sides, played here in Node) are applied in the page to a pass and
 // play match that raises by hand, up to its nth raise, which the page then
-// draws. On 1.12 and 1.13, seed 3 gives South and North two legal ends on the first
-// and second raises. On the fourth South must use the first end (seed 16 on 1.11).
-const REAL_RAISE_SEED = 3;
+// draws. On 3.2, seed 48 gives North and South two legal ends on the first and
+// second raises; on the fourth South must use the second end (seed 3 on 1.12 to 3.1,
+// where 3.2 refuses one end of the second raise; seed 16 on 1.11).
+const REAL_RAISE_SEED = 48;
 function realRaiseOptions(cpu, raising) {
   return {
     seed: REAL_RAISE_SEED,
@@ -1709,7 +1710,7 @@ for (const [kind, touch] of [
       assert.ok(Math.abs(r.back - (plan.powerLo + plan.powerHi) / 2) < 1.5);
       assert.ok(Math.abs(r.stop - plan.release) < 1.5);
       assert.equal(r.verdicts.power, "ON");
-      assert.equal(r.verdicts.release, "ON");
+      assert.equal(r.verdicts.release, "ON TIME");
       assert.deepEqual(page.errors, []);
       await page.context().close();
     },
@@ -1852,7 +1853,7 @@ async function judgedThrow(page, opts) {
   assert.ok(Math.abs(r.back - (plan.powerLo + plan.powerHi) / 2) < 1.5);
   assert.ok(Math.abs(r.stop - plan.release) < 1.5);
   assert.equal(r.verdicts.power, "ON");
-  assert.equal(r.verdicts.release, "ON");
+  assert.equal(r.verdicts.release, "ON TIME");
   return r;
 }
 

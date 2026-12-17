@@ -1009,7 +1009,7 @@ for (const kind of STORES)
       n: 1,
       v: first.v,
       winner: "B",
-      turn: 24,
+      turn: 6,
       names: { A: "Mighty Maple", B: "Lucky Larch" },
     };
     assert.deepEqual(first.games, [line1]);

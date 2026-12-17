@@ -144,7 +144,8 @@ drill.tune = {
 	                        -- small natural spiral the air turns the kubb toward broadside to its
 	                        -- fall, so it lands steeper and less the same each time.
 	noseDownDeg = 43,       -- drill.body's when it is given no loft: the default arc's
-	spiral = 3,             -- rad/s: the small spiral the wrist always gives a drill (+ = clockwise
+	zeroSpin = 0,           -- 1: neutral has no spin, with the wrist's spiral reached at one tap
+	spiral = 3,             -- rad/s: the small spiral the wrist gives a drill (+ = clockwise
 	                        -- from behind; Jamie: "even if the thrower indicates no spin, there
 	                        -- would always be some small, subtle amount of rotation"); B +
 	                        -- left/right taps add to it (plan.tune.spinPerStep)
@@ -227,6 +228,7 @@ end
 local function aimTable(surface)
 	local t = drill.tune
 	local measured = t.measuredAim
+	if measured and measured.bySurface then measured = measured.bySurface[surface or "grass"] end
 	if measured and measured.slide[surface or "grass"] then return measured end
 	return t
 end
@@ -405,6 +407,34 @@ function drill.noseFor(loftDeg)
 	return drill.tune.noseSumDeg - loftDeg
 end
 
+-- The plan is optional for a core-only caller of drill.body. Read its
+-- current step when present, without importing throwplan back into drill.
+local function spinStep()
+	return tw.plan and tw.plan.tune.spinPerStep or 22
+end
+
+-- Planned and launch spins are both signed rad/s. In the zero-spin
+-- profile, interpolate from rest to the existing first tap in either
+-- direction. From one tap on, the whole wrist spiral goes with the taps.
+function drill.launchSpin(spin)
+	local t = drill.tune
+	if t.zeroSpin == 1 then
+		local step = spinStep()
+		if abs(spin) < step then return spin * (step + t.spiral) / step end
+	end
+	return spin + (spin < 0 and -t.spiral or t.spiral)
+end
+
+-- Inverse of launchSpin for the action check and the computer's aim.
+function drill.plannedSpin(spin)
+	local t = drill.tune
+	if t.zeroSpin == 1 then
+		local step = spinStep()
+		if abs(spin) < step + t.spiral then return spin * step / (step + t.spiral) end
+	end
+	return spin - (spin < 0 and -t.spiral or t.spiral)
+end
+
 -- The drilled kubb's body at release (world.launchDrill's arguments after
 -- the line of flight): fills `out` with noseDown, rollLand, spin (rad/s about
 -- the long axis: as given plus the wrist's spiral), wobble and jerk (0..1). smoothness is the
@@ -416,22 +446,11 @@ function drill.body(smoothness, pull, spin, out, loftDeg)
 	local t = drill.tune
 	local jerk = (t.cleanAbove - smoothness) / t.cleanAbove
 	if jerk < 0 then jerk = 0 elseif jerk > 1 then jerk = 1 end
-	spin = spin or 0
-	-- the wrist's spiral goes the way of the taps (0.11: against them, a kubb spun the
-	-- other way flew unsteady)
-	spin = spin + (spin < 0 and -t.spiral or t.spiral)
+	spin = drill.launchSpin(spin or 0)
 	out.noseDown, out.rollLand, out.spin = loftDeg and drill.noseFor(loftDeg) or t.noseDownDeg, 0, spin
 	out.jerk = jerk
 	out.wobble = pull * t.wobbleRate * jerk
 	return out
 end
-
--- The planned spin (rad/s) in a drilled kubb's launch spin: the spin less the
--- wrist's spiral, which goes the spin's way (drill.body).
-function drill.plannedSpin(spin)
-	local sp = drill.tune.spiral
-	return spin - (spin < 0 and -sp or sp)
-end
-
 
 tw.drill = drill

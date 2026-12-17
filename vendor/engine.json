@@ -1,46 +1,12 @@
 {
   "repository": "jthingelstad/kubb-engine",
-  "tag": "v3.1.1",
-  "commit": "b5c52e0fd43bf91fabfe7348b5ee492bcc2c638e",
+  "tag": "v3.2.0",
+  "commit": "810b577311a3b33d4b2957c59278281dda0914d2",
   "files": {
-    "engine.json": "4fead7cb1e4a0f3ff870bcec2a29815f66cfce4a7993931351b6a1be87e1abee",
+    "engine.json": "4bd57a9f83e4d9a01e123039878629bfa15f7adefd985dbbbb58efb00d0310d9",
     "LICENSE": "de0c7d070681e50fdd7aa83fa32408c86867238eeedaa75ccea617fe854de4b3",
-    "golden/drive.lua": "6a23289ea6f8698ffca0a252f83e8f390a0891ff51233ed674397c3f2f498603",
-    "golden/hashes.json": "ce419c80174b8a03356761bce05b4eac1367b0011f00b313dfb8df172f359852"
+    "golden/drive.lua": "a4f0bdb488d88ca1582fa50ca1e91062e3421b2e7094b7adb6ee1c0bc9623a27",
+    "golden/hashes.json": "d003fccb6a9c0c750aee67f14a4a50e683d7ad7387df04eb2bcf7a26632225d6"
   },
-  "older": {
-    "3.0": {
-      "tag": "v3.0.5",
-      "commit": "fa17ec270e7baa61ce980c65829776836d5904b1",
-      "files": {
-        "engine.json": "dcaa24e3e66e6896077e13a98af384b4ff7e60be4cee8702f2d3dea080850e75",
-        "LICENSE": "de0c7d070681e50fdd7aa83fa32408c86867238eeedaa75ccea617fe854de4b3",
-        "golden/drive.lua": "6a23289ea6f8698ffca0a252f83e8f390a0891ff51233ed674397c3f2f498603",
-        "golden/hashes.json": "c7cf537ae39b0100fd499ea8ff2b948ed9a571620c7c62b5cb293740e2fea079"
-      },
-      "live": true
-    },
-    "2.1": {
-      "tag": "v2.1.2",
-      "commit": "4560f37470240cd1d4a1b752b680d1fd8c6d3f29",
-      "files": {
-        "engine.json": "68c1375e705495210ed0701f17776120be91541336e3c679c25a1299a6d14119",
-        "LICENSE": "de0c7d070681e50fdd7aa83fa32408c86867238eeedaa75ccea617fe854de4b3",
-        "golden/drive.lua": "6a23289ea6f8698ffca0a252f83e8f390a0891ff51233ed674397c3f2f498603",
-        "golden/hashes.json": "847c10a70ff8ea172dc1447e4d0b6ce9752bd9b92b0f1237f7665e050e16dead"
-      },
-      "live": true
-    },
-    "1.13": {
-      "tag": "v1.13.13",
-      "commit": "e992704231820336cab1195b5cf6001981bca96d",
-      "files": {
-        "engine.json": "91d8a85560999955430d17ad96863ab13406d6a1a905b776e639d7e2a50ec1a6",
-        "LICENSE": "de0c7d070681e50fdd7aa83fa32408c86867238eeedaa75ccea617fe854de4b3",
-        "golden/drive.lua": "2498a1bee8dd965dc502d5625cd73f695b91adfcb4cca0d46ffb74823edd2435",
-        "golden/hashes.json": "d998e21dd60d9bc473bf8ff0c5fd97018266060b34195b379c4c72db1d4509c5"
-      },
-      "live": true
-    }
-  }
+  "older": {}
 }

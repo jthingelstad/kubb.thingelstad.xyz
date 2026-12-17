@@ -298,7 +298,7 @@ session.fnv = tw.web.fnv
 
 local function viewPose(side, p)
 	if not p then return nil end
-	local v = frame.pose(side, p)
+	local v = frame.pose(side, raising.flat(p))
 	return { x = v.x, y = v.y, standing = v.standing and true or false, angle = v.angle }
 end
 
@@ -902,9 +902,15 @@ local function raiseEntry(self, side, id, pose, dec, ctx)
 		local e = dec.ends and dec.ends[i]
 		local ok = false
 		for _, c in ipairs(dec.choices) do if c.which == i then ok = true end end
+		local why
+		if not ok then
+			if e and not e.inBounds then why = "THAT END IS OUT"
+			elseif pose.lean and e and not e.obstructedBy then why = "RAISE THE LOWER END"
+			else why = "THAT END IS BLOCKED" end
+		end
 		ends[i] = { which = i, pose = viewPose(side, fps[i]), inBounds = e and e.inBounds or false,
 			obstructedBy = e and e.obstructedBy or nil, ok = ok,
-			why = (not ok) and ((e and not e.inBounds) and "THAT END IS OUT" or "THAT END IS BLOCKED") or nil }
+			why = why }
 	end
 	return { id = id, pose = viewPose(side, pose), mode = dec.mode, choices = choices, ends = ends, default = default }
 end
@@ -1036,7 +1042,13 @@ end
 -- The aim as drawn: the circle, the stance, the plan, the arc, the rail.
 function Session:aimView()
 	local ts = self.ts
-	local sol = ts.sol
+	local sol = throw.aimPlan(ts)
+	-- A level, non-rotating baton has no plane of rotation for TILT to
+	-- lean. A low ARC by itself says nothing about whether it turns.
+	local flatBaton
+	if plan.tune.flatHand == 1 and ts.projectile == "baton" then
+		flatBaton = plan.flatBaton(sol, sol.speed)
+	end
 	local arc = nil
 	if throw.tune.arc and (ts.drill or ts.projectile ~= "kubb") and not (ts.watching and not ts.cpuTarget) then
 		local pts = throw.arcPoints(ts)
@@ -1066,10 +1078,12 @@ function Session:aimView()
 	end
 	return {
 		marker = { x = ts.markerX, y = ts.markerY, r = throw.tune.markerRadius, on = ts.markerOnId,
+			blocker = throw.laneBlocker(ts),
 			set = ts.markerSet, kind = ts.markerKind, shown = not (ts.watching and not ts.cpuTarget) },
 		thrower = { x = ts.playerX, y = ts.playerY, swivel = ts.swivel, set = ts.stanceSet },
 		plan = {
 			release = sol.release or ts.release, arcSet = ts.arcSet, tilt = ts.tilt, spin = ts.spin,
+			flatBaton = flatBaton,
 			level = throw.levelFor(ts), speed = sol.speed, loft = sol.loft, swivel = sol.swivel, dist = sol.dist,
 			back = sol.back, powerLo = sol.powerLo, powerHi = sol.powerHi,
 			releaseLo = sol.releaseLo, releaseHi = sol.releaseHi,
@@ -1260,6 +1274,7 @@ function Session:setSurface(name)
 		for _, k in ipairs(e.surfaces) do if k == key then ok = true end end
 		if not ok then key = self.opts.surface end
 	end
+	if self.opts.surface == key and tw.world.tune.seatHistory > 0 then return self:view() end
 	if self.opts.surface ~= key then
 		self.opts.surface = key
 		self.ground = newGround(self)
@@ -1359,6 +1374,8 @@ function session.restorePractice(text)
 	local c = json.decode(text)
 	local s = session.new { mode = "practice", surface = c.surface, set = c.set, scene = c.scene, level = c.level,
 		throw = c.throw }
+	-- Report an unavailable scene first, even for a checkpoint from an older format.
+	assert(tw.web.shape.validSeats(c.items), "invalid practice seat anchor")
 	local ts = s.ts
 	ts.items, ts.drillSeq, ts.practiceBaton = c.items, c.drillSeq, c.baton
 	s.throws, ts.throws = c.throws, c.throws
@@ -1408,7 +1425,7 @@ function Session:applyThrow(a)
 	self.lastCpu = cpuSide and { setup = self.setup, throws = self.throws, side = self.setup.side } or nil
 	ts.watching, ts.cpuTarget = cpuSide, cpuSide
 	ts.camMix = 0
-	local rec = throw.fire(ts, L, how, { verdicts = verdicts, back = back, stop = stop })
+	local rec = throw.fire(ts, L, how, { scripted = ts.scripted, verdicts = verdicts, back = back, stop = stop })
 	ts.lastBack, ts.lastStop = back, stop
 	ts.verdicts = rec.result.verdicts
 	ts.showVerdicts = (not ts.scripted) and verdicts ~= nil
@@ -1423,6 +1440,16 @@ function Session:applyThrow(a)
 		ts.mode = "aim"
 	else
 		local m = self.m
+		-- Only a previous piece of debris can explain a blocked retry.
+		-- A newly fallen target can also be in the next setup's debris.
+		local blocker
+		if not cpuSide and self.setup.kind == "baton" and not self.setup.kingShot
+			and rec.result.legal and rec.result.down == 0 and rec.result.hit then
+			for _, p in ipairs(self.setup.debris or {}) do
+				if p.id == rec.result.hit and p.kind == "kubb" then blocker = p.id end
+			end
+		end
+		local turn = m.game.turn
 		cmatch.resolve(m, ts.result, not rec.result.legal)
 		rec.result.ruling = session.ruling(m)
 		ts.flagText = session.short(m.text)
@@ -1439,6 +1466,11 @@ function Session:applyThrow(a)
 			end
 		end
 		self:advance()
+		if blocker and m.game.turn == turn and m.ruling.parts[1].code == "miss"
+			and self.setup and self.setup.kind == "baton"
+			and not self.setup.kingShot and not ts.watching then
+			ts.lastBlocker = blocker
+		end
 	end
 	rec.input = a.input
 	rec.seq = self.throws - 1

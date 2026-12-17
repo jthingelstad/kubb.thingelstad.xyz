@@ -157,7 +157,7 @@ local function install(session, Session, shared)
 		local sw = a.swing
 		ts.scripted = a.scripted and true or false
 		ts.watching, ts.cpuTarget, ts.camMix = false, false, 0
-		local rec = throw.fire(ts, L, "baton", { verdicts = verdicts, back = sw and F(sw.back), stop = sw and F(sw.stop) })
+		local rec = throw.fire(ts, L, "baton", { scripted = ts.scripted, verdicts = verdicts, back = sw and F(sw.back), stop = sw and F(sw.stop) })
 		local gap, toppled = togo.gap(ts.last.res, setup.batonId)
 		local b = ts.last.res.bodies[setup.batonId]
 		return ts, rec, gap, toppled, b

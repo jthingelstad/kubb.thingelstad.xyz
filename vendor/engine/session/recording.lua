@@ -137,7 +137,7 @@ function recording.make(pb, how, info, launch, landing, result, events, marker)
 	if info.verdicts then
 		-- side (PULLED LEFT, STRAIGHT, PULLED RIGHT) only when the throw
 		-- recorded one: a match saved before the nerves has no sideV
-		local pw, rl, sd = plan.verdictText(info.verdicts)
+		local pw, rl, sd = plan.verdictText(info.verdicts, not info.scripted)
 		local sideV = info.verdicts.sideV
 		verdicts = { power = pw, release = rl, steady = sd, powerV = info.verdicts.powerV,
 			releaseV = info.verdicts.releaseV, sideV = sideV, side = sideV and plan.sideText(sideV) or nil }

@@ -43,11 +43,14 @@
 // so its builds change nothing and send nobody to a store that cannot help them. Set
 // appStore to 1.9.0 (or later) the day Apple releases it, and the note goes. Apple
 // released iPhone 1.9.0 on 2026-12-03 and 2.0.0 on 2026-12-07, so appStore is 2.0.0
-// and ONLINE_NOTE is null. 1.9.0 and 2.0.0 both carry engine 1.13, so onlinePlay
-// stays 1.9.0.
+// and ONLINE_NOTE is null. Web 3.2.0 plays engine 3.2 alone (Jamie, 2026-12-17:
+// "We are REMOVING SUPPORT FOR ALL OTHER ENGINES which will temporarily break online
+// play"), so the first version that plays online with it is 3.2.0, which carries
+// engine 3.2: onlinePlay is 3.2.0, ahead of the store, and ONLINE_NOTE says so until
+// appStore reaches it.
 export const IOS = Object.freeze({
   appStore: "2.0.0",
-  onlinePlay: "1.9.0",
+  onlinePlay: "3.2.0",
   supported: null,
 });
 
@@ -56,12 +59,12 @@ export const IOS = Object.freeze({
 // on its own, src/site/site.mjs APPLE_TV_IN_STORE and VISION_IN_STORE, which a test holds
 // to these). appStore is null while the platform is not in the App Store; then both
 // floors are null too, so no build is sent to a store that lacks it. Apple released
-// Apple TV 2.0.0 on 2026-12-09, so its appStore is "2.0.0" and its onlinePlay "1.9.0",
+// Apple TV 2.0.0 on 2026-12-09, so its appStore is "2.0.0"; its onlinePlay is "3.2.0",
 // as the iPhone's. Vision Pro 2.0.0 is in the App Store and plays no online game yet,
 // so its onlinePlay is null.
 export const TVOS = Object.freeze({
   appStore: "2.0.0",
-  onlinePlay: "1.9.0",
+  onlinePlay: "3.2.0",
   supported: null,
 });
 export const VISIONOS = Object.freeze({

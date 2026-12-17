@@ -1,22 +1,19 @@
 // Names on a shared pitch in 2.1 (src/net/pitch-names.js; the engine's docs/NAMES.md
-// section 12): a name with a themed word (engine 2.1.0) never goes onto a pitch that
-// plays on 1.13 or has a member carrying only 1.13 (the App Store's 2.0 iPhone): this
-// browser sends names.fallback's classic name, which 1.13's own check takes, and a host
-// starting a 1.13 match puts every name in classic words. A pitch's own name rides in the
-// document's top-level `pitchName`, kept by both engines' reducers, shown only when the
-// engine's pitch.checkName takes it.
+// section 12): a name with a themed word (engine 2.1.0) goes onto a pitch only once it
+// is open and every member's engine has the themes. A pitch's own name rides in the
+// document's top-level `pitchName`, kept by the engine's reducers, shown only when the
+// engine's pitch.checkName takes it. The cases of a 1.13 peer (classic names for the
+// App Store's 2.0 iPhone, a 1.13 match's lineup, 1.13's reducers and checks) went with
+// web 3.2.0 (3.2 alone, docs/ENGINES.md).
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { engine } from "./room-engine.mjs";
-import { Engine } from "../../src/engine/index.js";
-import { bundleLua } from "../../tools/lua-bundle.mjs";
 import {
   ENGINE,
   announce,
   lobbyOf,
   setOptions,
   joinTeam,
-  useOlderEngine,
 } from "../../src/net/lobby.js";
 import { Names } from "../../src/game/names.js";
 import {
@@ -33,14 +30,8 @@ import {
 } from "../../src/net/pitch-names.js";
 import { Pitch } from "../../src/net/pitch.js";
 
-const OLD = "1.13";
-const older = await Engine.create({ sources: bundleLua(OLD) });
-assert.equal(useOlderEngine(older), OLD);
-
 let n = 1;
 const names = new Names(engine, { seed: () => n++ });
-const valid13 = (kind, text) =>
-  older.call("names.valid", { kind, text }).ok === true;
 
 // a themed player and team name, spun from the themes' words alone
 function themed(kind) {
@@ -54,7 +45,7 @@ function themed(kind) {
 }
 
 test("the engines: 2.1 and later have the themed words, 1.13 does not", () => {
-  assert.equal(ENGINE, "3.1");
+  assert.equal(ENGINE, "3.2");
   assert.equal(themedEngine("3.0"), true);
   assert.equal(themedEngine("2.1"), true);
   assert.equal(themedEngine("2.10"), true);
@@ -64,24 +55,6 @@ test("the engines: 2.1 and later have the themed words, 1.13 does not", () => {
   assert.ok(names.themes().length >= 5);
 });
 
-test("a themed name's classic form is a name 1.13 takes; a classic name is unchanged", () => {
-  for (const kind of ["player", "team"]) {
-    for (let i = 0; i < 25; i++) {
-      const text = themed(kind);
-      assert.equal(valid13(kind, text), false, `${text} is new to 1.13`);
-      const c = names.classic(kind, text);
-      assert.notEqual(c, text);
-      assert.equal(valid13(kind, c), true, `${c} (from ${text}) on 1.13`);
-      assert.equal(pitchSafeName(names, kind, text, false), c);
-      assert.equal(pitchSafeName(names, kind, text, true), text);
-    }
-  }
-  assert.equal(names.classic("player", "Mighty Maple"), "Mighty Maple");
-  assert.equal(names.classic("player", "Player 2"), "Player 2");
-  // a typed name (3.0.1) goes to 1.13 as a classic stand-in (names.fallback)
-  assert.equal(valid13("player", names.classic("player", "Typed Text")), true);
-});
-
 // A Pitch over a stand-in room: members announce what they carry, as the pitch's
 // presence says it.
 function pitchWith(otherMe, { hostIsMe = true } = {}) {
@@ -89,7 +62,7 @@ function pitchWith(otherMe, { hostIsMe = true } = {}) {
   const game = { engine, names };
   const p = new Pitch({ game });
   p.names = names;
-  p.carries = [ENGINE, OLD];
+  p.carries = [ENGINE];
   p.name = themed("player");
   p.sentName = names.classic("player", p.name);
   const doc = joinTeam(joinTeam(lobbyOf(null), "me", "A"), "them", "B");
@@ -114,67 +87,23 @@ function pitchWith(otherMe, { hostIsMe = true } = {}) {
   return { p, sent };
 }
 
-test("with a 2.0 iPhone on the pitch (1.13 alone) the name goes in classic words", () => {
-  const { p, sent } = pitchWith({ engine: "1.13.10" });
-  assert.equal(p.roomEngine().engine, OLD);
-  assert.equal(p.themesSafe(), false);
-  assert.equal(p.wireName(p.name), names.classic("player", p.name));
-  p.sayName();
-  assert.deepEqual(sent, [], "already the classic name");
-  // a new name from the reels goes classic too
-  p.nameChanged(themed("player"));
-  assert.equal(sent.length, 1);
-  assert.equal(valid13("player", sent[0].name), true);
-});
-
-test("with every member on 2.1 the themed name goes as it is, and back to classic when a 1.13 member comes", () => {
-  const { p, sent } = pitchWith(announce([ENGINE, OLD]));
+test("with every member on the newest the themed name goes as it is", () => {
+  const { p, sent } = pitchWith(announce([ENGINE]));
   assert.equal(p.roomEngine().engine, ENGINE);
   assert.equal(p.themesSafe(), true);
   p.sayName();
   assert.deepEqual(sent, [{ name: p.name }]);
-  // an iPhone 2.0 joins: the next lobby pass sends the classic name again
-  p.room.members = [
-    ...p.room.members,
-    { id: "phone", connected: true, me: { engine: "1.13.10" } },
-  ];
-  p.roomKey = null;
-  assert.equal(p.themesSafe(), false);
-  p.sayName();
-  assert.equal(sent.at(-1).name, names.classic("player", p.name));
 });
 
 test("before the pitch is open nothing themed goes", () => {
-  const { p } = pitchWith(announce([ENGINE, OLD]));
+  const { p } = pitchWith(announce([ENGINE]));
   p.room.status = "connecting";
   assert.equal(p.themesSafe(), false);
 });
 
-test("a match on 1.13 takes every lineup name in classic words", () => {
-  const { p } = pitchWith({ engine: "1.13.10" });
-  const a = themed("player");
-  const lu = {
-    players: {
-      A: [{ id: "me", name: a }],
-      B: [{ id: "them", name: "Lucky Larch" }],
-    },
-    cpu: null,
-  };
-  const out = p.classicLineup(lu);
-  assert.equal(out.players.A[0].name, names.classic("player", a));
-  assert.equal(
-    out.players.B[0],
-    lu.players.B[0],
-    "a classic name kept as it is",
-  );
-  for (const s of ["A", "B"])
-    for (const pl of out.players[s])
-      assert.equal(valid13("player", pl.name), true);
-});
-
 // Jamie, 2026-12-10: "the pitches should either be known by their tag, or a name given
 // to them. Never the name generator."
-test("a pitch's name: a typed one is shown, a spun one never; kept by 1.13's and the newest's reducers", () => {
+test("a pitch's name: a typed one is shown, a spun one never; kept by the engine's reducers", () => {
   const n1 = { name: "Grandma's Garden" };
   const again = { name: "Bricker Backyard" };
   const spun = spinPitchName("beach", 5);
@@ -185,14 +114,7 @@ test("a pitch's name: a typed one is shown, a spun one never; kept by 1.13's and
   const doc = withPitchName(lobbyOf(null), n1.name);
   assert.equal(doc.pitchName, n1.name);
   assert.equal(pitchNameOf(doc), n1.name);
-  // a 1.13 member's writes keep the key (an unknown top-level key)
-  const on13 = older.call("pitch.setOptions", {
-    doc,
-    options: { scene: "snow" },
-  }).value;
-  assert.equal(on13.pitchName, n1.name);
-  assert.equal(older.call("pitch.lobbyOf", { doc }).value.pitchName, n1.name);
-  // and the newest's: the name stays through a game option's write (3.0's setOptions
+  // the name stays through a game option's write (3.0's setOptions
   // takes no scene: the scene is the pitch's)
   assert.equal(setOptions(doc, { raising: "auto" }).pitchName, n1.name);
   // text the typed rules refuse (3.0.1) is never shown, nor written
@@ -259,20 +181,17 @@ test("a typed name goes as it is only where every member's engine takes it", () 
   assert.notEqual(fell, typed);
   assert.equal(fell, names.classic("player", typed));
   assert.equal(names.passes("player", fell), true);
-  assert.equal(valid13("player", fell), true);
   // a generated name is unchanged by the typed switch
   const made = names.roll("player").text;
   assert.equal(pitchSafeName(names, "player", made, true, true), made);
 });
 
-test("the engine's typed check: cleaned, refused with a why, null before 3.0", () => {
+test("the engine's typed check: cleaned, refused with a why", () => {
   const ok = names.typed("player", "  Grandma   Jo ");
   assert.equal(ok.ok, true);
   assert.equal(ok.text, "Grandma Jo");
   assert.equal(names.typed("player", "Ab").why, "short");
   assert.equal(names.typed("player", "x@y").why, "handle");
-  const old = new Names(older, { seed: () => 1 });
-  assert.equal(old.typed("player", "Grandma Jo"), null);
 });
 
 test("START keeps a typed name the engine passed on its member, on a 3.0 match", () => {

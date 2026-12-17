@@ -93,7 +93,7 @@ test("only the opening sample identifies a generated sweep", () => {
   assert.equal(samples.filter((s) => s.timed).length, 1);
 });
 
-test("3.1 takes the samples unchanged: early goes low and right, late high and left", async () => {
+test("3.2 takes the samples unchanged: EARLY pulls right, LATE pulls left, ON TIME straight", async () => {
   const engine = await Engine.create({ sources: bundleLua() });
   const verdict = (off) => {
     engine.newPractice({ surface: "grass" });
@@ -108,13 +108,14 @@ test("3.1 takes the samples unchanged: early goes low and right, late high and l
   };
   const on = verdict(0);
   assert.equal(on.power, "ON");
-  assert.equal(on.release, "ON");
+  assert.equal(on.release, "ON TIME");
+  assert.equal(on.side, "STRAIGHT");
   assert.equal(on.steady, "STEADY");
   const early = verdict(-20);
-  assert.equal(early.release, "LOW");
+  assert.equal(early.release, "EARLY");
   assert.equal(early.side, "PULLED RIGHT");
   const late = verdict(20);
-  assert.equal(late.release, "HIGH");
+  assert.equal(late.release, "LATE");
   assert.equal(late.side, "PULLED LEFT");
 });
 

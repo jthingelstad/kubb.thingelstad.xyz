@@ -20,6 +20,7 @@
 --                       cross (collide.boxBox)
 --   capsule vs capsule  closest points of the two segments
 import "core/tw"
+import "core/roundcontact"
 
 local sqrt, abs = math.sqrt, math.abs
 
@@ -75,6 +76,7 @@ collide.SX, collide.SY, collide.SZ = SX, SY, SZ
 -- (body.tune.bevel: b.bevel > 0) meets it with its sixteen vertices (groundPrism, below).
 local groundPrism, prismPrism
 function collide.groundBox(b, margin)
+	if b.sideRadius then return tw.roundcontact.ground(C,b,margin,SX,SY,SZ) end
 	if b.bevel > 0 then return groundPrism(b, margin) end
 	local hx, hy, hz = b.hx, b.hy, b.hz
 	local r31, r32, r33 = b.r31, b.r32, b.r33
@@ -108,8 +110,8 @@ end
 -- Capsule b against the ground: its two end spheres. A baton with a real end
 -- (body.tune.batonEnd: b.rim > 0) meets it with its rims (groundRim, below).
 local groundRim
-function collide.groundCapsule(b, margin)
-	if (b.rim or 0) > 0 then return groundRim(b, margin) end
+function collide.groundCapsule(b, margin, track)
+	if (b.rim or 0) > 0 then return groundRim(b, margin, track) end
 	local hl, r = b.hl, b.r
 	local ax, ay, az = b.r13 * hl, b.r23 * hl, b.r33 * hl
 	local z1, z2 = b.z - az - r, b.z + az - r
@@ -122,6 +124,13 @@ end
 -- the world unit normal pointing out of the box toward p, and the box point.
 -- (Written out again in cornersInto and sphereBox.)
 local function pointBox(B, px, py, pz)
+	if B.sideRadius then
+		local x,y,z = px-B.x,py-B.y,pz-B.z
+		local d,u,v,w = tw.piece.distance(B, B.r11*x+B.r21*y+B.r31*z,
+			B.r12*x+B.r22*y+B.r32*z, B.r13*x+B.r23*y+B.r33*z)
+		local nx,ny,nz = B.r11*u+B.r12*v+B.r13*w, B.r21*u+B.r22*v+B.r23*w, B.r31*u+B.r32*v+B.r33*w
+		return d,nx,ny,nz,px-d*nx,py-d*ny,pz-d*nz
+	end
 	local dx, dy, dz = px - B.x, py - B.y, pz - B.z
 	local r11, r12, r13, r21, r22, r23, r31, r32, r33 =
 		B.r11, B.r12, B.r13, B.r21, B.r22, B.r23, B.r31, B.r32, B.r33
@@ -160,6 +169,9 @@ collide.pointBox = pointBox
 
 -- Half extent of box b along the unit world axis (lx, ly, lz).
 local function extent(b, lx, ly, lz)
+	if b.sideRadius then
+		return tw.piece.extent(b,b.r11*lx+b.r21*ly+b.r31*lz,b.r12*lx+b.r22*ly+b.r32*lz,b.r13*lx+b.r23*ly+b.r33*lz)
+	end
 	return b.hx * abs(b.r11 * lx + b.r21 * ly + b.r31 * lz)
 		+ b.hy * abs(b.r12 * lx + b.r22 * ly + b.r32 * lz)
 		+ b.hz * abs(b.r13 * lx + b.r23 * ly + b.r33 * lz)
@@ -459,6 +471,11 @@ local function clipFace(I, R, rk, nx, ny, nz, margin)
 end
 
 function collide.boxBox(A, B, margin)
+	if A.sideRadius or B.sideRadius then
+		local overlap = referenceAxis(A,B)
+		if overlap <= -margin then return end
+		return tw.roundcontact.pair(C,A,B,margin,overlap,refX,refY,refZ)
+	end
 	if A.bevel > 0 or B.bevel > 0 then return prismPrism(A, B, margin) end
 	-- separated along a face axis by margin or more: no corner of either box
 	-- can come within margin of the other (every corner's distance is at
@@ -1072,7 +1089,7 @@ collide.groundPrism = groundPrism
 -- instead of tipping it, and seemed to pass through it). Wood is never a
 -- knife edge; boxes still meet the ground and each other square.
 collide.tune = {
-	batonRound = 0.01,
+	batonRound = tw.piece.legacy.hitRadius,
 	-- 1 (built switched off; tune/faithful.lua): two prisms apart now (bevelled kubbs, the
 	-- king) are met on the axis that parts them at the end of the step (prismPrism), so a
 	-- piece sliding past a neighbour is not held at their near chamfers' gap
@@ -1095,6 +1112,18 @@ local CLIP_TOL_IN <const> = 0.0002
 -- frame is left in SNX, SNY, SNZ (capsuleBox clips with it).
 local SNX, SNY, SNZ = 0, 0, 0
 local function sphereBox(A, B, cx, cy, cz, r, margin)
+	if B.sideRadius then
+		local x,y,z = cx-B.x, cy-B.y, cz-B.z
+		local d
+		d,SNX,SNY,SNZ = tw.piece.distance(B, B.r11*x+B.r21*y+B.r31*z,
+			B.r12*x+B.r22*y+B.r32*z, B.r13*x+B.r23*y+B.r33*z)
+		if d-r >= margin then return false end
+		local nx = B.r11*SNX+B.r12*SNY+B.r13*SNZ
+		local ny = B.r21*SNX+B.r22*SNY+B.r23*SNZ
+		local nz = B.r31*SNX+B.r32*SNY+B.r33*SNZ
+		add(A,B,cx-r*nx,cy-r*ny,cz-r*nz,nx,ny,nz,d-r,0)
+		return true
+	end
 	local Bx, By, Bz = B.x, B.y, B.z
 	local dx, dy, dz = cx - Bx, cy - By, cz - Bz
 	local r11, r12, r13, r21, r22, r23, r31, r32, r33 =
@@ -1162,6 +1191,13 @@ local function keepDeeper(mid)
 	C.n = j - 1
 end
 
+-- On a rounded lip the shaft may run almost parallel to a face but
+-- stay outside its inset box for the entire length. An intersection
+-- with that slab beyond the end of the shaft cannot clip the span.
+local function crossesSlab(p, u, half)
+	return (p <= half or p+u <= half) and (p >= -half or p+u >= -half)
+end
+
 -- Capsule A against box B: the closest points of the segment and the box,
 -- then the stretch of the segment that lies along the same feature of the
 -- box (its face or edge) is clipped to that feature's extent, and each end
@@ -1176,6 +1212,9 @@ local INCORE = false   -- capsuleRim is running the capsule's own contacts (no t
 function collide.capsuleBox(A, B, margin)
 	if (A.rim or 0) > 0 and not INCORE then return capsuleRim(A, B, margin) end
 	local hl, r = A.hl, A.r
+	-- The straight shaft runs to the rim centres, beyond the ends of
+	-- the inner capsule. capsuleRim removes the temporary spherical caps.
+	if INCORE and B.sideRadius then hl = A.ec end
 	local ax, ay, az = A.r13 * hl, A.r23 * hl, A.r33 * hl
 	local x1, y1, z1 = A.x - ax, A.y - ay, A.z - az
 	local x2, y2, z2 = A.x + ax, A.y + ay, A.z + az
@@ -1195,43 +1234,49 @@ function collide.capsuleBox(A, B, margin)
 	local br = ROUND.batonRound
 	if A.static then br = 0 end
 	local hx, hy, hz = B.hx - br, B.hy - br, B.hz - br
-	-- closest points by alternating projection (segment <-> box), starting
-	-- from the segment point nearest the box center
-	local t = -(p1x * ux + p1y * uy + p1z * uz) / uu
-	if t < 0 then t = 0 elseif t > 1 then t = 1 end
-	for _ = 1, 6 do
+	local t
+	if B.sideRadius then
+		hx,hy,hz = B.hx-B.sideRadius, B.hy-B.sideRadius, B.hz-B.endRadius
+		t = tw.piece.nearest(B,p1x,p1y,p1z,ux,uy,uz,0,1)
+	else
+		-- closest points by alternating projection (segment <-> box), starting
+		-- from the segment point nearest the box center
+		t = -(p1x * ux + p1y * uy + p1z * uz) / uu
+		if t < 0 then t = 0 elseif t > 1 then t = 1 end
+		for _ = 1, 6 do
+			local sx, sy, sz = p1x + ux * t, p1y + uy * t, p1z + uz * t
+			local qx = sx > hx and hx or (sx < -hx and -hx or sx)
+			local qy = sy > hy and hy or (sy < -hy and -hy or sy)
+			local qz = sz > hz and hz or (sz < -hz and -hz or sz)
+			local nt = ((qx - p1x) * ux + (qy - p1y) * uy + (qz - p1z) * uz) / uu
+			if nt < 0 then nt = 0 elseif nt > 1 then nt = 1 end
+			local dt_ = nt - t
+			if dt_ < 1e-4 and dt_ > -1e-4 then t = nt break end
+			t = nt
+		end
+		-- the projection creeps when the baton lies nearly parallel to the box,
+		-- so an end can be nearer than where it stopped: take the nearest of
+		-- the three (Codex on PR #139: an end 2.3 mm into the king's rounded
+		-- edge, the projected point 5.9 mm clear)
 		local sx, sy, sz = p1x + ux * t, p1y + uy * t, p1z + uz * t
 		local qx = sx > hx and hx or (sx < -hx and -hx or sx)
 		local qy = sy > hy and hy or (sy < -hy and -hy or sy)
 		local qz = sz > hz and hz or (sz < -hz and -hz or sz)
-		local nt = ((qx - p1x) * ux + (qy - p1y) * uy + (qz - p1z) * uz) / uu
-		if nt < 0 then nt = 0 elseif nt > 1 then nt = 1 end
-		local dt_ = nt - t
-		if dt_ < 1e-4 and dt_ > -1e-4 then t = nt break end
-		t = nt
-	end
-	-- the projection creeps when the baton lies nearly parallel to the box,
-	-- so an end can be nearer than where it stopped: take the nearest of
-	-- the three (Codex on PR #139: an end 2.3 mm into the king's rounded
-	-- edge, the projected point 5.9 mm clear)
-	local sx, sy, sz = p1x + ux * t, p1y + uy * t, p1z + uz * t
-	local qx = sx > hx and hx or (sx < -hx and -hx or sx)
-	local qy = sy > hy and hy or (sy < -hy and -hy or sy)
-	local qz = sz > hz and hz or (sz < -hz and -hz or sz)
-	local best = (sx - qx) * (sx - qx) + (sy - qy) * (sy - qy) + (sz - qz) * (sz - qz)
-	if t > 0 then
-		qx = p1x > hx and hx or (p1x < -hx and -hx or p1x)
-		qy = p1y > hy and hy or (p1y < -hy and -hy or p1y)
-		qz = p1z > hz and hz or (p1z < -hz and -hz or p1z)
-		local d2 = (p1x - qx) * (p1x - qx) + (p1y - qy) * (p1y - qy) + (p1z - qz) * (p1z - qz)
-		if d2 < best then best, t = d2, 0 end
-	end
-	if t < 1 then
-		sx, sy, sz = p1x + ux, p1y + uy, p1z + uz
-		qx = sx > hx and hx or (sx < -hx and -hx or sx)
-		qy = sy > hy and hy or (sy < -hy and -hy or sy)
-		qz = sz > hz and hz or (sz < -hz and -hz or sz)
-		if (sx - qx) * (sx - qx) + (sy - qy) * (sy - qy) + (sz - qz) * (sz - qz) < best then t = 1 end
+		local best = (sx - qx) * (sx - qx) + (sy - qy) * (sy - qy) + (sz - qz) * (sz - qz)
+		if t > 0 then
+			qx = p1x > hx and hx or (p1x < -hx and -hx or p1x)
+			qy = p1y > hy and hy or (p1y < -hy and -hy or p1y)
+			qz = p1z > hz and hz or (p1z < -hz and -hz or p1z)
+			local d2 = (p1x - qx) * (p1x - qx) + (p1y - qy) * (p1y - qy) + (p1z - qz) * (p1z - qz)
+			if d2 < best then best, t = d2, 0 end
+		end
+		if t < 1 then
+			sx, sy, sz = p1x + ux, p1y + uy, p1z + uz
+			qx = sx > hx and hx or (sx < -hx and -hx or sx)
+			qy = sy > hy and hy or (sy < -hy and -hy or sy)
+			qz = sz > hz and hz or (sz < -hz and -hz or sz)
+			if (sx - qx) * (sx - qx) + (sy - qy) * (sy - qy) + (sz - qz) * (sz - qz) < best then t = 1 end
+		end
 	end
 	-- the closest pair as the projection found it. Its miss is not the pair's: the
 	-- projection can stop on a point just over the margin while the stretch's end at
@@ -1243,8 +1288,13 @@ function collide.capsuleBox(A, B, margin)
 	local hitMid = sphereBox(A, B, x1 + 2 * ax * t, y1 + 2 * ay * t, z1 + 2 * az * t, r, margin)
 	local mid = C.n
 	-- the stretch [lo, hi] of the segment within the feature's extent
+	-- A nearly parallel shaft reaches its minimum just onto a rounded lip.
+	-- Project each core span onto the local normal. If the whole span
+	-- fits within the remaining contact depth, also try the far support.
+	-- The endpoint still has to pass sphereBox with the original margin.
+	local span = B.sideRadius and hitMid and (margin - cSep[mid])
 	local lo, hi = 0, 1
-	if SNX == 0 then
+	if SNX == 0 or (span and 2 * hx * abs(SNX) <= span and crossesSlab(p1x,ux,hx)) then
 		local e = hx
 		if ux > 1e-12 or ux < -1e-12 then
 			local ta, tb = (-e - p1x) / ux, (e - p1x) / ux
@@ -1253,7 +1303,7 @@ function collide.capsuleBox(A, B, margin)
 			if tb < hi then hi = tb end
 		end
 	end
-	if SNY == 0 then
+	if SNY == 0 or (span and 2 * hy * abs(SNY) <= span and crossesSlab(p1y,uy,hy)) then
 		local e = hy
 		if uy > 1e-12 or uy < -1e-12 then
 			local ta, tb = (-e - p1y) / uy, (e - p1y) / uy
@@ -1262,7 +1312,7 @@ function collide.capsuleBox(A, B, margin)
 			if tb < hi then hi = tb end
 		end
 	end
-	if SNZ == 0 then
+	if SNZ == 0 or (span and 2 * hz * abs(SNZ) <= span and crossesSlab(p1z,uz,hz)) then
 		local e = hz
 		if uz > 1e-12 or uz < -1e-12 then
 			local ta, tb = (-e - p1z) / uz, (e - p1z) / uz
@@ -1413,15 +1463,37 @@ for k = 0, 7 do
 end
 collide.RIM_SLOT1, collide.RIM_SLOT2 = RIM_SLOT1, RIM_SLOT2
 
--- The rim's four directions across the end: d, turned most against the unit vector
--- (nx, ny, nz) (the other piece's normal, pointing at the end), and e = u x d. Within
--- ACROSS of face on, d is the baton's own local x axis (r11, r21, r31) taken across u,
--- so the four points turn with the baton instead of with the normal's last few bits.
-local function rimDirs(b, ux, uy, uz, nx, ny, nz)
+-- Sample the rim from d, most opposed to the contact normal, and e = u x d.
+-- The circular end has no preferred roll. Even at a shallow angle, its
+-- support toward the other surface must be among the points tested.
+local function rimDirs(b, ux, uy, uz, nx, ny, nz, box)
 	local k = nx * ux + ny * uy + nz * uz
 	local dx, dy, dz = k * ux - nx, k * uy - ny, k * uz - nz
 	local l2 = dx * dx + dy * dy + dz * dz
-	if l2 < ACROSS * ACROSS then
+	if tw.body.tune.rounded > 0 then
+		-- Exactly end on, the projection has no direction. Take the
+		-- horizontal tangent, or project pitch X for a vertical baton.
+		if l2 < 1e-18 then
+			if box and box.sideRadius then
+				-- A square hit has a whole circle of equally deep points.
+				-- Use the struck face to orient the ring. Rolling both
+				-- bodies together must leave the same supports in play.
+				local x,y,z = box.r11,box.r21,box.r31
+				k = x*ux+y*uy+z*uz
+				if abs(k)>0.9 then
+					x,y,z = box.r12,box.r22,box.r32
+					k = x*ux+y*uy+z*uz
+				end
+				dx,dy,dz = x-k*ux,y-k*uy,z-k*uz
+			elseif abs(uz) < 0.9 then
+				dx, dy, dz = uy, -ux, 0
+			else
+				dx, dy, dz = 1 - ux * ux, -ux * uy, -ux * uz
+			end
+			l2 = dx * dx + dy * dy + dz * dz
+		end
+	elseif l2 < ACROSS * ACROSS then
+		-- Original profile uses the baton's own X within five degrees.
 		local fx, fy, fz = b.r11, b.r21, b.r31
 		k = fx * ux + fy * uy + fz * uz
 		dx, dy, dz = fx - k * ux, fy - k * uy, fz - k * uz
@@ -1439,10 +1511,29 @@ local function rimDirs(b, ux, uy, uz, nx, ny, nz)
 end
 collide.rimDirs = rimDirs
 
--- A rim baton against the ground: each end's four rim points below the margin.
--- Slots: the lowest point of the end at -u is 1 and of the end at +u 2 (the capsule's
--- end spheres' slots), the other three 3, 4, 5 and 6, 7, 8.
-groundRim = function(b, margin)
+-- The lowest direction d can turn through half a circle as a baton rocks
+-- across vertical. Keep the previous d's ground slot on the nearest new
+-- sample. Both ends share this basis. Only the world advances the history.
+local halfSector = { [4] = math.cos(math.pi/4), [8] = math.cos(math.pi/8) }
+local function rimShift(b, dx, dy, dz, ex, ey, ez)
+	local x, y, z = b.rimDX, b.rimDY, b.rimDZ
+	if not x then return 0 end
+	local n, shift = b.rimN, b.rimShift
+	local d = x*dx + y*dy + z*dz
+	if d >= halfSector[n] then return shift end
+	local e = x*ex + y*ey + z*ez
+	local rc, rs = RIMC[n], RIMS[n]
+	local best, nearest = d, 0
+	for k = 1, n-1 do
+		local dot = d*rc[k+1] + e*rs[k+1]
+		if dot > best then best, nearest = dot, k end
+	end
+	return (shift - nearest) % n
+end
+
+-- Ground slots at -u are 1 and 3..N+1, at +u 2 and N+2..2N.
+-- Only the labels move. Test the exact lowest point first as before.
+groundRim = function(b, margin, track)
 	local ux, uy, uz = b.r13, b.r23, b.r33
 	local ec, rc, rho = b.ec, b.rc, b.rim
 	local q = 1 - uz * uz
@@ -1451,11 +1542,19 @@ groundRim = function(b, margin)
 	-- the lowest point of either rim is rc q below its circle's centre, less rho
 	local zc, dzc = b.z, ec * uz
 	if dzc < 0 then dzc = -dzc end
-	if zc - dzc - rc * q - rho >= margin then return end
+	if zc - dzc - rc * q - rho >= margin then
+		if track and b.rimDX then b.rimDX, b.rimDY, b.rimDZ, b.rimShift = nil, nil, nil, nil end
+		return
+	end
 	-- d: straight down across the end, (uz u - z) / q
 	local dx, dy, dz, ex, ey, ez = rimDirs(b, ux, uy, uz, 0, 0, 1)
 	local N = b.rimN
 	local RC, RS = RIMC[N], RIMS[N]
+	local shift = 0
+	if track and tw.body.tune.rounded > 0 then
+		shift = rimShift(b, dx, dy, dz, ex, ey, ez)
+		b.rimDX, b.rimDY, b.rimDZ, b.rimShift = dx, dy, dz, shift
+	end
 	local i = C.n
 	for a = -1, 1, 2 do
 		local cx, cy, cz = b.x + a * ec * ux, b.y + a * ec * uy, b.z + a * ec * uz
@@ -1472,7 +1571,8 @@ groundRim = function(b, margin)
 				end
 				if z < m2 then
 					i = i + 1
-					cA[i], cB[i], cSlot[i] = b, false, (k == 0) and s0 or (s1 + k)
+					local slot = shift == 0 and k or (k + shift) % N
+					cA[i], cB[i], cSlot[i] = b, false, (slot == 0) and s0 or (s1 + slot)
 					cPx[i], cPy[i], cPz[i] = cx + rc * px, cy + rc * py, z
 					cNx[i], cNy[i], cNz[i] = 0, 0, 1
 					cSep[i] = z
@@ -1486,10 +1586,12 @@ end
 -- The gap of a ball (centre c, radius r) to box B rounded by the baton's batonRound: sphereBox's
 -- arithmetic, nothing added.
 local function ballGap(B, cx, cy, cz, r)
+	if B.shape == 2 then return tw.piece.rodDistance(B,cx,cy,cz)-r end
 	local dx, dy, dz = cx - B.x, cy - B.y, cz - B.z
 	local lx = B.r11 * dx + B.r21 * dy + B.r31 * dz
 	local ly = B.r12 * dx + B.r22 * dy + B.r32 * dz
 	local lz = B.r13 * dx + B.r23 * dy + B.r33 * dz
+	if B.sideRadius then return tw.piece.distance(B,lx,ly,lz)-r end
 	local br = ROUND.batonRound
 	local hx, hy, hz = B.hx - br, B.hy - br, B.hz - br
 	local qx = lx > hx and hx or (lx < -hx and -hx or lx)
@@ -1514,16 +1616,7 @@ local function gapAt(B, t, ex, ey, ez, rc, rho, dx, dy, dz, fx, fy, fz)
 	local c, s = math.cos(t), math.sin(t)
 	return ballGap(B, ex + rc * (c * dx + s * fx), ey + rc * (c * dy + s * fy), ez + rc * (c * dz + s * fz), rho)
 end
-local function deepest(A, B, ex, ey, ez, ux, uy, uz, dx, dy, dz, fx, fy, fz)
-	local rc, rho = A.rc, A.rim
-	local RC, RS = RIMC[8], RIMS[8]
-	local best, bk = math.huge, 0
-	for k = 0, 7 do
-		local c, s = RC[k + 1], RS[k + 1]
-		local g = ballGap(B, ex + rc * (c * dx + s * fx), ey + rc * (c * dy + s * fy), ez + rc * (c * dz + s * fz), rho)
-		if g < best then best, bk = g, k end
-	end
-	local lo, hi = (bk - 1) * math.pi / 4, (bk + 1) * math.pi / 4
+local function refineRim(B,lo,hi,ex,ey,ez,rc,rho,dx,dy,dz,fx,fy,fz)
 	local t1, t2 = hi - GOLD * (hi - lo), lo + GOLD * (hi - lo)
 	local g1 = gapAt(B, t1, ex, ey, ez, rc, rho, dx, dy, dz, fx, fy, fz)
 	local g2 = gapAt(B, t2, ex, ey, ez, rc, rho, dx, dy, dz, fx, fy, fz)
@@ -1539,10 +1632,140 @@ local function deepest(A, B, ex, ey, ez, ux, uy, uz, dx, dy, dz, fx, fy, fz)
 		end
 	end
 	local t = 0.5 * (lo + hi)
-	if gapAt(B, t, ex, ey, ez, rc, rho, dx, dy, dz, fx, fy, fz) >= best then t = bk * math.pi / 4 end
+	return t,gapAt(B,t,ex,ey,ez,rc,rho,dx,dy,dz,fx,fy,fz)
+end
+local function deepest(A, B, ex, ey, ez, ux, uy, uz, dx, dy, dz, fx, fy, fz)
+	local rc, rho = A.rc, A.rim
+	local best, t, second = math.huge, 0
+	if B.crown and B.r13*(ex-B.x)+B.r23*(ey-B.y)+B.r33*(ez-B.z)+rc>=B.crown.base then
+		-- Different teeth can produce separate minima around the lip.
+		-- Sample more closely than a flat's width, refine every local
+		-- minimum, and keep the deepest without allocating a sample list.
+		local step = math.pi/16
+		local prev = gapAt(B,-step,ex,ey,ez,rc,rho,dx,dy,dz,fx,fy,fz)
+		local cur = gapAt(B,0,ex,ey,ez,rc,rho,dx,dy,dz,fx,fy,fz)
+		for k=0,31 do
+			local nextGap = gapAt(B,(k+1)*step,ex,ey,ez,rc,rho,dx,dy,dz,fx,fy,fz)
+			if cur<best then best,t=cur,k*step end
+			if cur<=prev and cur<=nextGap and (cur<prev or cur<nextGap) then
+				local a,g = refineRim(B,(k-1)*step,(k+1)*step,ex,ey,ez,rc,rho,dx,dy,dz,fx,fy,fz)
+				if g<best then best,t=g,a end
+			end
+			prev,cur = cur,nextGap
+		end
+	else
+		local RC, RS = RIMC[8], RIMS[8]
+		local bk = 0
+		for k = 0, 7 do
+			local c, s = RC[k + 1], RS[k + 1]
+			local g = ballGap(B, ex + rc * (c * dx + s * fx), ey + rc * (c * dy + s * fy), ez + rc * (c * dz + s * fz), rho)
+			if g < best and (not B.sideRadius or g < best-1e-12) then best, bk = g, k end
+		end
+		local a,g = refineRim(B,(bk-1)*math.pi/4,(bk+1)*math.pi/4,ex,ey,ez,rc,rho,dx,dy,dz,fx,fy,fz)
+		t = (g>=best or (B.sideRadius and g>=best-1e-12)) and bk*math.pi/4 or a
+		-- A flat end meeting a round edge can sit equally deep on
+		-- both sides of the edge normal. Rotating the entire ring to
+		-- only one minimum gives a centred strike a sideways kick.
+		if B.sideRadius and g<best-1e-12 and
+			abs(gapAt(B,-t,ex,ey,ez,rc,rho,dx,dy,dz,fx,fy,fz)-g)<1e-12 then
+			second = (-2*t)%(2*math.pi)
+		end
+	end
 	local c, s = math.cos(t), math.sin(t)
 	local nx, ny, nz = c * dx + s * fx, c * dy + s * fy, c * dz + s * fz
-	return nx, ny, nz, uy * nz - uz * ny, uz * nx - ux * nz, ux * ny - uy * nx
+	return nx, ny, nz, uy * nz - uz * ny, uz * nx - ux * nz, ux * ny - uy * nx, second
+end
+
+-- A rounded corner can meet the flat interior of a baton's end while
+-- the *entire* rim is clear. Look up the block's support toward the end,
+-- then check that it projects inside the disk. n points from B to A.
+local function diskPoint(A,B,ex,ey,ez,nx,ny,nz,margin,first,x,y,z)
+	if not x then return end
+	local px = B.x + B.r11*x + B.r12*y + B.r13*z
+	local py = B.y + B.r21*x + B.r22*y + B.r23*z
+	local pz = B.z + B.r31*x + B.r32*y + B.r33*z
+	local dx,dy,dz = ex-px,ey-py,ez-pz
+	local along = dx*nx+dy*ny+dz*nz
+	local gap = along-A.rim
+	-- Beyond the rim centre the corner is already inside the shaft.
+	if along < 0 or gap >= margin then return end
+	-- Give a point exactly on the seam to the rim, even after rotation.
+	if dx*dx+dy*dy+dz*dz-along*along >= A.rc*A.rc-1e-12 then return end
+	add(A,B,px+gap*nx,py+gap*ny,pz+gap*nz,nx,ny,nz,gap,0)
+	-- Stay within the solver's end manifold budget. Keep the deepest
+	-- point in place of the most distant potential rim contact.
+	if C.n-first > A.rimN then
+		local far = first+1
+		for i=far+1,C.n-1 do if cSep[i]>cSep[far] then far=i end end
+		keepDeeper(far)
+	end
+end
+
+local function flatEnd(A,B,ex,ey,ez,nx,ny,nz,margin,first)
+	local u,v,w = B.r11*nx+B.r21*ny+B.r31*nz,B.r12*nx+B.r22*ny+B.r32*nz,B.r13*nx+B.r23*ny+B.r33*nz
+	if B.crown and w>0 then
+		-- A whole tooth can fit inside the rim. Check local supports,
+		-- including all corners on a level tip, against the disk.
+		if B.r13*(ex-B.x)+B.r23*(ey-B.y)+B.r33*(ez-B.z)+A.r+margin<B.crown.base then return end
+		local base = FEAT==18 and 100 or 200
+		for sx=-1,1,2 do
+			for sy=-1,1,2 do
+				if sx*u>=-1e-12 and sy*v>=-1e-12 then
+					for i=-1,1 do
+						for j=-1,1 do
+							FEAT = base+4*(3*(i+1)+j+1)+(sx+1)+(sy+1)//2
+							diskPoint(A,B,ex,ey,ez,nx,ny,nz,margin,first,tw.piece.tip(B.crown,i,j,u,v,w,sx,sy))
+						end
+					end
+				end
+			end
+		end
+	else
+		diskPoint(A,B,ex,ey,ez,nx,ny,nz,margin,first,tw.piece.corner(B,u,v,w))
+	end
+end
+
+-- The closest surface alone is insufficient over a saw cut. Test
+-- the other flank at each clipped shaft support. Keep the two sides
+-- in a fixed local order, even if a tiny offset swaps the nearest one.
+local function grooveSupport(A,B,margin,i)
+	local nx,ny,nz = cNx[i],cNy[i],cNz[i]
+	if B.r13*nx+B.r23*ny+B.r33*nz<=0 then return end
+	local r = A.r
+	local x,y,z = cPx[i]+r*nx-B.x,cPy[i]+r*ny-B.y,cPz[i]+r*nz-B.z
+	local h = B.r13*x+B.r23*y+B.r33*z
+	if h<=B.crown.base then return end
+	local u,v = B.r11*nx+B.r21*ny+B.r31*nz,B.r12*nx+B.r22*ny+B.r32*nz
+	local across = abs(v)>abs(u)
+	local n = across and v or u
+	if n==0 then return end
+	local feature = cFeat[i]
+	if n<0 then cFeat[i]=feature+50 end
+	local d,a,b,c = tw.piece.opposite(B.crown,B.r11*x+B.r21*y+B.r31*z,B.r12*x+B.r22*y+B.r32*z,h,across)
+	if not d or d-r>=margin then return end
+	-- The other flank can project to a different point along an
+	-- inclined shaft. Its ends belong to the rim.
+	local px = x+B.x-d*(B.r11*a+B.r12*b+B.r13*c)
+	local py = y+B.y-d*(B.r21*a+B.r22*b+B.r23*c)
+	local pz = z+B.z-d*(B.r31*a+B.r32*b+B.r33*c)
+	local t = (px-A.x)*A.r13+(py-A.y)*A.r23+(pz-A.z)*A.r33
+	if abs(t)>=A.ec-1e-9 then return end
+	local dx,dy,dz = A.x+t*A.r13-px,A.y+t*A.r23-py,A.z+t*A.r33-pz
+	local side = across and B.r12*dx+B.r22*dy+B.r32*dz or B.r11*dx+B.r21*dy+B.r31*dz
+	if side*n>=0 or B.r13*dx+B.r23*dy+B.r33*dz<=0 then return end
+	local q = sqrt(dx*dx+dy*dy+dz*dz)
+	dx,dy,dz = dx/q,dy/q,dz/q
+	local gap = q-r
+	px,py,pz = px+gap*dx,py+gap*dy,pz+gap*dz
+	FEAT = feature+50
+	if n>0 then
+		add(A,B,px,py,pz,dx,dy,dz,gap,0)
+	else
+		add(A,B,cPx[i],cPy[i],cPz[i],nx,ny,nz,cSep[i],0)
+		cFeat[i],cSep[i] = feature,gap
+		cNx[i],cNy[i],cNz[i] = dx,dy,dz
+		cPx[i],cPy[i],cPz[i] = px,py,pz
+	end
 end
 
 -- A rim baton A against box B: the capsule's contacts less those on a dome's cap, then
@@ -1562,7 +1785,13 @@ capsuleRim = function(A, B, margin)
 		-- the ball's centre along the axis (the contact is r from it, against the normal)
 		local s = (cPx[i] + nx * r - X) * ux + (cPy[i] + ny * r - Y) * uy + (cPz[i] + nz * r - Z) * uz
 		local nu = nx * ux + ny * uy + nz * uz
-		if not ((s > edge and nu < -CAP_SIN) or (s < -edge and nu > CAP_SIN)) then
+		local cap = (s > edge and nu < -CAP_SIN) or (s < -edge and nu > CAP_SIN)
+		if B.sideRadius then
+			-- At the end plane the rim owns the contact. A temporary
+			-- end sphere must never hit wood outside the shaft.
+			cap = abs(s) >= A.ec-1e-9 or abs(s-r*nu) > A.ec
+		end
+		if not cap then
 			j = j + 1
 			if j ~= i then
 				cA[j], cB[j], cSlot[j] = cA[i], cB[i], cSlot[i]
@@ -1574,6 +1803,9 @@ capsuleRim = function(A, B, margin)
 		end
 	end
 	C.n = j
+	if B.crown then
+		for i=before+1,j do grooveSupport(A,B,margin,i) end
+	end
 	local ec, rc, rho = A.ec, A.rc, A.rim
 	local reach = B.radius + r + margin
 	reach = reach * reach
@@ -1584,12 +1816,13 @@ capsuleRim = function(A, B, margin)
 			-- the end's centre against the box: every rim point is within rc of it
 			local dist, nx, ny, nz = pointBox(B, ex, ey, ez)
 			if dist - rc - rho < margin then
-				local dx, dy, dz, fx, fy, fz = rimDirs(A, ux, uy, uz, nx, ny, nz)
+				local dx, dy, dz, fx, fy, fz = rimDirs(A, ux, uy, uz, nx, ny, nz, B)
+				local second
 				if tw.body.tune.rimExact > 0 then
 					-- (body.tune.rimExact) the ring turned so its first point is the rim's
 					-- deepest: the end's centre's normal only approximates it where the box
 					-- is round (an edge or a corner under the end)
-					dx, dy, dz, fx, fy, fz = deepest(A, B, ex, ey, ez, ux, uy, uz, dx, dy, dz, fx, fy, fz)
+					dx, dy, dz, fx, fy, fz, second = deepest(A, B, ex, ey, ez, ux, uy, uz, dx, dy, dz, fx, fy, fz)
 				end
 				local m2 = margin
 				local first = C.n
@@ -1602,10 +1835,21 @@ capsuleRim = function(A, B, margin)
 				end
 				local N = A.rimN
 				local RC, RS = RIMC[N], RIMS[N]
+				-- Keep the same contact budget. Space the other samples
+				-- evenly along each arc between the equal minima.
+				local split = second and math.max(1,math.min(N-1,math.floor(second*N/(2*math.pi)+0.5)))
 				for k = 1, N - 1 do
 					local c, s = RC[k + 1], RS[k + 1]
+					if second then
+						local t = k<=split and k*second/split or second+(k-split)*(2*math.pi-second)/(N-split)
+						c,s = math.cos(t),math.sin(t)
+					end
 					FEAT = fb + k
 					sphereBox(A, B, ex + rc * (c * dx + s * fx), ey + rc * (c * dy + s * fy), ez + rc * (c * dz + s * fz), rho, m2)
+				end
+				if B.sideRadius then
+					FEAT = fb+8
+					flatEnd(A,B,ex,ey,ez,-a*ux,-a*uy,-a*uz,margin,first)
 				end
 				-- the end's rim points are one manifold in the solver (core/world)
 				local sl = (a < 0) and RIM_SLOT1 or RIM_SLOT2
@@ -1662,12 +1906,88 @@ local function rimCapsule(R, O, margin)
 	end
 end
 
+-- A shaft lying across the flat end presses along a chord. Clip that
+-- line to the disk and the straight part of the other shaft. Sampling
+-- only the rim would change the support with the heading of the shaft.
+local function chord(R,O,x,y,z,nx,ny,nz,margin,slot,feat)
+	local u,v,w = O.r13,O.r23,O.r33
+	local dx,dy,dz = x-O.x,y-O.y,z-O.z
+	local h = dx*nx+dy*ny+dz*nz
+	local gap = h-O.r-R.rim
+	if h <= 0 or gap >= margin then return false end
+	local s = dx*u+dy*v+dz*w
+	local px,py,pz = dx-s*u-h*nx,dy-s*v-h*ny,dz-s*w-h*nz
+	local span = R.rc^2 - (px*px+py*py+pz*pz)
+	if span < 0 then return false end
+	local half = sqrt(span)
+	local lo,hi = math.max(s-half,-O.ec),math.min(s+half,O.ec)
+	if hi < lo then return false end
+	local d = h-R.rim
+	local ax,ay,az = O.x+d*nx,O.y+d*ny,O.z+d*nz
+	FEAT = feat
+	add(R,O,ax+lo*u,ay+lo*v,az+lo*w,nx,ny,nz,gap,slot)
+	if hi-lo > 1e-9 then
+		FEAT = feat+1
+		add(R,O,ax+hi*u,ay+hi*v,az+hi*w,nx,ny,nz,gap,slot)
+	end
+	return true
+end
+
+-- An oblique lip contact can also be found from the opposite lip.
+-- Compare midpoints of the two surface points, not one point on each
+-- rod. Two 15 mm rings sampled to 0.05 degrees can differ by 26 µm.
+local function uniqueLip(first,last)
+	local j = C.n
+	local nx,ny,nz = cNx[j],cNy[j],cNz[j]
+	local h = cSep[j]*0.5
+	local x,y,z = cPx[j]-h*nx,cPy[j]-h*ny,cPz[j]-h*nz
+	for i=first,last do
+		if cNx[i]*nx+cNy[i]*ny+cNz[i]*nz < -0.9999 then
+			local d = cSep[i]*0.5
+			local u,v,w = cPx[i]-d*cNx[i]-x,cPy[i]-d*cNy[i]-y,cPz[i]-d*cNz[i]-z
+			if u*u+v*v+w*w <= 0.00003^2 then keepDeeper(i); return end
+		end
+	end
+end
+
+-- Each circular lip sees the other rod's actual shaft, lip and flat
+-- disk. In particular, a whole pin top can fit inside the baton's end.
+local function rodEnd(R,O,a,margin,first,last)
+	local ux,uy,uz = R.r13,R.r23,R.r33
+	local x,y,z = R.x+a*R.ec*ux,R.y+a*R.ec*uy,R.z+a*R.ec*uz
+	local rc,rho = R.rc,R.rim
+	local dist,nx,ny,nz = tw.piece.rodDistance(O,x,y,z)
+	if dist-rc-rho >= margin then return end
+	local slot = a < 0 and RIM_SLOT1 or RIM_SLOT2
+	local feat = a < 0 and 10 or 30
+	local dot = ux*O.r13 + uy*O.r23 + uz*O.r33
+	if abs(dot) < 1e-10 and chord(R,O,x,y,z,-a*ux,-a*uy,-a*uz,margin,slot,feat) then return end
+	local dx,dy,dz,fx,fy,fz = rimDirs(R,ux,uy,uz,nx,ny,nz)
+	dx,dy,dz,fx,fy,fz = deepest(R,O,x,y,z,ux,uy,uz,dx,dy,dz,fx,fy,fz)
+	local RC,RS = RIMC[R.rimN],RIMS[R.rimN]
+	local m = margin
+	for k=1,R.rimN do
+		local c,s = RC[k],RS[k]
+		local px,py,pz = x+rc*(c*dx+s*fx),y+rc*(c*dy+s*fy),z+rc*(c*dz+s*fz)
+		local d,mx,my,mz = tw.piece.rodDistance(O,px,py,pz)
+		local gap = d-rho
+		if gap < m and a*(mx*ux+my*uy+mz*uz) <= 1e-8 then
+			FEAT = feat+k-1
+			add(R,O,px-rho*mx,py-rho*my,pz-rho*mz,mx,my,mz,gap,slot)
+			if first then uniqueLip(first,last) end
+			if k == 1 then m = math.min(m,gap+RIM_SPAN*rc) end
+		end
+	end
+end
+
 -- Capsule against capsule where either is a rim baton: the closest points of the two
 -- segments as capsuleCapsule finds them, unless that contact is on a rim baton's cap;
 -- then each rim baton's ends against the other as a capsule.
 capsuleCapsuleRim = function(A, B, margin)
 	local before = C.n
 	local ahl, bhl = A.hl, B.hl
+	local rods = tw.body.tune.rounded > 0 and (A.rim or 0) > 0 and (B.rim or 0) > 0
+	if rods then ahl,bhl = A.ec,B.ec end
 	local aux, auy, auz = A.r13, A.r23, A.r33
 	local bux, buy, buz = B.r13, B.r23, B.r33
 	local ax, ay, az = aux * ahl, auy * ahl, auz * ahl
@@ -1708,6 +2028,21 @@ capsuleCapsuleRim = function(A, B, margin)
 		nx, ny, nz = nx / d, ny / d, nz / d
 	end
 	local sep = d - A.r - B.r
+	if rods then
+		-- The straight sections reach the lip centers. The spheres of
+		-- the extended segments overhang the ends, so use only a true
+		-- interior crossing and let the lips own the boundaries.
+		if sep >= margin then return false end
+		if s>0 and s<1 and t>0 and t<1 then
+			FEAT = 1
+			add(A,B,cax-nx*A.r,cay-ny*A.r,caz-nz*A.r,nx,ny,nz,sep,0)
+		end
+		local first = C.n+1
+		for a=-1,1,2 do rodEnd(A,B,a,margin) end
+		local last = C.n
+		for a=-1,1,2 do rodEnd(B,A,a,margin,first,last) end
+		return C.n > before
+	end
 	if sep < margin then
 		-- on A's cap: the contact is r against n from an end ball; on B's, r along n
 		local nua, nub = nx * aux + ny * auy + nz * auz, nx * bux + ny * buy + nz * buz
@@ -1721,6 +2056,21 @@ capsuleCapsuleRim = function(A, B, margin)
 	if (A.rim or 0) > 0 then rimCapsule(A, B, margin) end
 	if (B.rim or 0) > 0 then rimCapsule(B, A, margin) end
 	return C.n > before
+end
+
+-- Depth in metres at rest. For placements between throws only. Keep
+-- the solver's contact buffer intact even when probing a crowded pitch.
+function collide.depth(a,b)
+	if a == b or (a.x-b.x)^2+(a.y-b.y)^2+(a.z-b.z)^2 >= (a.radius+b.radius)^2 then return 0 end
+	local before = C.n
+	if a.shape == 1 and b.shape == 1 then collide.boxBox(a,b,0)
+	elseif a.shape == 1 then collide.capsuleBox(b,a,0)
+	elseif b.shape == 1 then collide.capsuleBox(a,b,0)
+	else collide.capsuleCapsule(a,b,0) end
+	local depth = 0
+	for i = before+1, C.n do depth = math.max(depth,-C.sep[i]) end
+	C.n = before
+	return depth
 end
 
 tw.collide = collide

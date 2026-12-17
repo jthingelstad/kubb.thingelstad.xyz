@@ -46,7 +46,7 @@ function field.describe(opts)
 	for i, s in ipairs(P.stakes) do stakes[i] = { x = s.x, y = s.y } end
 	return {
 		halfWidth = w, length = L, center = P.center, lineWidth = field.lineWidth,
-		stakeRadius = P.stakeRadius, stakeHeight = tw.world and tw.world.tune.stakeHeight or 0.15,
+		stakeRadius = P.stakeRadius, stakeHeight = tw.world and tw.world.tune.stakeHeight or tw.piece.kinds.stake.length,
 		stakes = stakes, lines = lines,
 	}
 end

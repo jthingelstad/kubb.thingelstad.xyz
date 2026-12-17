@@ -306,6 +306,8 @@ RULES[".save.game.current"] = kubb
 RULES[".save.game.firstQueue[]"] = kubb
 RULES[".save.game.rethrowQueue[]"] = kubb
 RULES[".save.game.punishQueue[]"] = kubb
+RULES[".save.game.judgment.lifted[]"] = kubb
+RULES[".save.game.judgment.loweredIds[]"] = kubb
 RULES[".save.game.ids[]"] = kubb
 RULES[".save.game.how"] = { line = "how" }
 RULES[".save.game.king.id"] = enum(set { "king" }, "not the king")

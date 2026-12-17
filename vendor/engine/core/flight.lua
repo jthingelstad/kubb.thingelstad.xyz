@@ -16,6 +16,7 @@
 -- core/throwplan, core/drill and core/autothrow aim with them. Their optional
 -- final law holds the scene's gravity (m/s²) and multiplier on air density.
 import "core/tw"
+import "core/piece"
 
 local sqrt, sin, cos, rad, abs, min, max = math.sqrt, math.sin, math.cos, math.rad, math.abs, math.min, math.max
 
@@ -24,8 +25,8 @@ local flight = {}
 flight.tune = {
 	g = 9.81,              -- m/s^2
 	handHeight = 0.6,      -- m; release height at the throwing line
-	batonLength = 0.30,    -- m (DESIGN 2)
-	batonRadius = 0.022,   -- m (4.4 cm diameter)
+	batonLength = tw.piece.kinds.baton.length,    -- m (DESIGN 2)
+	batonRadius = tw.piece.kinds.baton.r,   -- m (4.4 cm diameter)
 	loftMinDeg = 5,        -- d-pad down limit: a low, hard throw (Jamie, 2026-11-14: was 15)
 	loftMaxDeg = 55,       -- d-pad up limit: a high arc
 	loftStepDeg = 5,       -- one d-pad press
@@ -54,7 +55,7 @@ flight.tune = {
 	dragK = { baton = 0.0118, kubb = 0.0194 },
 	-- kg: the masses dragK's figures were worked out for (the core's body.kinds). Read only
 	-- by tune/faithfulplan.lua (2026-11-28), which scales k to a piece of another mass (the
-	-- weighed set's): k is in inverse proportion to the mass, Cd A the same
+	-- legacy session's): k is in inverse proportion to the mass, Cd A the same
 	dragMass = { baton = 0.25, kubb = 0.40 },
 	-- The hand at a short throw (a player's report, 2026-11-20: two batons at a
 	-- field kubb 35 cm away came down on its top and it stood). Thrown from the
@@ -214,32 +215,29 @@ function flight.driveSpeed(s)
 	return t.nearSpeed + (t.nearDriveSpeed - t.nearSpeed) * (4 * s)
 end
 
--- The hand for a baton planned d metres from the stance (tune "The hand at a
--- short throw"): its height (m), how far ahead of the feet along the throw it
--- lets go (m), the share of the loft kept, s (0 at nearM and over, 1 at d = 0:
--- how far into the short throw it is) and the tip (rad forward from upright).
--- It depends on d alone, so a throw's action (its stance and circle) gives the
--- same hand on every client. nil or d >= nearM: handHeight, 0, 1, 0 and 0,
--- exactly. No tables.
-function flight.handAt(d, law)
+-- Minimum flight the planner can solve. Reserve it in the release pose
+-- too, so a very short throw cannot start inside the target.
+flight.minCarry = 0.10
+
+-- Range of motion before fitting the launch speed. Called below nearM.
+function flight.handBounds(d)
 	local t = flight.tune
-	if not d or d >= t.nearM then return t.handHeight, 0, 1, 0, 0 end
-	if d < 0 then d = 0 end
 	local s = 1 - d / t.nearM
-	local fwd = t.nearReach * s
-	if fwd > 0.5 * d then fwd = 0.5 * d end
+	local fwd = math.min(t.nearReach * s, 0.5 * d)
 	local h = t.handHeight - (t.handHeight - t.nearHandHeight) * s
-	local tip = t.nearTip * s
-	-- lower the hand until a release at the drive speed and the flattened
-	-- field loft carries just to the aim at the target, a kubb's (nearAimRef
-	-- toward nearAimZ, as plan.solve; bisection; the carry
-	-- grows with the height; the carry is never taken under 0.1 m, as plan.solve)
-	local R, z, k = d - fwd, t.nearAimRef + (t.nearAimZ - t.nearAimRef) * s, t.dragK.baton
-	if R < 0.1 then R = 0.1 end
-	local pace = flight.driveSpeed(s)
-	local e = rad(t.nearLoftDeg * (1 - t.nearFlatten * s))
-	local lo = (0.5 * t.batonLength - t.batonRadius) * cos(tip) + t.batonRadius + t.nearLow
-	if lo < z + 0.005 then lo = z + 0.005 end
+	return h, fwd, 1 - t.nearFlatten * s, s
+end
+
+function flight.lowHand(tip)
+	local t = flight.tune
+	return (0.5 * t.batonLength - t.batonRadius) * cos(tip) + t.batonRadius + t.nearLow
+end
+
+-- Lower the hand within [lo,h] until the nominal drive at loft e
+-- (radians) carries R meters to height z. Carry grows with height.
+function flight.driveHeight(h, lo, R, z, pace, e, law)
+	local k = flight.tune.dragK.baton
+	if R < flight.minCarry then R = flight.minCarry end
 	if h > lo and carry(pace, e, h - z, k, law) > R then
 		if carry(pace, e, lo - z, k, law) >= R then
 			h = lo
@@ -257,7 +255,27 @@ function flight.handAt(d, law)
 			h = 0.5 * (a + b)
 		end
 	end
-	return h, fwd, 1 - t.nearFlatten * s, s, tip
+	return h
+end
+
+-- The hand for a baton planned d metres from the stance (tune "The hand at a
+-- short throw"): its height (m), how far ahead of the feet along the throw it
+-- lets go (m), the share of the loft kept, s (0 at nearM and over, 1 at d = 0:
+-- how far into the short throw it is) and the tip (rad forward from upright).
+-- It depends on d alone, so a throw's action (its stance and circle) gives the
+-- same hand on every client. nil or d >= nearM: handHeight, 0, 1, 0 and 0,
+-- exactly. No tables.
+function flight.handAt(d, law)
+	local t = flight.tune
+	if not d or d >= t.nearM then return t.handHeight, 0, 1, 0, 0 end
+	if d < 0 then d = 0 end
+	local h, fwd, flat, s = flight.handBounds(d)
+	local tip = t.nearTip * s
+	local z = t.nearAimRef + (t.nearAimZ - t.nearAimRef) * s
+	-- The legacy bowl leaves room for its later aim correction.
+	local lo = math.max(flight.lowHand(tip), z + 0.005)
+	h = flight.driveHeight(h, lo, d - fwd, z, flight.driveSpeed(s), rad(t.nearLoftDeg * flat), law)
+	return h, fwd, flat, s, tip
 end
 
 -- The turn (degrees from upright, the tip included) a baton planned d metres
@@ -305,6 +323,12 @@ function flight.new(law)
 		landed = false,
 		restAx = 1, restAy = 0, -- axis when lying on the ground
 	}
+end
+
+-- With no turn and the long axis pointing down the line, the choice of
+-- turn plane is immaterial. Allow roundoff in the sum of arm and wrist.
+function flight.levelGrip(rate, tip)
+	return rate == 0 and tip ~= nil and math.abs(tip - math.pi / 2) < 1e-12
 end
 
 -- Start a throw. tiltDeg comes from the swing (0 = clean). h, fwd, tip: the
