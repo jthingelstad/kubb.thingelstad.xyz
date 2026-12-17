@@ -4210,7 +4210,7 @@ export class Game {
   // POWER: the tap's depth is the pull; the forward swing starts from it, and the
   // next tap is the release (timedTap). A tap too soon lets the throw down.
   timedPowerTap(stroke, t) {
-    const r = powerTap(stroke, t);
+    const r = powerTap(stroke, t, this.out?.dial);
     if (r.why) {
       this.timedLast = {
         words: timedWords(r),
