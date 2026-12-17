@@ -13,23 +13,23 @@
       "id": "day-king",
       "scene": "day",
       "piece": "king",
-      "drawing": "3b60521c8de1deca94a869411e3a98d0ff4f74b616d47636c78706b531739561",
+      "drawing": "8f6a18a0cb878bb39a156bc9326c38ac4d9ca0ea7766b6ee7b245758c42ff274",
       "files": {
         "64": {
           "path": "avatars/day-king-64.png",
-          "sha256": "e264fc6c71ecd263ba3e5b6b2a5ee06b9e5087532591c2964bc47aa3b0473085"
+          "sha256": "d24fa58cc6f85ae4f46f1b9f1a29a4b9df4c7e20ca6b5e740a7633b36b29d3ec"
         },
         "128": {
           "path": "avatars/day-king-128.png",
-          "sha256": "898d9463e5e10769451f99413734511e11bfa09e1dd084e518efb1c194c0a72d"
+          "sha256": "7e1f741410b537d350b36e22c147132bca841e5c7cf6915ca1edd11e6cf10d59"
         },
         "256": {
           "path": "avatars/day-king-256.png",
-          "sha256": "f7995c55e122a9f4d7d5ead2067a7e5730a571147f337091a1e0c1c1637113bc"
+          "sha256": "96c9b275b6259ee9459b6da115b0423c078f0f9523477305819cd9147f5760b1"
         },
         "512": {
           "path": "avatars/day-king-512.png",
-          "sha256": "14ff40b71d369855ac1a0d143a022ecc1fbdac2ed1e9b88c679b1c2b08e46976"
+          "sha256": "ef6da7fe5f949812f49e0acd2974fe3a2b0c794cceb118b5c407c7c2b952f5b4"
         }
       }
     },
@@ -85,23 +85,23 @@
       "id": "beach-king",
       "scene": "beach",
       "piece": "king",
-      "drawing": "33103202cc6afc8b6f3cb03395e53c5f7e1f82c11536ffa5c10c35947881244e",
+      "drawing": "5e21fb8f27d533d9ef85245b8bad2e502c5d5d66d2c9bdea5ef2abf04ac61ae4",
       "files": {
         "64": {
           "path": "avatars/beach-king-64.png",
-          "sha256": "30434027936a29653005517e94430dfacede635d49407268c15c9dabbcd065ce"
+          "sha256": "38e3a7acd61a7636616e84fb8ce12753a2073258487a453e97d0fd30866cc155"
         },
         "128": {
           "path": "avatars/beach-king-128.png",
-          "sha256": "29302710cc509299e17ca63927f66e20c8463733feb1eed54847e036757807c0"
+          "sha256": "96472a5ead72326192f9c85a5d334ed1d232c3036ac6a1bdc835b6f54f13f0a8"
         },
         "256": {
           "path": "avatars/beach-king-256.png",
-          "sha256": "f3fad5cdc7fc06c682106d01623a22c138f350c0e48e8b8e07c3fc6466ae0368"
+          "sha256": "c97c4fe232c7f4a6cd7412a7ca137e98d5fc55a546056d8abac4a06eeba90afd"
         },
         "512": {
           "path": "avatars/beach-king-512.png",
-          "sha256": "908a43a522aba83d6b750710fe37eb46b9aa394fedb0a386831208a288968bff"
+          "sha256": "6b405eb087b3ba500b2ff800a5e633441b3bff2ebd557f1efb02c564e017f327"
         }
       }
     },
@@ -157,23 +157,23 @@
       "id": "night-king",
       "scene": "night",
       "piece": "king",
-      "drawing": "50f33141d16e7954bef7ad238ec9e22a86d6fced9fff8f5ce6cfe2c9471f9a95",
+      "drawing": "96708f15bab547bcdfded3f80a69f155022bae4d00b464e5b9f9bf7fb56066e4",
       "files": {
         "64": {
           "path": "avatars/night-king-64.png",
-          "sha256": "5fe2ffdefb402f87c4addbd80cee2d7996f10714416e374432405533ac8c6849"
+          "sha256": "b339a97177201c1c6b2b8a70719e2030f2860fefa71db9811b04586008d0a9a0"
         },
         "128": {
           "path": "avatars/night-king-128.png",
-          "sha256": "08fb042299d370cffa9ca9eb8a4d8ce0a08bde2dd36bb7c6acb03713484dcef2"
+          "sha256": "2537f6c8eca46d55219e8878b5d8171ff9ecc1c97caaa0ec9fbf06f6e9fcdae3"
         },
         "256": {
           "path": "avatars/night-king-256.png",
-          "sha256": "030fc3f5b79d09b2a3cb327ada5d8f8358cc1e7f7bf1bd2bb73712f892857f5b"
+          "sha256": "2c4cbdcdec4c0a6d0ef1f563f7d21d7b591d9aeb8a985dad9d8311332a788052"
         },
         "512": {
           "path": "avatars/night-king-512.png",
-          "sha256": "324c07def0612759da0983fea7590c0541b859ced7074b21487d9210f69bf08f"
+          "sha256": "fc7f93118763a6c4cf481cbcdfa57cf00bb2a752aa316ee608ad96c2a18f157f"
         }
       }
     },
@@ -229,23 +229,23 @@
       "id": "tournament-king",
       "scene": "tournament",
       "piece": "king",
-      "drawing": "fcfd432688931fd5b2d9f0bc6735e1aaa684ada34b92c0b1b3d55d581a3c34dc",
+      "drawing": "ad994f2e7d35a7944283b362c886e97bc5a5806e7cfc30b12bd4422c552d5614",
       "files": {
         "64": {
           "path": "avatars/tournament-king-64.png",
-          "sha256": "43b761158702d936714857f6c7cdba7ca3777d98f35d654fa29ff9a58b9e5080"
+          "sha256": "4e7979efaedf74e2e0b1cde43d30f4c31937b263a2b7039198e73ab287da3cd1"
         },
         "128": {
           "path": "avatars/tournament-king-128.png",
-          "sha256": "a3d63412a01744a0e1a99afa95eedda015481fb0eec7499f13dd74c4f33bb297"
+          "sha256": "e54386ebd0db520933bc2b42006be281ac9a6a42a6005b52bad31cee0373ad38"
         },
         "256": {
           "path": "avatars/tournament-king-256.png",
-          "sha256": "7ed181e4d4c8a8dd0d238ad622c0bfa62e2000b53c17d17329aa26faabd3ff94"
+          "sha256": "d4d06ca40d74f8a9af505bdc2ae493a625359a2a1145de48621ab760683fca62"
         },
         "512": {
           "path": "avatars/tournament-king-512.png",
-          "sha256": "e5d49263b2e9035cdadbf882749ba4656e358038f3d2e6c3f2a6a87a18c4173a"
+          "sha256": "42adbe478bfa3fd2be875d39b209791b55c59cc9783c72265af7493ac4f90d68"
         }
       }
     },
@@ -301,23 +301,23 @@
       "id": "court-king",
       "scene": "court",
       "piece": "king",
-      "drawing": "bc12bdf1eadc06c1b54f176198d4f678922c4b5d760065a35122dbc8cabfc4bc",
+      "drawing": "0565e894fd1860b8bbd86d0123c4bb8d97132dafd9972a4f854e6131a43cadad",
       "files": {
         "64": {
           "path": "avatars/court-king-64.png",
-          "sha256": "040d66a59e1485e1fa1edeb83bf44b1d289bb72a30fa53378a76ae02c01d0cec"
+          "sha256": "6c825b8a1d354a83c440de59efe2e58ad551ea196c597cc2c8b4271c01d3e367"
         },
         "128": {
           "path": "avatars/court-king-128.png",
-          "sha256": "0e184491d1f5510ea6dc4e48ac683a75331ce76420c21160dda6ecfc9163a74c"
+          "sha256": "f92241a88a59a09053732d73421a40888566c2ee1692d8e77195eee37c170d90"
         },
         "256": {
           "path": "avatars/court-king-256.png",
-          "sha256": "e0dca92e46f5bb04092c50cda2a7a0543ef29df7ac086d685351841a5af36247"
+          "sha256": "27b3e7e8791d94b00b4abc55d259780166ed7e77b7bff339df97be100929ba94"
         },
         "512": {
           "path": "avatars/court-king-512.png",
-          "sha256": "40531db9d4fd8906fd71a805d4977231566c10bb1e3a98165e0a60c32a44ae92"
+          "sha256": "41fa39b79a67c47f79ce6bc9ad6fe1bc79fb6e38a429e55ae5d360c2fad29f3d"
         }
       }
     },
@@ -373,23 +373,23 @@
       "id": "snow-king",
       "scene": "snow",
       "piece": "king",
-      "drawing": "999fdb9e0b9e3cdbaf346601e851ccc9f9e77493b77ce28839705515058c9de9",
+      "drawing": "0ea644c94e43828e30312b94fcee4ba9a80f6e812a2dc296ec8c5bf9b6c898eb",
       "files": {
         "64": {
           "path": "avatars/snow-king-64.png",
-          "sha256": "98c9ffd2256fb3125c97f54463d6f2f7a0cb98fdd09f5751b5cdab8615e58eca"
+          "sha256": "ff532aa84a30cd89c990cc370f919370bae1d3833eeb7f687adcd489bd00fd26"
         },
         "128": {
           "path": "avatars/snow-king-128.png",
-          "sha256": "71685aacff92077dfd47db79a3a7100441e28ddbd4d27871003dcc7c05806d03"
+          "sha256": "01e29c5ef8dd56d6706337f75ad6475c8ca9a80ffb07fce6eabc54e9bf44dd3b"
         },
         "256": {
           "path": "avatars/snow-king-256.png",
-          "sha256": "da83da4b527a764cecfd6dcce1cb5945b87b3fbb3a8ca91a488b300b67ddd3a4"
+          "sha256": "61119a52d88507dc47509dfb1e6ce730340f6e5863e684c34f0ea8b7eb751de0"
         },
         "512": {
           "path": "avatars/snow-king-512.png",
-          "sha256": "ec0f86bdb958c771b785c52c08321f4457d4710d620279b725d25887549128ae"
+          "sha256": "e70b4f7e96a44c2434baaecc5ce86d9094b8fcc879cbef73ea406d34be18dc21"
         }
       }
     },
@@ -445,11 +445,11 @@
       "id": "bw-king",
       "scene": "bw",
       "piece": "king",
-      "drawing": "01cf5bff2903dbd1ac64287554247bfd886fdaa0ec34d16a7d9ad710052706d6",
+      "drawing": "39fd77159b4fd19a27042ac494c319698ea66c08c42c8795583ac53a2ff0a871",
       "files": {
         "64": {
           "path": "avatars/bw-king-64.png",
-          "sha256": "10db0e532038e737d0ff9498e7ac55ab777bfd1f2ef79783ee871a1fd9c4c7b2"
+          "sha256": "1b8afa55c498adb3cb03b963a7f34ce3fe1277d828962c24fb85d8798f57009b"
         },
         "128": {
           "path": "avatars/bw-king-128.png",
@@ -457,7 +457,7 @@
         },
         "256": {
           "path": "avatars/bw-king-256.png",
-          "sha256": "5a9627eef40209a2a92cb2455fc411fc22c256daef20908a581c26262b4286f2"
+          "sha256": "7eeee98059f94eeac7f04f67e2a5aacdef5f273f81b9d0041487d470b7f196d6"
         },
         "512": {
           "path": "avatars/bw-king-512.png",
@@ -517,23 +517,23 @@
       "id": "neon-king",
       "scene": "neon",
       "piece": "king",
-      "drawing": "25e968ad75367ec539683fe2ccf30635a505d3bff3de3e151e92a909aed4a6ce",
+      "drawing": "e2370f320b9d6854a297e889b0fe342462e3663355a82b40ee9dd17fa0a3568b",
       "files": {
         "64": {
           "path": "avatars/neon-king-64.png",
-          "sha256": "96d7ac84247c2ed80e16b00271e58ebb79a6dbd7c4fde73864e4e0f92484cc3e"
+          "sha256": "1b483086839adc767723bf03bdb44e2bfdb06c3e7e0478f0df1ebc5aee0d5065"
         },
         "128": {
           "path": "avatars/neon-king-128.png",
-          "sha256": "2a47f6feb20f46de580e0775f9872b4d455c500116cefbffdf776a116c4a3cc3"
+          "sha256": "9cd7ba590f4cd9c424d397c61a2624f1072fa29e6b4d282e53da7313cf4e58bc"
         },
         "256": {
           "path": "avatars/neon-king-256.png",
-          "sha256": "bc3bef37163173282f6bb1a746e4c9f23b0e45913910bf56db8cac59e9b0c51e"
+          "sha256": "82f4e319c526320abf6710743d17678f3c5041ecbbf1cb402174aef489a04a67"
         },
         "512": {
           "path": "avatars/neon-king-512.png",
-          "sha256": "264322e4f80e5687400d84bdcba88f66f5d438d2e88be69b0012f24153424aad"
+          "sha256": "70f01ba0a86c2c0032466edd941560946fd5f96bc7310180670566916e3ad85a"
         }
       }
     },
@@ -615,23 +615,23 @@
       "id": "mars-king",
       "scene": "mars",
       "piece": "king",
-      "drawing": "f0d2b097e311fc7562bced929522ad5c6575e3728dbd6e027c4fa93e338a13e0",
+      "drawing": "b321264026d472b63d5c7742682a05af40513d5cd940e74a3874f2d56e9c8254",
       "files": {
         "64": {
           "path": "avatars/mars-king-64.png",
-          "sha256": "d3e36abc35502019df12ed5335d85dfb2c6efbbb1b9f242106e8823df3df6cd7"
+          "sha256": "49cfa37cc3a939b3f89eaa5e056a52df67c3e2bf1acfe3656eea1b69c752b4f7"
         },
         "128": {
           "path": "avatars/mars-king-128.png",
-          "sha256": "49c9684b7e77abcfbf65c42a5e075bae3d578dac0f8b289cfe2797112730f656"
+          "sha256": "dcb6a4d90d1ca9f69d8ea642ee9afb460eefb7d2888375fd63af8e92dab0fe54"
         },
         "256": {
           "path": "avatars/mars-king-256.png",
-          "sha256": "7ba3c7ccd725c5a0e88a99c834c854b8dfc18e57e863a7ecaa924278b0af4c7f"
+          "sha256": "062fd399efc732f827be25accf4f519fa38ea68d46938506bd2a0e406838eac6"
         },
         "512": {
           "path": "avatars/mars-king-512.png",
-          "sha256": "813d51761ba58d11ec54ab52fcf8ce77d10335d44abf36740770a605b88fe645"
+          "sha256": "e227a6f4e0c4412b250b27e316cb3e8a0c20b2b0f8dd50146901e929fa79008b"
         }
       }
     },
@@ -1311,23 +1311,23 @@
       "family": "matches",
       "level": "beginner",
       "scene": "day",
-      "drawing": "d59c5419857efca38d8df909cc677e01408e61a38364d2c740f22e70fe76e872",
+      "drawing": "83c628a7acdddf76f309c45bf8bb9e5c7d91a56ef1c8b4aa49bcced2df7d685c",
       "files": {
         "64": {
           "path": "badges/played-beginner-64.png",
-          "sha256": "451677fd43ede8cdc93a59b5c3b41fddee7a0ccbedb810947e62ac55e9a6c528"
+          "sha256": "d797e02c8c64ddb140eb43a597bdca92fdf04b0947e7a3058d0b7daba3f45ae5"
         },
         "128": {
           "path": "badges/played-beginner-128.png",
-          "sha256": "d82373e34f80b17d4f6f0bd9f7880cbac8ed22bdad2564dd1ed7ca7b938ec2dd"
+          "sha256": "92753021f67435cd1de4afbca0dbed6ed9a6e10d709dc6c27520d128e04950ae"
         },
         "256": {
           "path": "badges/played-beginner-256.png",
-          "sha256": "1eb798d2936691ab9b160d52f820eb0f3ff8afc5ab34f7a38c7b4473c97c95fd"
+          "sha256": "0cdd321de08a6753e53fb3de3aab6b94fa0d6d570c2e52837418cbe07ba9aee1"
         },
         "512": {
           "path": "badges/played-beginner-512.png",
-          "sha256": "c41b764f9764e7ffbda11a931fd92ac21f96a7c38c2ed8bfc4782c7ebfb9fc5d"
+          "sha256": "a511fd0357821f2d971e89efc39350d5e980636a73c4f4cea0930e2ee9ba2a55"
         }
       }
     },
@@ -1337,23 +1337,23 @@
       "family": "matches",
       "level": "club",
       "scene": "tournament",
-      "drawing": "521a1265c6bd1471f255f4c3cea63fb4fd8bc707728a83a0b02874501869cab6",
+      "drawing": "8a4bb43789605d5e078726e87a9de784807fe74bf05d1feebf0bd09f8167e5b6",
       "files": {
         "64": {
           "path": "badges/played-club-64.png",
-          "sha256": "b31a9afce8fc52452ce802ab874cd5d4ee8ffc07e5f53492cbc1c035cd6975fc"
+          "sha256": "c846fdf91b9db396cbfd03a4f47dcb62972c1a80f7ba65568e96c7bb688158f7"
         },
         "128": {
           "path": "badges/played-club-128.png",
-          "sha256": "73115b8d6d40f2f58ccc6b73c04610561fc8e734b15f2e8ea8add290fd13e61f"
+          "sha256": "d109dfbe625a754f5f97d50f3fa58bfbfb0f46cc3f96a69c53812c90b28cfec1"
         },
         "256": {
           "path": "badges/played-club-256.png",
-          "sha256": "8df2d99efc0f04e4a9f261140d229e87a0f42aa6922fd89d14e96d9291c4fae4"
+          "sha256": "dacbe2ba446e7cb2a7257b2e7637899760c5bb0601fde862b9e2036898049150"
         },
         "512": {
           "path": "badges/played-club-512.png",
-          "sha256": "3cc8e211b6f99b776a58ee1e70037a0fa9b5e32410e56db52cae09659ac15972"
+          "sha256": "88128bf43a858f776b903c1e8e50f5984e864ab6322a0ca131b932b7ab44bd82"
         }
       }
     },
@@ -1363,23 +1363,23 @@
       "family": "matches",
       "level": "pro",
       "scene": "mars",
-      "drawing": "170766d87e338b986b992e4383b2aaddface64572ca55a5fdee1b8dd7f1182aa",
+      "drawing": "f7e4182577d2bb16f921eab4c7ff43db74ea2c3039a2f5af0fcc7a527f304f50",
       "files": {
         "64": {
           "path": "badges/played-pro-64.png",
-          "sha256": "d4569c753b9e48ef68cbc1597e66cd0967720e0ca0b98b9c2be8b93a82b26755"
+          "sha256": "e6232478384f364e78201f21b222a52e82de09f83e4c7f5641f13e9ac549e3b0"
         },
         "128": {
           "path": "badges/played-pro-128.png",
-          "sha256": "fd3658afb2e0667755ae7d9b980f7e64d0e03af5b4f775c2779ff5253ca68824"
+          "sha256": "d13882c6a5c0fd8a643a22a265d95a316216a640e419c4b0cd78ac20b3758795"
         },
         "256": {
           "path": "badges/played-pro-256.png",
-          "sha256": "cb42b0fd10587c2908149748324c68e2687cd6287b03f3481b0d31bd831da615"
+          "sha256": "c18926336ad7e315283a17d89ea356025faf56a82ebf258a44e2f65e8b47c812"
         },
         "512": {
           "path": "badges/played-pro-512.png",
-          "sha256": "9255ba58e94817d81475da7ea58a976bf781c44e99e6f3bf6f91a61b1025b6eb"
+          "sha256": "c81f5736c8efdc6982feb672f982a31f311edf3b9063287b291c2e6de12758ee"
         }
       }
     },
@@ -1389,23 +1389,23 @@
       "family": "matches",
       "level": "beginner",
       "scene": "day",
-      "drawing": "b4dbee072becde0f8dcb57b837be68286a40358099f789358423db570a4f3df2",
+      "drawing": "1af3d25178d3797705e34006d3e3dd375fbbf6089fdba5d5922b45ff36ba6294",
       "files": {
         "64": {
           "path": "badges/winner-beginner-64.png",
-          "sha256": "669729ee345b740aaa3067b8544e6ab628482e69b001e786578d7bf0ec26bedb"
+          "sha256": "40bbae8b9624a89b72993ed716455242cb9ba8dfbbd3b780d43620fa15f1974f"
         },
         "128": {
           "path": "badges/winner-beginner-128.png",
-          "sha256": "51590ec9dd1bc0247d2665882f97c646d90a1add98cb24db0bf1fa22b27c909c"
+          "sha256": "f30fd7554d93ff357d3a548bd08af20c6a9e8638d33fef0b5c45377170d0cc23"
         },
         "256": {
           "path": "badges/winner-beginner-256.png",
-          "sha256": "2c278bcdace314461a6c129e255b9d455366872ea71e56d89dc3bac32783c77f"
+          "sha256": "fe488e5957a293c4fe03cfa74c9a76b3e5451abe9a55edc90f04a56608d60eed"
         },
         "512": {
           "path": "badges/winner-beginner-512.png",
-          "sha256": "e135cedb548261457a037bd3dbc5d6dc0de3de10f4c8c8472799787a914d8583"
+          "sha256": "6d126f50cf739593243c178f6af354d6eef27961eff735ef6d106c0420244c73"
         }
       }
     },
@@ -1415,23 +1415,23 @@
       "family": "matches",
       "level": "club",
       "scene": "tournament",
-      "drawing": "012330b34705449f1df22377b74201ff345b40007f1968a2f4978af0075a798e",
+      "drawing": "0ce1bba6abcec120947adf48dbd098f16c290b785c2b2a8e400c6c1b3ce4d263",
       "files": {
         "64": {
           "path": "badges/winner-club-64.png",
-          "sha256": "bfb797d0fd66680ed5cee9eda5019c7f93b761a9885f626202948ae81da4d8a4"
+          "sha256": "04b167ac1a99019eae63acdfb8bbb69357ba7a5982eb3b42929a52edbf54e74f"
         },
         "128": {
           "path": "badges/winner-club-128.png",
-          "sha256": "fc4bc6fee2cea5da2297b4c29bc36822d3c8a76328db9aa8b1768c9fd41f926f"
+          "sha256": "2d99233484846e9e85fa997cc52998f353595bf97abef002289c51d17b5223b2"
         },
         "256": {
           "path": "badges/winner-club-256.png",
-          "sha256": "65d606e66eadaa9a20bbdbcebcc9ae491a4b6667bbf40e6bf7d9e265fbebf0a8"
+          "sha256": "afe89c026d46901d53de510a376dd099396ece4fbc7b26a2e3fd6b289c1826bf"
         },
         "512": {
           "path": "badges/winner-club-512.png",
-          "sha256": "a33704a77e7af48fa3dd22163383b9e694cea983997d12a995918dbc6b5ecd05"
+          "sha256": "d741f2a39523b91af2dba993942b691b0606ce544a7ba6585ade335f6e8c440d"
         }
       }
     },
@@ -1441,23 +1441,23 @@
       "family": "matches",
       "level": "pro",
       "scene": "mars",
-      "drawing": "4a02c6743a2c64c9e3cb271d43610b1b992c642499ff1c22207e83cb9286beb5",
+      "drawing": "609add756718bb5ee60f79ad7c5dfa1ddff01b670b90c88401146aacbb2d90e1",
       "files": {
         "64": {
           "path": "badges/winner-pro-64.png",
-          "sha256": "0354dc99932612bdb663ec347fbda578aa18631ac63e8b76f0b245910cdb9803"
+          "sha256": "a06b96cbbfd4ba05034937024f68751e3dc2e9d72e2508f281aa62225c79ab22"
         },
         "128": {
           "path": "badges/winner-pro-128.png",
-          "sha256": "9298cd0a382e8caa599ec5ac07e102156d13a5543dbb13aead85e10b9978cca0"
+          "sha256": "2d3d6566add60177ca6f8436afdb72b341d4a6f73370bdfb4db407c2be0c6b5d"
         },
         "256": {
           "path": "badges/winner-pro-256.png",
-          "sha256": "be1e3762be1a5637a3fbab6f17c54e4dd722b25ed16033dd744431d821ff4888"
+          "sha256": "19a4a689cd3319d1b137c4869389a3e87656981749d0b7e5f46d18e62e23519d"
         },
         "512": {
           "path": "badges/winner-pro-512.png",
-          "sha256": "7c3737f58503371834b692116e2331ccc4afa18aaa22a1ee480a967927292c59"
+          "sha256": "1fb01645cf985d32060351dd519065646a0d6ad978370818196e042cc2d02523"
         }
       }
     },
@@ -1467,23 +1467,23 @@
       "family": "matches",
       "level": "beginner",
       "scene": "day",
-      "drawing": "e828c8b3c6b0248a99bcb54593ee1380d06177bc1cde9ac6d4d1dec262699dc6",
+      "drawing": "7eca1310ae8a0b71baec585211e4d4a87e1f1f5a7733c087c132811eee8b0a08",
       "files": {
         "64": {
           "path": "badges/comeback-beginner-64.png",
-          "sha256": "d1293b7d3afeaa294104374c8cae65e0a5c20b014adcbc82c5f116277569a3f8"
+          "sha256": "d67bed3ab7c7f491dd7836a68da544171b75aed0702c5fb1d31f16d4e0987bcf"
         },
         "128": {
           "path": "badges/comeback-beginner-128.png",
-          "sha256": "52676c5168d59ef60cf5280c7ad27b377ea705942ce0b185d7b030e11b69ea1c"
+          "sha256": "c0f890717d390d429d3056d866d16ba49bf9fb87b72773c28dc1c3df5b78ea29"
         },
         "256": {
           "path": "badges/comeback-beginner-256.png",
-          "sha256": "8537cf980bef671266ad46c7088501eda07f686933ef25d5ee93951b385594fd"
+          "sha256": "02798a6e66ef83d2fa2bb2cca805631122e2f3df731d7f07255976f00f810ab7"
         },
         "512": {
           "path": "badges/comeback-beginner-512.png",
-          "sha256": "299ecf562dc72b25ed71884a25dd7e2f861fcfd869a2adb90846c84ae0b8980b"
+          "sha256": "070e491e5f60b540eeff8e02711faa176642268d3f6c159155568c5b76cd65be"
         }
       }
     },
@@ -1493,23 +1493,23 @@
       "family": "matches",
       "level": "club",
       "scene": "tournament",
-      "drawing": "fe66668309706107d5808330c3dcfa4f88643dfc61139d4f9e384f9ff8e3fafa",
+      "drawing": "d031b0bc3784cb1435a0d560f75abb85fc3d1a4fc3b650ce15888b48e0152821",
       "files": {
         "64": {
           "path": "badges/comeback-club-64.png",
-          "sha256": "b918986f28b5a556876238ca4ebf700a24dc09f66b81af748a06b1a5701b0303"
+          "sha256": "e0f79870f25b6a29a77246e751b95e0b7f617f06dd1e3504cd9517bf2775b9a3"
         },
         "128": {
           "path": "badges/comeback-club-128.png",
-          "sha256": "c96b0ea5833246bf834aa23c71e108d2283fac9404223118c384ae9668c1d2ca"
+          "sha256": "64ab0820c781d67ab767e5bd0d560f483ca0cd5cd4d3c347843c412187ec75e8"
         },
         "256": {
           "path": "badges/comeback-club-256.png",
-          "sha256": "356715161f09f35b121d00313c5dada6c68034d19250a8749fa2639092396ed3"
+          "sha256": "730abae23d2a190b23a83efcf602df4038a8551812ccd1aa087ca9c752be1cd2"
         },
         "512": {
           "path": "badges/comeback-club-512.png",
-          "sha256": "7f4177fab2ef642e9c544aa008eb2f9790d15b9af6325cf4b9990b16a4d5229e"
+          "sha256": "04359c2603a998efb3fd77c6158c39d6584137fb22905081a74bdee4bb1a9dd2"
         }
       }
     },
@@ -1519,23 +1519,23 @@
       "family": "matches",
       "level": "pro",
       "scene": "mars",
-      "drawing": "bbc050924677b35305d0271083b6461f74d6856efb9ae72d2d3948f7cd68cfa6",
+      "drawing": "34d4db00768ccea378ccdc2ab4080b170f199597eae5d7ca0206cb751aee4b36",
       "files": {
         "64": {
           "path": "badges/comeback-pro-64.png",
-          "sha256": "8931ea615f4f540d40ca5fa329920badb320913ea704ead7db0c864896bba896"
+          "sha256": "98de3ceb3bc55e0e822f6362c4f9af506d1441780445269648ce60470e3942a2"
         },
         "128": {
           "path": "badges/comeback-pro-128.png",
-          "sha256": "0159ed30cbf704ef31ba8959a50d4a54d07c342d01bcf311ac338723371d1f76"
+          "sha256": "95a583778fcd32f9eb0c52bddd7a817ef37a3406d136c450c520df01207bc0cd"
         },
         "256": {
           "path": "badges/comeback-pro-256.png",
-          "sha256": "aceb89eb823c2cb340e0e3ff274a2021485c7b5da9d76f0fca720e944f41e008"
+          "sha256": "acd2d8b8caedc3bb1083f09f14900321037dac4b0a0a8c710a95afe10aa2fffd"
         },
         "512": {
           "path": "badges/comeback-pro-512.png",
-          "sha256": "b6eaa0bcee5be1c41c576186b6d2f66bd8119f8779ca19e4b837e17126a4590b"
+          "sha256": "b8170153e1329412575e8d9f58bd8ab82cffb7cbf8298cbc3c62fb734476d7fe"
         }
       }
     },
@@ -1545,23 +1545,23 @@
       "family": "matches",
       "level": "beginner",
       "scene": "day",
-      "drawing": "45897c5d3498852f7fa8dfe5783c7bcc374a69fc0af7876e6271984c1d8901fc",
+      "drawing": "14983791b8268ac6fa9dd155cd01faf21cd409b972cb4c54246ad9377b612d03",
       "files": {
         "64": {
           "path": "badges/winStreak-beginner-64.png",
-          "sha256": "4b6929a610dca7f95a52db4a02e907ce34e754a6a6d7ee2b5683b0630c7a3c86"
+          "sha256": "cd99c33a302f31bb2b994584fa97fa92b3f6ef105d4ea7d4ba58e1fa60f5f610"
         },
         "128": {
           "path": "badges/winStreak-beginner-128.png",
-          "sha256": "38e12fa887760a390476ca5e30abcf9371540fb957ef8392c9df1a1b1c78a617"
+          "sha256": "efcb15505a4e36c98a474547f930e46e8f9e80bc31629f0a686bf2f765a58df5"
         },
         "256": {
           "path": "badges/winStreak-beginner-256.png",
-          "sha256": "aaeb3113921b78937646ce6d503771e077a7b8cdded827a12dc9c0f5305e840b"
+          "sha256": "529f8f36e82cc383e6a13c8d5c4bc5239672ebcbb502cf90300a606dbc5fa769"
         },
         "512": {
           "path": "badges/winStreak-beginner-512.png",
-          "sha256": "31f734b62fefdfe80604346c3575881c4fc636991377016268568e15d4686bdb"
+          "sha256": "15b651a017b1ea160b639a4fc7d06f7fc4eb47fbfcf3d42e6547b6573e53ed18"
         }
       }
     },
@@ -1571,23 +1571,23 @@
       "family": "matches",
       "level": "club",
       "scene": "tournament",
-      "drawing": "23789bdcfbd6034db05161788158cf95908174a20b18bddfa1c05658b820db55",
+      "drawing": "5ff84015dfba6aaaee962057a138177f20e8a1ece52a475e242bf0cba804d1a8",
       "files": {
         "64": {
           "path": "badges/winStreak-club-64.png",
-          "sha256": "8d3d41cdf44e949175468aa20794d704f3b6e3a395b289a97511e3e7cb5ed961"
+          "sha256": "cd996433cf81f3cc8def372db01bd9879773607ab6e50e1544b7770418c95e20"
         },
         "128": {
           "path": "badges/winStreak-club-128.png",
-          "sha256": "47e9c7c0df2082bd5f27d3b05f0c8b647fb294a1aa616288394f78bd52d73068"
+          "sha256": "e9ca4b77704f6d9a16fb8bcf08aa8c7c5346a75e59158095944d97befa0537bb"
         },
         "256": {
           "path": "badges/winStreak-club-256.png",
-          "sha256": "832c6892f01286da07f0b0e688ffc350c449ba09556b51a2a6f3c9dc96f0d961"
+          "sha256": "de3fbcdd7ccb80b9fea40816c6119602af37d0a47b28947aebde3bad2bed8e24"
         },
         "512": {
           "path": "badges/winStreak-club-512.png",
-          "sha256": "742c48417f7386be12f2ea0d91f63ecde4cce1808c9886e14ed42b1a1ddf2bf4"
+          "sha256": "afb73ff11e251b20639b7e62b04d54a43639c71870ca42423d07e00d0df75456"
         }
       }
     },
@@ -1597,23 +1597,23 @@
       "family": "matches",
       "level": "pro",
       "scene": "mars",
-      "drawing": "ced0f8c839658917f5135a717c13123d708ce40121ad7a03efcd582d53e631cd",
+      "drawing": "ea5510c079c61284c4bc556d5eb9b3cafff9c7f9512e13cac6f606ccb2efb182",
       "files": {
         "64": {
           "path": "badges/winStreak-pro-64.png",
-          "sha256": "548a37f0a4b04142391546ab64bb4da400bc6cb971b1b7061e519fe8bec86aa0"
+          "sha256": "bf609e8da3b850fa1fd2b9e655e596e636cd8aca178426250611e11419acdf9f"
         },
         "128": {
           "path": "badges/winStreak-pro-128.png",
-          "sha256": "5f42998276ac893e6c74f3d0fabf985d170f1f13c0a24f3e20d599f012b53915"
+          "sha256": "bb2cae3008e8a1a3e0676f23673553fe0bf829915ff45160fcd27a0375fb1858"
         },
         "256": {
           "path": "badges/winStreak-pro-256.png",
-          "sha256": "ee73367b6dd224645a84ab803e96f299df3f2dc15bcc34e241d2fddb824e64aa"
+          "sha256": "4a1908045c097c26a591f3ed3ce58d0ff0fa0d7424062aa5bb8618d4a23cdd25"
         },
         "512": {
           "path": "badges/winStreak-pro-512.png",
-          "sha256": "5229f4fee6c1fd812529d4dc46cfb54facd00ddbb2c2a1b48009bef30b00b0eb"
+          "sha256": "16d791d19d6649b3bb22859b4d7af82dd936969bc03426acfcba78eaa6c8083e"
         }
       }
     },
@@ -2403,23 +2403,23 @@
       "family": "together",
       "level": "beginner",
       "scene": "day",
-      "drawing": "5ed4fab6cbf56e99bc6b80a25475c9acc5fcf2ad5edc6d378a492b092b6e2ae3",
+      "drawing": "eb35524e83f8d3d3192341907bfb788c053bbf3e66cea61ff383b24d50909698",
       "files": {
         "64": {
           "path": "badges/pitchMaker-beginner-64.png",
-          "sha256": "3c73fa8bdfae4e5bccc7db97dfc1064bbe3117bdadff3568029454e7318fc564"
+          "sha256": "ffa408ec42c42cc6b0e6dfc5eb2a6c0cec90e1ac2e7bd275495148be5a962831"
         },
         "128": {
           "path": "badges/pitchMaker-beginner-128.png",
-          "sha256": "29848698f677ba44f702513206d1c7785bd7871787f7ae0f6114b27e99d7865b"
+          "sha256": "a6a06360bc86bea25df0fa0fcc121a0c8ef3bda004c7aadf7abdf8dde5fa51d2"
         },
         "256": {
           "path": "badges/pitchMaker-beginner-256.png",
-          "sha256": "b6839e40c2e919e01cdbac524fe7919053acd6c3e1aeba91a7d72de70fc05b68"
+          "sha256": "be3da9322cd60f914cb509c3968c944294169106e6e553cddd6451363291a0f2"
         },
         "512": {
           "path": "badges/pitchMaker-beginner-512.png",
-          "sha256": "f7533e6fb9a05ca3d838eefb97cbb55948819d362da17106a077463d9a8a3ee2"
+          "sha256": "6cea4ba8a659549e35d5731b6912c0799df02ddba39cdc2ecadde4da95ffd48c"
         }
       }
     },
@@ -2429,23 +2429,23 @@
       "family": "together",
       "level": "club",
       "scene": "tournament",
-      "drawing": "a04fe9a3477a59817a7bfb02e6423ec4a36adc66b7f021c8ffaef985fcd10dd6",
+      "drawing": "408af73bb3ba8413bb8b4bc2680aaa5e6b1b35f531445775e7fded510675b26c",
       "files": {
         "64": {
           "path": "badges/pitchMaker-club-64.png",
-          "sha256": "7c14804f0c7d956f5031b3b4f8b5d5a3d3e89121a2c16627ce80b0e6373f7330"
+          "sha256": "0950fd7b576d8720f5673f26a1ce8c38d1be8aec8eacba8ae8a5bc38164a5c44"
         },
         "128": {
           "path": "badges/pitchMaker-club-128.png",
-          "sha256": "5cf9032a7cae0a4f1ee1c91f8bd44b2a11d7dc67c0518bf3443c57a2ddb148b8"
+          "sha256": "8dcb7e90c918bd4acab06ec1d1d46909cc826952b8035331495b580fefa7e8c4"
         },
         "256": {
           "path": "badges/pitchMaker-club-256.png",
-          "sha256": "e1b123704a1155851eb85e39680ec5c3095b1ca7514744aa883dc41dcb4c3e9b"
+          "sha256": "28b8e0377ac394458cdd38dfb2568956406db2a0894edf23aa4713292006a61b"
         },
         "512": {
           "path": "badges/pitchMaker-club-512.png",
-          "sha256": "c175e31f8c05d1fdee545573aad3c9d2c8918a9fb0ebb1cf7be03ed24cd73843"
+          "sha256": "dfb179f501552ce05042afed1defe5623921bb76e16f4c0bffebedb249ce2643"
         }
       }
     },
@@ -2455,23 +2455,23 @@
       "family": "together",
       "level": "pro",
       "scene": "mars",
-      "drawing": "55587eab0e55536cca4d7e6f7c5c2779a3440efadfe3c4e051f408fe61ef9f79",
+      "drawing": "71943fdee3c548ee3ab0d494b810db5c6245ec9bb06266484cd893640c09c55d",
       "files": {
         "64": {
           "path": "badges/pitchMaker-pro-64.png",
-          "sha256": "4498641c7ba52b7f81327339ac0d47a2ddeca6d9450f8709514a879188cc25ef"
+          "sha256": "5122299d639618649e0d3c9b84d44ae09babd1ee21814d97c40eb27fd2ee9ce4"
         },
         "128": {
           "path": "badges/pitchMaker-pro-128.png",
-          "sha256": "b15c055e1526f42ef3b474a0bb2b90344354886266fd02a73235ecf4ae2ae5dd"
+          "sha256": "7babd3b8b39f5c67b4eed527c0edb943314f184b085fa6f10c8d00d5c04ca6b0"
         },
         "256": {
           "path": "badges/pitchMaker-pro-256.png",
-          "sha256": "276a97992e142dcfd1289ed6b7c54b4fd2b2e519112faca4225b469f246dd64c"
+          "sha256": "e1012d3303a67c45d908fd7f817540dce562912e68a3dcbb02980809223070c2"
         },
         "512": {
           "path": "badges/pitchMaker-pro-512.png",
-          "sha256": "5e753ac225eab54e58d427762c24a62310607dd71e2652b6d9523b8793549d96"
+          "sha256": "f78818c01967be6f0141ae282757f3fb4ab7a3a1ebdcb159fbf554d956f8b2dd"
         }
       }
     },
@@ -2559,23 +2559,23 @@
       "family": "special",
       "level": "one",
       "scene": "tournament",
-      "drawing": "7036977d92e3b09b20bbc86b60748c68eaeb27baac3c1788de5bed699f6889cf",
+      "drawing": "c605cad83dd94e2ebc7dfc5c9504eeac3c9bd600ae8ee4eaea2a3c0015448d3d",
       "files": {
         "64": {
           "path": "badges/usNationals-one-64.png",
-          "sha256": "a0bd477ed2c22720a928124db65f5559b17eb7946349db36194cd12325df1809"
+          "sha256": "4a501ff1b727eb2e1470f2d70c375285a25feef48d4f288588a26d04fec5c6cd"
         },
         "128": {
           "path": "badges/usNationals-one-128.png",
-          "sha256": "a0732f4d34c4b1fc5a424702440296f52ca852e77082a8c7694ffc85922ec9aa"
+          "sha256": "3d852822286e0eb13908de63c185723310c5367c9559721c6bfc47ea6c6eeda6"
         },
         "256": {
           "path": "badges/usNationals-one-256.png",
-          "sha256": "f118d7dfebe001166da807a4cae42eafdb2b1bd43442a8a6b378402c14b1d438"
+          "sha256": "09eebb58b9c49458721524bf02b52884c15a81bac5a958ec01ee07aa97f2600c"
         },
         "512": {
           "path": "badges/usNationals-one-512.png",
-          "sha256": "4328a17e4238835887cdd3e0d9c5f85f5a13c441b224ee4179a265c562e23a02"
+          "sha256": "641eadfec2b799a9d9ba0a100494ed77241237f5918ea51ce008e3f8a871c30d"
         }
       }
     },
@@ -2585,23 +2585,23 @@
       "family": "special",
       "level": "one",
       "scene": "night",
-      "drawing": "e390a63d25499fb4cbb794f21e9cffe56d1feb63870a12a519d2abda115c37c7",
+      "drawing": "8194f642dca0ce418fbc8aeb91cc5cbb12ba5dfde2525bf961097ea92a5bff6e",
       "files": {
         "64": {
           "path": "badges/firstHundred-one-64.png",
-          "sha256": "86bfdb6c0598672aca7f1e6c547885183b19539c34cbb639bd359253b8adfb36"
+          "sha256": "ce480751292d88d6eee8d68776d8b34db6cee16dd53aaadb2f4152dc3f8bdf84"
         },
         "128": {
           "path": "badges/firstHundred-one-128.png",
-          "sha256": "dfa96febac6d146b6f720de269e431123063f3e606b4bcba69da01d7dc708b71"
+          "sha256": "fe73684ff45e7664069b5c684ef55840564186680a7e3dadd964714b4d4a085a"
         },
         "256": {
           "path": "badges/firstHundred-one-256.png",
-          "sha256": "0aa5f0e85cce311cc210ba6f28c0498884cef024cac5c50dc69e76ead6b3edda"
+          "sha256": "e94152be8ab5bac0f7e3a6baceea6d4db6c9445c12cdd6f945948da1f207daa5"
         },
         "512": {
           "path": "badges/firstHundred-one-512.png",
-          "sha256": "48aa2ba6cd8410c55ff98bf71a1251513657dd9d1b02129825d86deb882dafca"
+          "sha256": "e8b24895b4b73faf1a06f15da8cbf5c6b6497c0a740bf41bbb8e01a88b194f9e"
         }
       }
     },
@@ -2611,23 +2611,23 @@
       "family": "special",
       "level": "one",
       "scene": "night",
-      "drawing": "8a9efaa6bed9bc69f1732c4411ec05cee76a72f3cbfbd03b91ac756382b5d660",
+      "drawing": "00699757de61483061c1d35b16f5aff27af9669a3160a02620a84bb8c0011db2",
       "files": {
         "64": {
           "path": "badges/firstMakers-one-64.png",
-          "sha256": "fd3160932e765240d3f27efbaabb590b3584f5ec070b0d2573326bf50c4ffe77"
+          "sha256": "4b2c0a7312742efa1aebc1c3f8f3e9458a8d1a59d3659a5f6e877674657f7aa7"
         },
         "128": {
           "path": "badges/firstMakers-one-128.png",
-          "sha256": "75b1e1ddb52a2c6013847f71dee4d0c7a44a9a32e0dfae224c3b286aa3a64dc2"
+          "sha256": "3fcd7dd64d00bd1ff9b701e1def9c5e7c5f0b2ee466056cd9bacf5d036ee895c"
         },
         "256": {
           "path": "badges/firstMakers-one-256.png",
-          "sha256": "4ff804102ccc4b29b22bde57a778029fd370eec42747fedcbeccb6187bc21404"
+          "sha256": "7bbfd0bd31a1623570be23133814bda97a8e6f479b7d24bc0599a82085546d53"
         },
         "512": {
           "path": "badges/firstMakers-one-512.png",
-          "sha256": "ca18e8bf7a6adfefd4d282f236fd4f3338fff319aee1f7b2acf2e7fb21b3749c"
+          "sha256": "d502cba85fe53b77de4c1596dc17a00caf30c5e1aea56160d142c6f5bd7c1fd4"
         }
       }
     },
