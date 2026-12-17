@@ -3910,6 +3910,15 @@ body.embed .replay-controls {
     right: calc(var(--safe-right) + 100px);
     transform: none;
   }
+  /* while the throw's steps show, their column stands under the header's left end
+     (layout.js barParts: three 30 px chips 6 px apart, 8 px under the header): the
+     line goes under it, where beside it it ran over THROW on a phone 390 px wide or
+     narrower. Once they hide, the verdict takes that place and the line goes back. */
+  #ui:has(> .look-steps:not([hidden])) > .adv {
+    top: calc(var(--below-rail) + 114px);
+    left: calc(var(--safe-left) + 12px);
+    right: auto;
+  }
   .howto-body {
     grid-template-columns: 1fr;
     justify-items: center;
