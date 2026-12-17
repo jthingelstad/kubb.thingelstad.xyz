@@ -35,15 +35,16 @@ test(
         assert.deepEqual(replay.recording(), e.recording());
       }
       function taps(plan, delay = 0) {
+        const { dial } = e.view();
         const stroke = beginDescent(0, "standard");
         const back = (plan.powerLo + plan.powerHi) / 2;
         const power = descentAt(back, stroke);
-        powerTap(stroke, power);
+        powerTap(stroke, power, dial);
         const release = power + (back + plan.release) / stroke.sweep;
         const shot = timedRelease(stroke, release + delay);
         assert.equal(shot.why, undefined);
         let frame;
-        const start = e.frame({ touch: timedSamples(shot) }, (done) => {
+        const start = e.frame({ touch: timedSamples(shot, dial) }, (done) => {
           assert.equal(frame, undefined);
           frame = done;
         });
@@ -71,6 +72,32 @@ test(
         assert.equal(recording.result.hit, "k1");
         assert.equal(recording.result.down, 5);
         e.call("reset");
+      }
+      // Keep a deliberate 15 mm offset through a change of stance and ARC.
+      // Compare the launch line with the marker before any wood can deflect it.
+      const { x, y } = e.aim().aim.marker;
+      for (const distance of [1.5, 1.8, 2]) {
+        for (const arc of [null, 45, 90, 165]) {
+          const offset = arc === null || arc === 90 ? 0.015 : -0.015;
+          e.setTarget(x + offset, y, false);
+          e.setStance(x, y - distance);
+          if (arc !== null) e.setArc(arc);
+          const { marker, plan } = e.aim().aim;
+          assert.equal(marker.x, x + offset);
+          assert.equal(plan.arcSet, arc !== null);
+          if (arc !== null) assert.equal(plan.release, arc);
+          const { action } = taps(plan);
+          assert.equal(action.stance.x, x);
+          assert.equal(action.stance.y, y - distance);
+          assert.equal(action.target.x, marker.x);
+          assert.equal(action.target.y, y);
+          assert.equal(action.launch.loft, plan.loft);
+          // Timed samples quantize the arm angles to fractions of a degree.
+          assert.ok(Math.abs(action.launch.speed - plan.speed) < 0.0001);
+          const dx = Math.tan(action.launch.swivel) * distance;
+          assert.ok(Math.abs(dx - offset) < 0.00001);
+          e.call("reset");
+        }
       }
       // Hold power at the mark. Sliding ARC through 90 must not add
       // half a turn. Release timing changes the line alone.
