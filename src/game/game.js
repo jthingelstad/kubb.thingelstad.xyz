@@ -3135,6 +3135,8 @@ export class Game {
     if (camera?.kind === "pitch")
       scene = { ...scene, tuftMin: pitchTune.tuftMin };
     this.nbDrawn = field ? { camera, field } : null;
+    if (this.engine?.geometry)
+      scene = { ...scene, geometry: this.engine.geometry };
     this.stage.draw(
       this.ctx,
       this.view,
@@ -3414,7 +3416,16 @@ export class Game {
           : Math.min(1, (this.lens.until - performance.now()) / 180);
       if (!marker || covered || watching || this.timedSwing || alpha <= 0)
         this.lens = null;
-      else drawAimLens(this.ctx, this.lens, aim, this.items, alpha, v.set);
+      else
+        drawAimLens(
+          this.ctx,
+          this.lens,
+          aim,
+          this.items,
+          alpha,
+          v.set,
+          this.engine?.geometry,
+        );
     }
     // the Kid or advantage line's chip under the header: the verdict stands under it
     const adv = !wide && !!aim?.advText;

@@ -155,6 +155,9 @@ export class Engine {
     // togoBlind, reasons, snapshotEngine); [] for an older engine. Feature-detect with
     // engine.has(name), never by comparing versions (the engine's docs/CLIENTS.md "1.5").
     engine.features = Array.isArray(v.features) ? [...v.features] : [];
+    // One model per engine instance. Replays can run a different minor.
+    if (engine.has("pieceGeometry"))
+      engine.geometry = engine.call("wood.geometry");
     return engine;
   }
 

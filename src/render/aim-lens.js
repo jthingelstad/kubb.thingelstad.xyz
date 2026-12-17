@@ -32,7 +32,7 @@ export function blockerPoint(cam, marker, radius) {
   return [p[0] * scale, p[1] * scale];
 }
 
-export function drawAimLens(ctx, lens, aim, items, alpha, set) {
+export function drawAimLens(ctx, lens, aim, items, alpha, set, geometry) {
   const { x, y, r, axes } = lens,
     m = aim.marker,
     cam = lensCamera(lens, m);
@@ -79,7 +79,7 @@ export function drawAimLens(ctx, lens, aim, items, alpha, set) {
     grid(point(q, -0.3), point(q, 0.3));
     grid(point(-0.3, q), point(0.3, q));
   }
-  drawLensWood(ctx, cam, r, items, set);
+  drawLensWood(ctx, cam, r, items, set, geometry);
   if (aim.thrower) {
     // Direction on the ground plane through the optical centre. The
     // thrower's feet can be behind this close camera.

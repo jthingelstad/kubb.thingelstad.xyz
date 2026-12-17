@@ -242,12 +242,16 @@ function polyPath(ctx, flat) {
 
 // Everything about a piece that its pose and kind decide: half extents,
 // the rotation, the eight world corners, its shadow outline on the ground.
-export function solid(item, cam, k = 1) {
+export function solid(item, cam, k = 1, profile) {
   let [hx, hy, hz] =
     item.kind === "board" || item.kind === "rock" || item.kind === "campfire"
       ? [item.hx, item.hy, item.hz]
       : SIZES[item.kind] || SIZES.kubb;
-  if (item.kind === "stake" && cam) {
+  if (profile) {
+    hx = hy = profile.r ?? profile.w / 2;
+    hz = (profile.h ?? profile.length) / 2;
+  }
+  if (!profile && item.kind === "stake" && cam) {
     // never thinner than stakeMinPx screen px at its distance (k: screen px per frame px)
     const d = depthOf(cam, item.x, item.y, item.z);
     if (d > NEAR) {
@@ -271,8 +275,21 @@ export function solid(item, cam, k = 1) {
         sy * hy * ay[j] +
         sz * hz * az[j];
   }
+  // The box is just a paint and sorting frame. Use the engine's mesh
+  // vertices for the projected boundary in both cameras and the shadow.
+  let outline;
+  if (profile) {
+    outline = new Float64Array(3 * profile.outline.length);
+    for (const [i, [x, y, z]] of profile.outline.entries()) {
+      outline[3 * i] = item.x + x * ax[0] + y * ay[0] + z * az[0];
+      outline[3 * i + 1] = item.y + x * ax[1] + y * ay[1] + z * az[1];
+      outline[3 * i + 2] = item.z + x * ax[2] + y * ay[2] + z * az[2];
+    }
+  }
   return {
     item,
+    profile,
+    outline,
     h: [hx, hy, hz],
     axes: [ax, ay, az],
     c: [item.x, item.y, item.z],
@@ -281,17 +298,18 @@ export function solid(item, cam, k = 1) {
 }
 
 function shadowOutline(s, lt = DAYLIGHT, terrain = null) {
+  const v = s.outline ?? s.W;
   const pts = [];
-  for (let k = 0; k < 8; k++) {
-    let z = s.W[3 * k + 2];
+  for (let k = 0; k < v.length / 3; k++) {
+    let z = v[3 * k + 2];
     if (terrain) {
-      const x = s.W[3 * k],
-        y = s.W[3 * k + 1];
+      const x = v[3 * k],
+        y = v[3 * k + 1];
       const drop = Math.max(0, z - terrain.height(x, y));
       z -= terrain.height(x + lt.shadowX * drop, y + lt.shadowY * drop);
     }
     if (!(z > 0)) z = 0;
-    pts.push(s.W[3 * k] + lt.shadowX * z, s.W[3 * k + 1] + lt.shadowY * z);
+    pts.push(v[3 * k] + lt.shadowX * z, v[3 * k + 1] + lt.shadowY * z);
   }
   const h = hull(pts);
   return { xs: h.map((i) => pts[2 * i]), ys: h.map((i) => pts[2 * i + 1]) };
@@ -1434,7 +1452,8 @@ function drawKing(ctx, cam, kx, s, P, set, paint = DAY_PAINT, lt = DAYLIGHT) {
     ring: tune.kingRing,
     collar: tune.kingCollar,
     collarTop: tune.kingCollarTop,
-    floor: 1 - tune.kingCrown,
+    floor:
+      1 - (s.profile ? s.profile.crownDepth / s.profile.h : tune.kingCrown),
   };
   const R = {};
   for (const key in U) {
@@ -1643,8 +1662,8 @@ function drawBaton(ctx, cam, kx, s, paint = DAY_PAINT) {
     INK = paint.ink;
   const it = s.item;
   const a = s.axes[2];
-  const hl = 0.15,
-    r = 0.022;
+  const hl = s.h[2],
+    r = s.h[0];
   const E1 = [it.x - a[0] * hl, it.y - a[1] * hl, it.z - a[2] * hl];
   const E2 = [it.x + a[0] * hl, it.y + a[1] * hl, it.z + a[2] * hl];
   const p1 = project(cam, ...E1),
@@ -1814,6 +1833,8 @@ function mirror(s) {
   return {
     item: { ...s.item, z: -s.item.z, mirrored: true },
     h: s.h,
+    profile: s.profile,
+    outline: s.outline?.map((v, i) => (i % 3 === 2 ? -v : v)),
     axes: s.axes.map(flip),
     c: [s.c[0], s.c[1], -s.c[2]],
     W,
@@ -1897,7 +1918,7 @@ function drawSpin(cam, s, drawPiece) {
       g.y = f.y + (it.y - f.y) * t;
       g.z = f.z + (it.z - f.z) * t;
     }
-    const gs = solid(g, cam);
+    const gs = solid(g, cam, 1, s.profile);
     const P = projectSolid(cam, gs);
     if (!P) continue;
     drawPiece(gs, P);
@@ -1944,11 +1965,16 @@ export function drawWorld(ctx, view, camera, scene) {
   const solids = all.map((it) => {
     // Engine-supplied stakes and fallback stakes both carry their height above the local ground.
     if (terrain && (it.kind === "stake" || it.groundRelative))
-      return solid({ ...it, z: it.z + terrain.height(it.x, it.y) }, cam, k);
+      return solid(
+        { ...it, z: it.z + terrain.height(it.x, it.y) },
+        cam,
+        k,
+        scene.geometry?.[it.kind],
+      );
     // The two opposite views see opposite faces of the same cleaved rock.
     if (terrain?.turn && it.kind === "rock")
       return solid({ ...it, qw: 0, qz: 1 }, cam, k);
-    return solid(it, cam, k);
+    return solid(it, cam, k, scene.geometry?.[it.kind]);
   });
 
   if (fire) solids.push(solid(fire, cam));
@@ -1976,13 +2002,13 @@ export function drawWorld(ctx, view, camera, scene) {
 
 // The magnifier uses the same wood, occlusion and shadows as the pitch.
 // Limit the close camera to nearby pieces, including fallen wood and posts.
-export function drawLensWood(ctx, cam, r, items, set) {
+export function drawLensWood(ctx, cam, r, items, set, geometry) {
   const pieces = items.some((p) => p.kind === "stake")
     ? items
     : items.concat(DEFAULT_STAKES);
   const solids = pieces
     .filter((p) => Math.hypot(p.x - cam.lx, p.y - cam.ly) < 0.5)
-    .map((p) => solid(p));
+    .map((p) => solid(p, undefined, 1, geometry?.[p.kind]));
   drawSolids(ctx, cam, 1, { left: -r, right: r, top: -r, bottom: r }, solids, {
     set: setOf(set),
     lt: { ...DAYLIGHT, shadowX: 0.18, shadowY: -0.1, shadowFill: "#214738" },
@@ -2050,12 +2076,39 @@ function drawSolids(
     lk?.baton || ((c, cm, kk, s) => drawBaton(c, cm, kk, s, paint));
   const drawPiece = (s, P) => {
     const kind = s.item.kind;
+    let boundary;
+    if (s.outline) {
+      const points = [];
+      for (let i = 0; i < s.outline.length; i += 3) {
+        const q = project(
+          cam,
+          s.outline[i],
+          s.outline[i + 1],
+          s.outline[i + 2],
+        );
+        if (!q) return;
+        points.push(q[0], q[1]);
+      }
+      ctx.save();
+      boundary = points;
+      boxOutline(ctx, points);
+      ctx.clip();
+    }
     if (kind === "campfire") drawCampfire(ctx, cam, s.item);
     else if (kind === "rock" || kind === "board")
       drawObstacle(ctx, cam, s, P, k);
     else if (kind === "baton") drawBat(ctx, cam, k, s);
     else if (kind === "king") drawKing(ctx, cam, k, s, P, set, paint, lt);
     else drawBox(ctx, cam, k, s, P, kind === "kubb" ? set : null, paint, lt);
+    if (boundary) {
+      ctx.restore();
+      if (kind === "kubb" || kind === "stake") {
+        boxOutline(ctx, boundary);
+        ctx.strokeStyle = paint.litOf?.(s.item)?.ink ?? paint.ink;
+        ctx.lineWidth = sizes(s, cam, k).ow;
+        ctx.stroke();
+      }
+    }
   };
   // a glossy floor (the Techno grid) mirrors what stands on it, faintly
   if (reflect > 0) drawReflections(ctx, cam, k, B, shown, drawPiece, reflect);
