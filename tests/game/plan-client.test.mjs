@@ -841,3 +841,40 @@ browserTest(
     }
   },
 );
+
+// The advantage line's chip on an upright phone (public/game.css): beside the throw's
+// steps it ran over THROW at 390 px wide; it stands under their column while they show.
+browserTest(
+  "an upright phone keeps the advantage line clear of the throw's steps",
+  async () => {
+    const page = await advantagePage("portrait");
+    try {
+      await page.waitForFunction(() => {
+        const shown = (s) => {
+          const e = document.querySelector(s);
+          return !!e && !e.hidden && e.getClientRects().length > 0;
+        };
+        return shown(".adv") && shown("[data-test=look-steps]");
+      });
+      const boxes = await page.evaluate(() =>
+        [".adv", "[data-test=look-steps]", "[data-test=map-proxy]"].map((s) => {
+          const b = document.querySelector(s).getBoundingClientRect();
+          return { s, x0: b.left, y0: b.top, x1: b.right, y1: b.bottom };
+        }),
+      );
+      const [adv, ...others] = boxes;
+      assert.match(
+        await page.locator(".adv").textContent(),
+        /^ADVANTAGE LINE /,
+      );
+      for (const o of others) {
+        const meets =
+          adv.x0 < o.x1 && o.x0 < adv.x1 && adv.y0 < o.y1 && o.y0 < adv.y1;
+        assert.equal(meets, false, `the line meets ${o.s}`);
+      }
+      assert.deepEqual(page.errors, []);
+    } finally {
+      await page.context().close();
+    }
+  },
+);
