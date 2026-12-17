@@ -4,7 +4,9 @@
 // is in client.test.mjs.
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { captionOf } from "../../src/game/plan-sliders.js";
 import {
+  Hud,
   verdictChips,
   verdictSpeech,
   verdictIconSvg,
@@ -15,6 +17,28 @@ import {
   pipsFor,
   STEPS,
 } from "../../src/game/hud.js";
+
+test("TILT hides the leaning baton only while the throw stays level", () => {
+  const hud = {
+    cache: new Map(),
+    caption: { dataset: {} },
+    capText: {},
+    capBaton: {},
+    capWood: { style: {} },
+    tray: {},
+  };
+  for (const plan of [
+    { tilt: 10 },
+    { tilt: 10, flatBaton: true },
+    { tilt: 10, flatBaton: false },
+  ]) {
+    Hud.prototype.showCaption.call(hud, captionOf("side", false, plan), plan);
+    assert.equal(hud.capBaton.hidden, plan.flatBaton === true);
+    if (plan.flatBaton)
+      assert.equal(hud.capText.textContent, "Baton stays level.");
+    else assert.equal(hud.capWood.style.transform, "rotate(10deg)");
+  }
+});
 
 const on = {
   power: "ON",

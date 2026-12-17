@@ -262,3 +262,13 @@ test("0.16 ARC: a release under the knee is a DRIVE, said so on the plate and to
   assert.equal(captionOf("arc", false, lob, c).text, CAPTIONS.arc);
   assert.equal(captionOf("arc", true, down, c).text, CAPTIONS.kubbArc);
 });
+
+test("only a drive that may rotate drops the no-flip promise", () => {
+  const arc = ARC16(0.3);
+  const plan = { release: 6 };
+  const drive = (p) => captionOf("arc", false, p, arc).text;
+  assert.equal(drive(plan), "Low and hard, no flip.");
+  assert.equal(drive({ ...plan, flatBaton: true }), drive(plan));
+  assert.equal(drive({ ...plan, flatBaton: false }), "Low and hard.");
+  assert.equal(drive({ release: 90, flatBaton: false }), CAPTIONS.arc);
+});

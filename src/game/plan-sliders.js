@@ -90,8 +90,8 @@ export function controlOf(controls, what, kubb) {
 // (the engine's docs/notes/throw.md "The drive"): `arc.min` is the throw's floor,
 // which moves with the circle and the stance (0 at a kubb a metre away, about 12 at
 // 4 m, the knee from about 5 m), and `arc.knee` (15, half past 5) is where the drive
-// begins. Under the knee the planned loft falls on a steeper line and the baton does
-// not turn end over end. A thrown kubb has no drive: its range starts at the knee.
+// begins. Newer plans say separately whether the baton stays level.
+// A thrown kubb has no drive: its range starts at the knee.
 export const drive = {
   // of the track the part under the knee takes when the floor is 0; less as the floor
   // rises toward the knee, none once it is there. A linear track would give the whole
@@ -244,8 +244,10 @@ export function sideValueText(plan, kubb, c = null) {
 export const CAPTIONS = {
   arc: "Higher drops steeper. Lower drives harder.",
   drive: "Low and hard, no flip.",
+  rotatingDrive: "Low and hard.",
   kubbArc: "Higher drops steeper. Lower skids in.",
   tilt: "Tilt leans the baton to steer it through a group.",
+  flat: "Baton stays level.",
   spin: "Spin keeps a drilled kubb steady in the air.",
 };
 
@@ -254,13 +256,20 @@ export const CAPTIONS = {
 export function captionOf(what, kubb, plan = null, c = null) {
   if (what === "arc") {
     if (kubb) return { key: "arc", text: CAPTIONS.kubbArc };
-    if (isDrive(plan, c)) return { key: "drive", text: CAPTIONS.drive };
+    if (isDrive(plan, c))
+      return {
+        key: "drive",
+        text:
+          plan.flatBaton === false ? CAPTIONS.rotatingDrive : CAPTIONS.drive,
+      };
     return { key: "arc", text: CAPTIONS.arc };
   }
-  if (what === "side")
-    return kubb
-      ? { key: "spin", text: CAPTIONS.spin }
-      : { key: "tilt", text: CAPTIONS.tilt };
+  if (what === "side") {
+    if (kubb) return { key: "spin", text: CAPTIONS.spin };
+    // Only the "tilt" caption draws a leaning baton.
+    if (plan?.flatBaton === true) return { key: "flat", text: CAPTIONS.flat };
+    return { key: "tilt", text: CAPTIONS.tilt };
+  }
   return null;
 }
 
