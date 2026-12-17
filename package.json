@@ -19,6 +19,7 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "preview": "node tools/preview.mjs",
+    "candidate": "node tools/engine-preview.mjs ../engine-geometry/build/development --play",
     "dev": "node tools/dev.mjs",
     "images": "node tools/render-images.mjs",
     "art": "node tools/render-art.mjs",
