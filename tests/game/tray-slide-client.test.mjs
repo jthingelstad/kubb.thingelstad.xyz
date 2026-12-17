@@ -269,6 +269,65 @@ browserTest(
   },
 );
 
+// Two separate slides pick up the last value from the engine. A rounded
+// starting fraction used to leave a small spin after equal and opposite moves.
+for (const [kind, width] of [
+  ["portrait", 162],
+  ["desktop", 202],
+]) {
+  browserTest(
+    `paired SPIN slides return to exact neutral: ${kind}`,
+    async () => {
+      const page = await open(env, "/practice/?nohowto=1", kind);
+      try {
+        await waitPhase(page, "aim", 10000);
+        await page.locator("[data-test=drill]").click();
+        await page.waitForFunction(
+          () => window.__kubb.game.out?.aim?.projectile === "kubb",
+        );
+        for (const dx of [1, -1, 2, -9, 6, 15]) {
+          // Move past the eight-pixel slop, then back on a new press.
+          const travel = dx + Math.sign(dx) * 8;
+          const out = await slide(page, "side", [[travel, 0]]);
+          assert.equal(await span(page, "side"), width);
+          await out();
+          assert.ok(
+            Math.abs((await state(page)).plan.spin - (dx * 6) / width) < 1e-9,
+          );
+          const back = await slide(page, "side", [[-travel, 0]]);
+          await back();
+          assert.equal((await state(page)).plan.spin, 0);
+          assert.equal(
+            await page
+              .locator("[data-test=side-plate]")
+              .getAttribute("aria-label"),
+            "Spin, none",
+          );
+        }
+        // Even the longest value on a narrow phone clears the slide arrows.
+        await page.evaluate(() =>
+          window.__kubb.game.setControl("side", true, 0.001),
+        );
+        await nextFrame(page);
+        const room = await page
+          .locator("[data-test=side-plate]")
+          .evaluate(async (el) => {
+            await document.fonts.ready;
+            const plate = el.getBoundingClientRect();
+            const value = el
+              .querySelector(".plate-value")
+              .getBoundingClientRect();
+            return Math.min(value.left - plate.left, plate.right - value.right);
+          });
+        assert.ok(room > 5, `clearance ${room}px`);
+        assert.deepEqual(page.errors, []);
+      } finally {
+        await page.context().close();
+      }
+    },
+  );
+}
+
 // A tap on the controls' own ground (the bar under a tall pitch, the rail beside a
 // wide one) that misses THROW, ARC and TILT never moves the aim (web 3.1.18): a near
 // miss of THROW used to put the circle somewhere new. A tap on the pitch still aims.

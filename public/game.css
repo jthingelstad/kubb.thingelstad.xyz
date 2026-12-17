@@ -865,6 +865,10 @@ html.look-on #ui:has(> .tray:not([hidden])) > .emote-bar {
   font-size: 19px;
   line-height: 1;
 }
+/* Keep the direction in <0.01R clear of the arrows on a phone. */
+.plate-side:not([data-open]) .plate-value.compact {
+  font-size: 16px;
+}
 /* ARC and TILT (SPIN) slide as well as open (tray.js bindSlide): the press is the
    tray's, never the page's, and two small arrows on the closed plate's edges say
    which way it slides (up and down for ARC, across for TILT and SPIN) */

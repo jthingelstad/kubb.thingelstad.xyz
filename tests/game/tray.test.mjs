@@ -4,6 +4,7 @@
 // plan-client.test.mjs's.
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { fractionOf, valueAt } from "../../src/game/plan-sliders.js";
 import {
   PLATES,
   SLIDES,
@@ -69,6 +70,18 @@ test("each plate's band and its spoken name", () => {
   );
 });
 
+test("tiny spins keep their direction on the plate and in its spoken name", () => {
+  const a = aim({ projectile: "kubb" });
+  a.controls.spin.value = -0.001;
+  assert.deepEqual(plateWords("side", a), {
+    head: "SPIN <0.01L",
+    label: "Spin, less than 0.01 left",
+  });
+  assert.match(platePicture("side", a), /<path d="M48 6/);
+  a.controls.spin.value = 0.001;
+  assert.match(platePicture("side", a), /<path d="M22 6/);
+});
+
 test("each plate's picture follows its value", () => {
   // the planned arc rises with the loft
   const low = platePicture("arc", aim({ plan: { loft: 10 } }));
@@ -84,7 +97,7 @@ test("each plate's picture follows its value", () => {
   // a kubb's spin: an arrow the way it spins, none at 0
   const spun = platePicture(
     "side",
-    aim({ projectile: "kubb", plan: { spin: 2 } }),
+    aim({ projectile: "kubb", plan: { spin: 2 }, controls: null }),
   );
   assert.match(spun, /<path d="M22 6/);
   assert.doesNotMatch(
@@ -123,4 +136,16 @@ test("the knob moves as far as the finger, from where it was", () => {
   assert.equal(slideTo(0.9, 100, 200), 1, "held to the track's end");
   assert.equal(slideTo(0.1, -100, 200), 0);
   assert.ok(Number.isFinite(slideTo(0.5, 10, 0)), "a hidden track");
+});
+
+test("opposite SPIN slides cancel through the control scale at every pixel", () => {
+  const c = aim().controls.spin;
+  for (const width of [162, 202]) {
+    for (let dx = -width / 2; dx <= width / 2; dx++) {
+      const spin = valueAt(c, slideTo(0.5, dx, width));
+      const back = slideTo(fractionOf(c, spin), -dx, width);
+      assert.equal(valueAt(c, back), 0, `${dx} px on ${width}`);
+    }
+  }
+  assert.notEqual(slideTo(0.5, Number.EPSILON * 2, 1), 0.5);
 });

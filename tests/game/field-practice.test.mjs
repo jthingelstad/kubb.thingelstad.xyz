@@ -4,7 +4,12 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { test } from "node:test";
 import { Engine } from "../../src/engine/index.js";
-import { controlOf, fractionOf, valueAt } from "../../src/game/plan-sliders.js";
+import {
+  controlOf,
+  fractionOf,
+  sideLabel,
+  valueAt,
+} from "../../src/game/plan-sliders.js";
 import {
   beginDescent,
   descentAt,
@@ -26,6 +31,7 @@ test(
       // Same slider positions as Apple's TimedThrowTests.developmentDrillSpin.
       for (const [position, rate] of [
         [0, 0],
+        [0.001, 0.025],
         [0.125, 3.125],
         [0.25, 6.25],
         [0.5, 12.5],
@@ -44,6 +50,12 @@ test(
           e.setSpin(valueAt(c, fractionOf(c, taps)));
           const { dial, aim: adjusted } = e.view();
           assert.ok(Math.abs(adjusted.controls.spin.value - taps) < 1e-9);
+          if (position === 0.001) {
+            assert.equal(
+              sideLabel(adjusted.plan, true, adjusted.controls.spin),
+              sign < 0 ? "SPIN <0.01L" : "SPIN <0.01R",
+            );
+          }
           const stroke = beginDescent(0, "standard");
           const power = descentAt((dial.powerLo + dial.powerHi) / 2, stroke);
           powerTap(stroke, power, dial);
