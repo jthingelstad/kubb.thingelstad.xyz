@@ -166,3 +166,16 @@ test("depthOrder agrees with frontOf for every overlapping pair of a real turn",
     assert.ok(pairs > 0, `${name}: some pieces overlap on screen`);
   }
 });
+
+test("piece geometry follows the instance and the pose without altering older replays", () => {
+  const p = { kind: "kubb", x: 1, y: 2, z: 3, qw: 0, qx: 1, qy: 0, qz: 0 };
+  const outline = [
+    [0.02, 0.01, 0.08],
+    [-0.02, 0.01, -0.08],
+  ];
+  const s = solid(p, null, 1, { w: 0.08, h: 0.16, outline });
+  assert.deepEqual(s.h, [0.04, 0.04, 0.08]);
+  assert.deepEqual([...s.outline], [1.02, 1.99, 2.92, 0.98, 1.99, 3.08]);
+  assert.deepEqual(solid(p).h, [0.035, 0.035, 0.075]);
+  assert.equal(solid(p).outline, undefined);
+});
