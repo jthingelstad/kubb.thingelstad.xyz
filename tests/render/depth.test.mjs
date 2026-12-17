@@ -187,6 +187,45 @@ test("piece geometry follows the instance and the pose without altering older re
   assert.equal(solid(p).outline, undefined);
 });
 
+test("the King's recessed crown is opaque across all four corners", () => {
+  const r = 100;
+  const king = { id: "king", kind: "king", x: 0, y: 4, z: 0.15, ...STAND };
+  const cam = lensCamera({ r, axes: { x: 1, y: 0 } }, king);
+  const outline = [-0.15, 0.15].flatMap((z) =>
+    [-0.045, 0.045].flatMap((x) => [-0.045, 0.045].map((y) => [x, y, z])),
+  );
+  const profile = {
+    w: 0.09,
+    h: 0.3,
+    crownDepth: 0.022,
+    crownProfile: [
+      [0, 0],
+      [0.25, 1],
+      [0.5, 0],
+      [0.75, 1],
+      [1, 0],
+    ],
+    outline,
+  };
+  for (const geometry of [undefined, { king: profile }]) {
+    const ctx = createCanvas(2 * r, 2 * r).getContext("2d");
+    ctx.translate(r, r);
+    drawLensWood(ctx, cam, r, [king], "classic", geometry);
+    // Look inside the walls where the grass would show through a missing floor.
+    for (const dx of [-0.02, 0.02]) {
+      for (const dy of [-0.02, 0.02]) {
+        const [x, y] = project(
+          cam,
+          dx,
+          king.y + dy,
+          profile.h - profile.crownDepth,
+        );
+        assert.equal(ctx.getImageData(r + x, r + y, 1, 1).data[3], 255);
+      }
+    }
+  }
+});
+
 test("ink stays inside the loaded profile and leaves a 6 mm gap visible", () => {
   const r = 75,
     scale = 3;
