@@ -334,11 +334,26 @@ test("Stage.observe marks the pieces spinning too fast, and draws their in-betwe
 });
 
 test("a fast inkast blurs inside the kubb at its current position", () => {
+  checkInkastBlur();
+});
+
+test("the loaded silhouette also contains the spin at a cut corner", () => {
+  // Exaggerate the corner cut so painting inside the old box leaves visible pixels.
+  const outline = [-0.08, 0.08].flatMap((z) => [
+    [-0.04, 0, z],
+    [0, 0.04, z],
+    [0.04, 0, z],
+    [0, -0.04, z],
+  ]);
+  checkInkastBlur({ kubb: { w: 0.08, h: 0.16, outline } });
+});
+
+function checkInkastBlur(geometry) {
   const piece = { ...KUBB("a1", 0, 5), z: 1.25, ...turnZ(66) };
   function pixels(items) {
     const canvas = createCanvas(VIEW.width, VIEW.height);
     const ctx = canvas.getContext("2d");
-    drawWorld(ctx, VIEW, CAM, { surface: "grass", items });
+    drawWorld(ctx, VIEW, CAM, { surface: "grass", items, geometry });
     return ctx.getImageData(0, 0, canvas.width, canvas.height).data;
   }
   const background = pixels([]);
@@ -358,7 +373,7 @@ test("a fast inkast blurs inside the kubb at its current position", () => {
   }
   assert.ok(inside > 10, "the rotating faces are visible");
   assert.equal(outside, 0, "the current silhouette contains the spin");
-});
+}
 
 // ---------- rings and puffs ----------
 
