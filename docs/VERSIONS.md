@@ -435,3 +435,12 @@ is the one left open across a deploy. When the deploy it finds changed the engin
 site plays (`enginesChanged` in `src/site/release.js`), the notice says "A new version is
 out: reload to keep playing with friends" with RELOAD (after the match on a pitch with one
 on).
+
+## Android
+
+The `android` block follows the same three version rules as the Apple platforms.
+All three values stay null until the Google Play listing is live. The release
+workflow takes the Play app signing certificate SHA-256 fingerprint from the
+`ANDROID_CERT_SHA256` repository variable and publishes the association for
+`com.throwingwood.app` on both hosts. Without the fingerprint the file is an
+empty list and links still open in the browser.

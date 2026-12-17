@@ -48,6 +48,11 @@
 // play"), so the first version that plays online with it is 3.2.0, which carries
 // engine 3.2: onlinePlay is 3.2.0, ahead of the store, and ONLINE_NOTE says so until
 // appStore reaches it.
+export const ANDROID = Object.freeze({
+  appStore: null,
+  onlinePlay: null,
+  supported: null,
+});
 export const IOS = Object.freeze({
   appStore: "2.0.0",
   onlinePlay: "3.2.0",
@@ -281,6 +286,7 @@ export function checkAnnouncement(text = ANNOUNCEMENT) {
 // Throws when anything set by hand above is not a file an app can trust.
 export function checkSettings(settings = {}) {
   const s = {
+    android: ANDROID,
     ios: IOS,
     tvos: TVOS,
     visionos: VISIONOS,
@@ -290,6 +296,7 @@ export function checkSettings(settings = {}) {
     announcement: ANNOUNCEMENT,
     ...settings,
   };
+  checkPlatform("ANDROID", s.android);
   checkIos(s.ios);
   checkPlatform("TVOS", s.tvos);
   checkPlatform("VISIONOS", s.visionos);
@@ -326,6 +333,7 @@ export function versionsFile(release, settings = {}) {
   const s = checkSettings(settings);
   return {
     schema: VERSIONS_SCHEMA,
+    android: platform(s.android),
     ios: platform(s.ios),
     tvos: platform(s.tvos),
     visionos: platform(s.visionos),

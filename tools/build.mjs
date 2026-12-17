@@ -151,6 +151,21 @@ export async function writeAssociation(root, team) {
   );
 }
 
+export function androidLinks(fingerprint) {
+  if (!fingerprint) return [];
+  if (!/^([A-F0-9]{2}:){31}[A-F0-9]{2}$/.test(fingerprint))
+    throw new Error("Invalid Android signing fingerprint");
+  return [
+    {
+      relation: ["delegate_permission/common.handle_all_urls"],
+      target: {
+        namespace: "android_app",
+        package_name: "com.throwingwood.app",
+        sha256_cert_fingerprints: [fingerprint],
+      },
+    },
+  ];
+}
 export async function buildSite({
   production = process.env.KUBB_PRODUCTION === "true",
   quiet = false,
@@ -172,6 +187,11 @@ export async function buildSite({
     "dist/assets/LICENSE-Peggy.txt",
   );
   await writeAssociation("dist", process.env.APPLE_TEAM_ID);
+  await fs.mkdir("dist/.well-known", { recursive: true });
+  await fs.writeFile(
+    "dist/.well-known/assetlinks.json",
+    JSON.stringify(androidLinks(process.env.ANDROID_CERT_SHA256)) + "\n",
+  );
 
   // The client. wasmoon's Node-only branches import Node modules it never
   // reaches in a browser; they stay external.

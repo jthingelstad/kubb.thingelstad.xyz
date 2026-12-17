@@ -47,6 +47,7 @@ test("the file has exactly the contract's fields", () => {
   const f = versionsFile(release);
   assert.deepEqual(Object.keys(f), [
     "schema",
+    "android",
     "ios",
     "tvos",
     "visionos",
@@ -60,7 +61,7 @@ test("the file has exactly the contract's fields", () => {
   // every field since the first file was added beside the old ones: builds from 1.2.0
   // read `schema` and `ios` alone, unchanged, so the schema stays 1
   assert.equal(f.schema, 1);
-  for (const p of ["ios", "tvos", "visionos"])
+  for (const p of ["ios", "tvos", "visionos", "android"])
     assert.deepEqual(Object.keys(f[p]), [
       "appStore",
       "onlinePlay",

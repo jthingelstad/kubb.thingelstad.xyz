@@ -38,7 +38,7 @@ const FILTER_NAMES = [
   "new",
 ];
 
-const FRONTS = ["web", "ios", "other", "unknown"];
+const FRONTS = ["web", "ios", "android", "other", "unknown"];
 const front = oneOf(FRONTS);
 
 // action -> { field: its check }. A check returns the value to log, or null to drop it.
@@ -174,7 +174,9 @@ export function productLine(action, fields = {}) {
 // The program that sent a request: "web", "ios", another tag ("other") or none.
 export function frontOf(client) {
   if (client === undefined || client === null) return "unknown";
-  return client === "web" || client === "ios" ? client : "other";
+  return client === "web" || client === "ios" || client === "android"
+    ? client
+    : "other";
 }
 
 // An engine version as its major.minor ("1.0.0" and "1.0" are both "1.0"), or null.

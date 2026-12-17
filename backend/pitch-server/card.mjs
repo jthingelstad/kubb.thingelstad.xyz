@@ -107,7 +107,7 @@ const tagOf = (t) => (typeof t === "string" && TAG.test(t) ? t : null);
 // for a call from a TestFlight app (backend/api/API.md "Chips", the beta bonus), else
 // left off. Never shown to the others on the pitch; only the `keep` push's `beta` says
 // it, to the api.
-export const CARD_CHANNELS = ["testflight"];
+export const CARD_CHANNELS = ["testflight", "play-beta"];
 const channelOf = (c) => (CARD_CHANNELS.includes(c) ? c : null);
 // A card's owned emotes (`e`), checked: base64url of at most CARD.emoteBytes bytes (""
 // owns none beyond the free ones), or null (left off the card).
