@@ -24,6 +24,7 @@ import { h } from "../ui/dom.js";
 import {
   arcLabel,
   arcValueText,
+  controlOf,
   sideLabel,
   sideValueText,
   leanOf,
@@ -47,6 +48,9 @@ export function slideAlong(key, dx, dy) {
 }
 export function slideTo(f0, along, span) {
   const f = f0 + along / Math.max(1, span || 0);
+  // A return slide adds a fraction to one read back through the engine's
+  // value scale. Cancel only floating-point roundoff at the midpoint.
+  if (Math.abs(f - 0.5) <= Number.EPSILON) return 0.5;
   return Math.max(0, Math.min(1, f));
 }
 
@@ -62,11 +66,10 @@ export function plateWords(key, aim = {}) {
     return { head: arcLabel(plan, c), label: arcValueText(plan, c) };
   }
   if (key === "side") {
-    const c = controls ? (kubb ? controls.spin : controls.tilt) : null;
-    const ok = c && Number.isFinite(c.min) && Number.isFinite(c.max);
+    const c = controlOf(controls, key, kubb);
     return {
-      head: sideLabel(plan, kubb, ok ? c : null),
-      label: sideValueText(plan, kubb, ok ? c : null).replace(" ", ", "),
+      head: sideLabel(plan, kubb, c),
+      label: sideValueText(plan, kubb, c).replace(" ", ", "),
     };
   }
   const t = aim.thrower || { x: 0, y: aim.lineY ?? 0 };
@@ -94,9 +97,9 @@ export function platePicture(key, aim = {}) {
     return `<path d="M6 28 Q35 ${(28 - 2 * lift).toFixed(1)} 64 28" fill="none" stroke="${ink}" stroke-width="3" stroke-dasharray="5 4" stroke-linecap="round"/>`;
   }
   if (key === "side" && aim.projectile === "kubb") {
-    const spin = plan.spin || 0;
+    const spin = controlOf(aim.controls, key, true)?.value ?? plan.spin ?? 0;
     const arrow =
-      Math.abs(spin) < 0.05
+      spin === 0
         ? ""
         : spin > 0
           ? `<path d="M22 6 A14 10 0 0 1 48 6" fill="none" stroke="${ink}" stroke-width="2.5"/><path d="M44 1 L50 7 L43 10" fill="none" stroke="${ink}" stroke-width="2.5"/>`
@@ -314,10 +317,15 @@ export class Tray {
         this.cache.set(`${key}:head`, w.head);
         // the band as two lines (the GTray board): the control's word over its value
         const [word, ...value] = w.head.split(" ");
+        const amount = value.join(" ");
         p.head.replaceChildren(
           h("span.plate-word", word),
           " ",
-          h("span.plate-value", value.join(" ")),
+          h(
+            "span.plate-value",
+            { class: amount.length > 5 ? "compact" : null },
+            amount,
+          ),
         );
       }
       if (this.cache.get(`${key}:label`) !== w.label) {

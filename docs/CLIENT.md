@@ -580,8 +580,10 @@ are two sliders now, and PLAN VIEW is SIDE VIEW.
 step, unit, scope }` for `arc`, `tilt` and `spin`), and the slider takes any value in it:
   `setArc`, `setTilt {deg}` and `setSpin {spin}`. Its marks are drawn from `tick` (a small
   one at every tick, a full one at every `step`), and the value is free between them. The
-  header reads whole degrees and a spin to a tenth (`TILT 7R`, `SPIN 1.3L`). An arrow key
-  moves a tick from where it is; PageUp and PageDown, R/F and Q/E move a step.
+  header reads whole degrees and a spin to a hundredth (`TILT 7R`, `SPIN 1.25L`).
+  Only neutral reads `SPIN 0`. Smaller nonzero settings read `SPIN <0.01L` or
+  `SPIN <0.01R`, spoken as “Spin less than 0.01 left” or “Spin less than 0.01 right”.
+  An arrow key moves one tick. PageUp and PageDown, R/F and Q/E move a step.
 - **On 0.8 and 0.7** (no longer carried since 2026-11-21; a match played or replayed on its own engine) there is no
   `aim.controls`: TILT and SPIN settle on the engine's steps, 5 degrees and 1, through
   `stepSide(target - current)`, the knob easing onto the nearest when let go, as before.

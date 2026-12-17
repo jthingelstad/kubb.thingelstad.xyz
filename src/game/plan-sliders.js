@@ -185,11 +185,13 @@ export function controlMarks(c, what) {
     });
   return out;
 }
-// A value as the header shows it: whole degrees, a spin to a tenth of a tap.
-function shown(v, kubb) {
-  const d = kubb ? 10 : 1;
-  const r = Math.round(Math.abs(v) * d) / d;
-  return r === 0 ? 0 : r;
+// A fractional spin still turns the kubb. Reserve 0 for neutral and
+// describe values below the smallest displayed unit in each direction.
+function shown(v, kubb, spoken = false) {
+  const a = Math.abs(v);
+  if (!kubb) return Math.round(a);
+  if (a > 0 && a < 0.01) return spoken ? "less than 0.01" : "<0.01";
+  return Math.round(a * 100) / 100;
 }
 
 // The header's words: ARC 32° from the plan's loft; TILT 10R, SPIN 2L,
@@ -217,14 +219,14 @@ const sideOf = (plan, kubb, c) =>
 export function sideLabel(plan, kubb, c = null) {
   const v = sideOf(plan, kubb, c);
   const word = kubb ? "SPIN" : "TILT";
-  const a = c ? shown(v, kubb) : Math.abs(Math.round(v));
+  const a = c || kubb ? shown(v, kubb) : Math.abs(Math.round(v));
   if (a === 0) return `${word} 0`;
   return `${word} ${a}${v < 0 ? "L" : "R"}`;
 }
 // For a screen reader: "Tilt 10 degrees right", "Spin 2 left", "Tilt none".
 export function sideValueText(plan, kubb, c = null) {
   const raw = sideOf(plan, kubb, c);
-  const a = c ? shown(raw, kubb) : Math.abs(Math.round(raw));
+  const a = c || kubb ? shown(raw, kubb, true) : Math.abs(Math.round(raw));
   const word = kubb ? "Spin" : "Tilt";
   if (a === 0) return `${word} none`;
   const dir = raw < 0 ? "left" : "right";
@@ -537,26 +539,27 @@ export class PlanSlider {
       },
     );
     const f = this.drag ? this.drag.f : fractionOf(c, c.value);
-    const d = !this.vertical && kubb ? 10 : 1;
-    const round = (v) => Math.round(v * d) / d;
+    const ariaNumber = (v) => (what === "spin" ? v : Math.round(v));
     this.set(
       "text",
       this.vertical ? arcLabel(plan, c) : sideLabel(plan, kubb, c),
       (t) => (this.head.textContent = t),
     );
     if (this.vertical) this.driveZone(c);
-    this.set("f", Math.round(f * 1000) / 1000, (v) =>
+    // The next relative slide starts at this fraction (at()). Rounding a
+    // spin here leaves the kubb turning after equal and opposite slides.
+    this.set("f", what === "spin" ? f : Math.round(f * 1000) / 1000, (v) =>
       this.el.style.setProperty("--f", String(v)),
     );
     const label = this.vertical ? "Arc" : kubb ? "Spin" : "Tilt";
     this.set("label", label, (v) => this.el.setAttribute("aria-label", v));
-    this.set("min", round(c.min), (v) =>
+    this.set("min", ariaNumber(c.min), (v) =>
       this.el.setAttribute("aria-valuemin", v),
     );
-    this.set("max", round(c.max), (v) =>
+    this.set("max", ariaNumber(c.max), (v) =>
       this.el.setAttribute("aria-valuemax", v),
     );
-    this.set("now", round(c.value ?? c.default ?? 0), (v) =>
+    this.set("now", ariaNumber(c.value ?? c.default ?? 0), (v) =>
       this.el.setAttribute("aria-valuenow", v),
     );
     this.set(

@@ -208,7 +208,7 @@ browserTest("the spin a kubb was thrown with is the next kubb's", async () => {
     assert.ok(Math.abs(next.plan - spin) < 1e-9, `${spin} -> ${next.plan}`);
     assert.ok(Math.abs(next.control - spin) < 1e-9);
     const s = await slider(page, "side");
-    assert.equal(s.head, `SPIN ${Math.round(spin * 10) / 10}R`);
+    assert.equal(s.head, `SPIN ${Math.round(spin * 100) / 100}R`);
     assert.ok(Math.abs(s.f - (spin + 3) / 6) < 1e-6, "the knob where it was");
     assert.deepEqual(page.errors, []);
   } finally {
@@ -228,6 +228,18 @@ browserTest("throwing KUBBS the slider is SPIN, to 3 either way", async () => {
     );
     await nextFrame(page);
     assert.equal((await slider(page, "side")).head, "SPIN 0");
+    await page.evaluate(() =>
+      window.__kubb.game.setControl("side", true, -0.001),
+    );
+    await nextFrame(page);
+    const low = await slider(page, "side");
+    assert.equal(low.head, "SPIN <0.01L");
+    assert.equal(low.now, -0.001);
+    assert.equal(low.text, "Spin less than 0.01 left");
+    assert.equal(
+      await page.locator("[data-test=side-plate]").getAttribute("aria-label"),
+      "Spin, less than 0.01 left",
+    );
     await dragSlider(page, "side", [0.5, 0.8, 1]);
     await nextFrame(page);
     assert.equal((await state(page)).plan.spin, 3);

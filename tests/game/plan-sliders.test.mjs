@@ -148,11 +148,11 @@ test("0.9 controls: any value on the track, between the ticks too", () => {
   assert.equal(sideLabel({}, false, { ...t, value: off }), "TILT 7R");
   assert.equal(
     sideLabel({}, true, { ...CONTROLS.spin, value: -1.27 }),
-    "SPIN 1.3L",
+    "SPIN 1.27L",
   );
   assert.equal(
     sideLabel({}, true, { ...CONTROLS.spin, value: 0.04 }),
-    "SPIN 0",
+    "SPIN 0.04R",
   );
   assert.equal(
     sideValueText({}, false, { ...t, value: -7.4 }),
@@ -160,8 +160,25 @@ test("0.9 controls: any value on the track, between the ticks too", () => {
   );
   assert.equal(
     sideValueText({}, true, { ...CONTROLS.spin, value: 2.25 }),
-    "Spin 2.3 right",
+    "Spin 2.25 right",
   );
+});
+
+test("SPIN shows zero only at neutral, including its screen reader value", () => {
+  for (const [value, label, spoken] of [
+    [0, "0", "none"],
+    [-0, "0", "none"],
+    [0.0001, "<0.01R", "less than 0.01 right"],
+    [-0.0099, "<0.01L", "less than 0.01 left"],
+    [0.01, "0.01R", "0.01 right"],
+    [-0.04, "0.04L", "0.04 left"],
+    [0.125, "0.13R", "0.13 right"],
+    [-1.27, "1.27L", "1.27 left"],
+  ]) {
+    const c = { ...CONTROLS.spin, value };
+    assert.equal(sideLabel({}, true, c), `SPIN ${label}`);
+    assert.equal(sideValueText({}, true, c), `Spin ${spoken}`);
+  }
 });
 
 test("0.9 controls: a mark at every tick, full ones at the steps, the middle long", () => {
