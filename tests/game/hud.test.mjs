@@ -16,6 +16,7 @@ import {
   hintFor,
   pipsFor,
   STEPS,
+  restWords,
 } from "../../src/game/hud.js";
 
 test("TILT hides the leaning baton only while the throw stays level", () => {
@@ -235,4 +236,15 @@ test("ARC throws report timing while older replays keep their arc verdict", () =
     assert.deepEqual(verdictChips({ release: text }), [
       { text, off: true, icon: "clock" },
     ]);
+});
+
+test("where a throw came to rest keeps each number with its unit", () => {
+  assert.equal(
+    restWords("Grand Ginkgo 1.06 m · Computer 1.33 m"),
+    "Grand Ginkgo 1.06\u00a0m · Computer 1.33\u00a0m",
+  );
+  assert.equal(restWords("50 CM AWAY"), "50\u00a0CM AWAY");
+  assert.equal(restWords("1.2 M AWAY"), "1.2\u00a0M AWAY");
+  assert.equal(restWords("Team 2 Maple"), "Team 2 Maple");
+  assert.equal(restWords(null), "");
 });
