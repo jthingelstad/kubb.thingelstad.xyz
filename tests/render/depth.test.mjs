@@ -4,7 +4,14 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
-import { solid, frontOf, depthOrder } from "../../src/render/world.js";
+import { createCanvas } from "@napi-rs/canvas";
+import {
+  solid,
+  frontOf,
+  depthOrder,
+  drawLensWood,
+} from "../../src/render/world.js";
+import { lensCamera } from "../../src/render/aim-lens.js";
 import { project } from "../../src/render/camera.js";
 
 // A camera in the core's table shape looking from (px, py, pz) at (tx, ty, tz).
@@ -178,4 +185,34 @@ test("piece geometry follows the instance and the pose without altering older re
   assert.deepEqual([...s.outline], [1.02, 1.99, 2.92, 0.98, 1.99, 3.08]);
   assert.deepEqual(solid(p).h, [0.035, 0.035, 0.075]);
   assert.equal(solid(p).outline, undefined);
+});
+
+test("ink stays inside the loaded profile and leaves a 6 mm gap visible", () => {
+  const r = 75,
+    scale = 3;
+  const cam = lensCamera({ r, axes: { x: 1, y: 0 } }, { x: 0, y: 4 });
+  const outline = [-0.075, 0.075].flatMap((z) => [
+    [-0.035, -0.035, z],
+    [0.035, -0.035, z],
+    [0.035, 0.035, z],
+    [-0.035, 0.035, z],
+  ]);
+  const geometry = { kubb: { w: 0.07, h: 0.15, outline } };
+  // Sample across the top faces, clear of both ground shadows.
+  for (const [pose, z, y] of [
+    [STAND, 0.075, -22],
+    [ALONG_Y, 0.035, -28],
+  ]) {
+    const canvas = createCanvas(2 * r * scale, 2 * r * scale);
+    const ctx = canvas.getContext("2d");
+    ctx.scale(scale, scale);
+    ctx.translate(r, r);
+    const pair = [-0.038, 0.038].map((x) => kubb(x, 4, pose, z));
+    drawLensWood(ctx, cam, r, pair, "classic", geometry);
+    const alpha = (x) =>
+      ctx.getImageData((r + x) * scale, (r + y) * scale, 1, 1).data[3];
+    assert.equal(alpha(-5), 255);
+    assert.equal(alpha(0), 0);
+    assert.equal(alpha(5), 255);
+  }
 });
