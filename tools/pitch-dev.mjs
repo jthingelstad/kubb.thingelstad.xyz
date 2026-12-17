@@ -333,6 +333,8 @@ export async function startPitchServer({
           clearTimeout(p.timer);
           if (p.sockets.size === 0) live.delete(p.code);
           break;
+        case "note":
+          break; // the Worker logs these diagnostics. No remote logger here.
         case "read-record":
           break; // this stand-in reads no pitch record (the Durable Object does)
         default:
