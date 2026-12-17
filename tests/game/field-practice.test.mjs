@@ -79,10 +79,17 @@ test(
         assert.equal(action.launch.tumble, 0);
         assert.equal(action.launch.tip, Math.PI / 2);
         assert.equal(recording.result.hit, "k1");
-        // Current meter center at 250 g. The older fixed input in the
-        // engine suite is slightly faster and still clears all five.
-        assert.equal(recording.result.down, 4);
-        assert.deepEqual(recording.result.toppled, ["k2", "k3", "k4", "k5"]);
+        // Keep the meter center distinct from the faster saved throw.
+        // This exact pitch and stroke are shared with the Apple fixture.
+        assert.ok(Math.abs(action.launch.speed - 7) < 0.000001);
+        assert.equal(recording.result.down, 5);
+        assert.deepEqual(recording.result.toppled, [
+          "k1",
+          "k2",
+          "k3",
+          "k4",
+          "k5",
+        ]);
         e.call("reset");
       }
       // Keep a deliberate 15 mm offset through a change of stance and ARC.
