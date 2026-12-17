@@ -264,6 +264,19 @@ export function versionNotice(mine, theirs, why = null) {
 }
 
 // START A PITCH: a new pitch, made through the api when it can be (makeRecord)
+// names.check's report on a pitch's snapshot: every typed name in it (a name of a typed
+// name's shape the game does not make, which the check passes on its shape alone) is a
+// name of the match header's players, which the pitch server checked against the
+// members' signed cards (PROTOCOL.md "Typed names").
+export function typedFromPlayers(report, players) {
+  const typed = (report?.names ?? []).filter((x) => x.typed === true);
+  if (!typed.length) return true;
+  const known = new Set(
+    ["A", "B"].flatMap((s) => (players?.[s] ?? []).map((p) => p?.name)),
+  );
+  return typed.every((x) => known.has(x.text));
+}
+
 export const START_PITCH = "/p/?make=1";
 
 // The faded pitch's card (3.0; PROTOCOL.md 4d: "This pitch has faded.")
@@ -3576,7 +3589,8 @@ export class Pitch {
     // snapshot is opaque to the server) is not shown: the engine judges the whole
     // snapshot (names.check, since 0.13.4), and every adopt below goes through its
     // strict door too
-    if (carried && !this.snapAllowed(m.snap, mm)) return this.refuseNames(m.n);
+    if (carried && !this.snapAllowed(m.snap, mm, m.players))
+      return this.refuseNames(m.n);
     // another match than the one out of step: it starts afresh
     if (this.outOfStep && this.outOfStep.n !== m.n) this.clearOutOfStep();
     if (this.local.n !== m.n) {
@@ -4088,11 +4102,16 @@ export class Pitch {
 
   // Is a pitch's snapshot one the engine would show? names.check on the match's own
   // engine (the newest when it is not loaded): every name and line in it, both copies.
-  snapAllowed(snap, mm) {
+  // A typed name passes names.check on its shape alone (engine 3.0), so one in the
+  // snapshot must also be a name of the match header's players, which the pitch server
+  // checked against the members' signed cards (PROTOCOL.md "Typed names"); the snapshot
+  // itself is opaque to the server, so a forged start could carry any typed name.
+  snapAllowed(snap, mm, players) {
     const e =
       this.engines?.loaded?.(mm) ?? this.newestEngine ?? this.game.engine;
     try {
-      return e.call("names.check", { snap }).allowed === true;
+      const r = e.call("names.check", { snap });
+      return r.allowed === true && typedFromPlayers(r, players);
     } catch {
       return false;
     }
@@ -4102,6 +4121,18 @@ export class Pitch {
   // (Game.adopt, restoreChecked). A refusal changes nothing in the Game, and the page
   // says the match cannot be shown. Returns whether it was adopted.
   adoptSnap(snap, n = this.local?.n ?? null) {
+    // a later snapshot of the match (a resync, its winner card) names no typed name its
+    // header's players do not (snapAllowed); the strict door judges the rest
+    if (this.match?.players) {
+      let r = null;
+      try {
+        r = this.game.engine.call("names.check", { snap });
+      } catch {}
+      if (r && !typedFromPlayers(r, this.match.players)) {
+        this.refuseNames(n);
+        return false;
+      }
+    }
     try {
       this.game.adopt(snap);
       return true;

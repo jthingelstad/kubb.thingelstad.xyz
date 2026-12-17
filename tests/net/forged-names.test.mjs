@@ -86,3 +86,45 @@ test("a pitch's document: a refused name is not among the places that pass", () 
   assert.ok(!refused.has("teamNames.B"));
   assert.ok(!refused.has("members[1].me.name"));
 });
+
+// A typed name passes names.check on its shape alone (engine 3.0), so a pitch's start
+// is shown only when each typed name in its snapshot is one of the header's players,
+// which the pitch server checked against the members' signed cards (Pitch.snapAllowed).
+test("a start's typed name is shown only when the header's players carry it", async () => {
+  const { Engine } = await import("../../src/engine/index.js");
+  const { bundleLua } = await import("../../tools/lua-bundle.mjs");
+  const { Pitch } = await import("../../src/net/pitch.js");
+  const e = await Engine.create({ sources: bundleLua() });
+  e.newMatch({
+    seed: 6,
+    cpu: "B",
+    teams: {
+      A: { name: "Riverside", players: [{ name: "Riverside" }] },
+      B: { name: "Computer", players: [{ name: "Computer" }] },
+    },
+  });
+  const snap = e.snapshot();
+  assert.equal(
+    e.call("names.check", { snap }).allowed,
+    true,
+    "the shape passes",
+  );
+  const page = { newestEngine: e };
+  const allowed = (players) =>
+    Pitch.prototype.snapAllowed.call(page, snap, null, players);
+  assert.equal(allowed({ A: [{ id: "m1", name: "Riverside" }], B: [] }), true);
+  assert.equal(
+    allowed({ A: [{ id: "m1", name: "Happy Hazel" }], B: [] }),
+    false,
+  );
+  assert.equal(allowed(undefined), false);
+  // generated names need no header: the committed fixture's snapshot
+  assert.equal(
+    Pitch.prototype.snapAllowed.call(
+      { newestEngine: engine },
+      REPLAY.snap,
+      null,
+    ),
+    true,
+  );
+});
