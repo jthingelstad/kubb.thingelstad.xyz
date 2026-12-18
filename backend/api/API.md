@@ -729,22 +729,23 @@ In the accounts table, like the day's caps (`limit#<what>#<hash>`, a counter an 
 a day, gone a little after its window). A limit reached is `429 slow-down`. A counter
 that cannot be written lets the request in.
 
-| Limit (`ACCOUNT_LIMITS`)                                  | Value        |
-| --------------------------------------------------------- | ------------ |
-| sign-in mails to one address                              | 5 an hour    |
-| sign-in mails asked for from one network                  | 20 an hour   |
-| sign-in mails, every address together                     | 2000 a day   |
-| links and codes tried from one network (`link`, `verify`) | 60 an hour   |
-| city searches from one network                            | 120 an hour  |
-| card and newsletter changes to one account                | 60 an hour   |
-| typed names new to one account's card ("Typed names")     | 5 a day      |
-| typed names one account has Claude Haiku judge            | 20 a day     |
-| card tokens made for one account                          | 120 an hour  |
-| TV codes asked for from one network (`account/tv`)        | 10 an hour   |
-| TV codes one account confirms or tries                    | 10 an hour   |
-| TV polls from one network                                 | 1500 an hour |
-| score sheets one account asks for (`account/sheet`)       | 120 an hour  |
-| wrong codes a login takes                                 | 5            |
+| Limit (`ACCOUNT_LIMITS`)                                   | Value        |
+| ---------------------------------------------------------- | ------------ |
+| sign-in mails to one address                               | 5 an hour    |
+| sign-in mails asked for from one network                   | 20 an hour   |
+| sign-in mails, every address together                      | 2000 a day   |
+| links and codes tried from one network (`link`, `verify`)  | 60 an hour   |
+| city searches from one network                             | 120 an hour  |
+| card and newsletter changes to one account                 | 60 an hour   |
+| typed names new to one account's card ("Typed names")      | 5 a day      |
+| typed names one account has Claude Haiku judge             | 20 a day     |
+| card tokens made for one account                           | 120 an hour  |
+| TV codes asked for from one network (`account/tv`)         | 10 an hour   |
+| TV codes one account confirms or tries                     | 10 an hour   |
+| TV polls from one network                                  | 1500 an hour |
+| score sheets one account asks for (`account/sheet`)        | 120 an hour  |
+| gift news one account reads or marks seen (`account/news`) | 120 an hour  |
+| wrong codes a login takes                                  | 5            |
 
 A network is the device's IPv4 address's /24 or IPv6 address's /64, kept only as a hash.
 The device's address is CloudFront's `CloudFront-Viewer-Address` when the origin request
@@ -920,13 +921,14 @@ every badge level an account holds is, those reached before it too (Jamie, 2026-
   each level's key (`<badge>.<level>`) kept on the chips row.
 - **`GET account/chips`** (signed in; `503 badges-off` with badges off): pays any badge
   level due, then `200 { balance, today: { paid, of, until }, streak, zone, recent,
-preview }`: `today.paid` matches paid in the running day of `of`, `until` when it ends (ms,
+preview, news }`: `today.paid` matches paid in the running day of `of`, `until` when it ends (ms,
   `null` with no day running), `streak` the wins in a row, `zone` the day's zone,
   `recent` the newest 20 payments (`{ at, kind: "match", amount, parts: { played, won,
 standing, streak, beta? }, opponent, won, standing }`, `{ at, kind: "badge", amount, badge,
 level }` or a spend, `{ at, kind: "emote", amount, emote }` with `amount` negative, `at`
-  in ms), and `preview` true when the account's tag is one of the file's
-  `preview` tags: that account sees chips on the web before the switch is on.
+  in ms), a gift `{ at, kind: "gift", amount, gift, emote }` ("Gifts"), and `preview` true when the account's tag is one of the file's
+  `preview` tags: that account sees chips on the web before the switch is on. It pays
+  any gift due first and carries `news`, the gifts not yet seen ("Gifts").
 - `account/export` carries `chips`: `{ balance, zone, payments }`, every payment.
 - Deleting an account deletes its chips with its other rows.
 
@@ -986,6 +988,108 @@ answer }`. One already owned, a free one included, is `200` with `bought: false`
   spends. Deleting an account deletes its emotes and counts with its other rows.
 - The log says which emote was bought and how it went (`emote-buy`), never who
   ("Logs").
+
+## Gifts (Throwing Wood 3.2)
+
+Chips, and at most one emote, that we give a player rather than play earning them (Jamie,
+2026-12-18: "a gift chip allocation to each registered player of 1,000 chips so that
+they can get a free emote"). `backend/api/gifts.mjs`. Gifts ride on chips: with badges
+off nothing is paid and `account/news` is `503 badges-off`; signed out is
+`401 signed-out`. Like badges' chips they are paid whatever the site's `social.chips`
+switch says.
+
+- **A gift for everyone** is an entry in `gifts` in `src/chips/chips.json`, merged and
+  deployed like any change (`tests/api/gifts.test.mjs` holds the list: ids once, the
+  fields below, known emotes, a window of at most 31 days). The file ships with
+  `"gifts": []`. An entry:
+
+  ```json
+  {
+    "id": "christmas-2026",
+    "chips": 1000,
+    "title": "Merry Christmas",
+    "message": "A thousand chips from us. Pick yourself an emote.",
+    "from": "2026-12-25T06:00:00Z",
+    "until": "2027-01-08T06:00:00Z",
+    "who": "existing"
+  }
+  ```
+
+  `id` a slug (`a-z`, `0-9`, `-`, at most 24; it is the log's `gift`, so never a
+  person's name); `chips` a whole number from 0 to 100,000; `emote` optional, one catalog
+  id; `title` at most 60 characters and `message` at most 280, the player's words; `from`
+  and `until` ISO times with their zone (the example opens at midnight on Christmas Day
+  in US Central). The window is when an account can receive it, not when it was meant
+  for: an account that does not open the game (or play) before `until` never does, so a
+  window of one day reaches only that day's players;
+  `who` `"existing"` (accounts made before `from`, by the email row's `created`) or
+  `"all"` (any account, those made during the window too). A gift gives chips, an emote
+  or both. An entry that does not pass is left out, never half paid.
+
+- **A gift for one account** (support, or a few people) is the row `acct#<id>` /
+  `gift#<giftId>`, the same fields without `who` (`from` and `until` optional), written
+  by `node tools/chips-gift.mjs` as `AWS_PROFILE=cloud-engineer`: `--tag <TAG> --id
+<slug> --chips <n> [--emote <id>] --title "..." --message "..." [--from <ISO>]
+[--until <ISO>]` is a dry run that finds the account by its player tag and prints the
+  row (never an address or an account id); `--apply` writes it. It refuses an id a
+  config gift has, or one the account has or received. `--report <giftId>` scans the
+  table and prints how many accounts received that gift, their chips and how many have
+  seen it: counts only.
+- **Paid lazily, once.** An account receives each gift that is live (`from` <= now <
+  `until`) and meant for it the next time its chips settle: a match counted,
+  `account/badges`, `account/chips`, `account/news` (each settles badges, and gifts after
+  them). One transaction: the chips row's balance (written over the version read, as
+  every chips write is), the receipt `acct#<id>` / `gifted#<giftId>` written where
+  absent, the ledger row `chips#<at>#g#<giftId>` `{ at, kind: "gift", amount, gift,
+emote? }`, the emote added to the emotes row's `owned` (its version as read) when the
+  account does not own it, and an account's own gift row marked `paid`. However many
+  calls race, the receipt pays it once. An emote owned already (bought, or one of the
+  free eight) gives nothing more; a gift of only such an emote is received with nothing
+  to show. Gifts sit outside the five a day and the beta bonus. A gift that cannot be
+  paid is logged and tried again at the next settle; it never fails the call that
+  settled it. A deleted account receives nothing.
+- The receipt keeps the gift's words, so the news reads the same after the gift leaves
+  the config, until it is seen. The ledger's gift rows show in `account/chips`'s
+  `recent` as `{ at, kind: "gift", amount, gift, emote }` (`emote` null when none was
+  given).
+- **`GET account/news`** (signed in; 120 an account an hour with `seen`, "Limits"): pays
+  any gift due, then `200 { news: [{ id, kind: "gift", chips, emote, title, message, at
+}], balance }`: the gifts received and not yet seen, oldest first, at most 20. `emote`
+  is the emote given, or null; `at` when it was received (ms). A client shows them as it
+  opens (the "you have a gift" screen), then says so.
+- **`POST account/news/seen`** `{ ids: [<giftId>] }` (at most 50): marks those seen on
+  the account, so no other device shows them again; an id the account never received is
+  ignored. Answers as the GET (without paying). `400 bad-message` when `ids` is not a list
+  of gift ids.
+- **`GET account/chips`** carries `news` too, the same list, so a client that reads its
+  chips as it opens needs no other call.
+- `account/export` carries `gifts`: `{ received: [{ id, kind, chips, emote, title,
+message, at, seen }], waiting }`, `waiting` the account's own gifts not yet paid.
+  Deleting an account deletes its gift rows with its other rows.
+- The log says which gift and how it went (`chips-gift`), never who ("Logs").
+
+### On this machine
+
+The local api stand-in (`npm run dev`, port 8798, or `node tools/pitch-dev.mjs
+--api-only`) reads its config gifts from the file `KUBB_DEV_GIFTS` names, in place of
+`chips.json`'s, again on every settle, so it can change while the stand-in runs: a list
+of gifts, or `{ "gifts": [...] }`. Its log says how many it read, or what is wrong with
+one (a gift that does not pass is left out). For a client building the gift screen:
+
+```sh
+cat > /tmp/tw-gifts.json <<'JSON'
+[{ "id": "test-gift-1", "chips": 1000, "emote": "popcorn-kubb",
+   "title": "A gift for you", "message": "A thousand chips. Pick an emote.",
+   "from": "2026-12-01T00:00:00Z", "until": "2026-12-31T00:00:00Z", "who": "all" }]
+JSON
+KUBB_DEV_GIFTS=/tmp/tw-gifts.json npm run dev
+```
+
+Sign in on the stand-in (the code is in its log) and `GET /api/account/news` answers
+the gift. Use `"who": "all"` (an account made on the stand-in is made after any `from`)
+and a window around today, at most 31 days. A gift is received once an account: to see
+the screen again, change the `id` in the file (no restart) or sign in with another
+address; the stand-in's accounts are in memory and go when it stops.
 
 ## Typed names (Throwing Wood 3.0)
 
@@ -1634,6 +1738,9 @@ without `exp` never expires. Hashes are sha256, hex, of a kind and the value
 | `acct#<id>`           | `chips`                                                | `{ balance, streak, n, ends, badges, tz, rev }`: the balance, the wins in a row, the running day's paid matches and its end (ms), the badge levels paid, the player's zone ("Chips")                                                                                    |
 | `acct#<id>`           | `chips#<at>#m#<match>`, `chips#<at>#b#<badge>.<level>` | `{ at, kind, amount, ... }`: a payment, `at` 13 digits (ms), `<match>` the kept match row's key after `match#` ("Chips")                                                                                                                                                |
 | `acct#<id>`           | `chips#<at>#e#<emote>`                                 | `{ at, kind: "emote", amount, emote }`: an emote bought, `amount` negative ("Emotes")                                                                                                                                                                                   |
+| `acct#<id>`           | `chips#<at>#g#<gift>`                                  | `{ at, kind: "gift", amount, gift, emote? }`: a gift received ("Gifts")                                                                                                                                                                                                 |
+| `acct#<id>`           | `gift#<gift>`                                          | `{ id, chips, emote?, title, message, from?, until?, made, paid? }`: a gift for this account alone, `paid` when received (tools/chips-gift.mjs, "Gifts")                                                                                                                |
+| `acct#<id>`           | `gifted#<gift>`                                        | `{ gift, at, chips, emote, title, message, own?, seen? }`: a gift received, once (a config gift's or the account's own), `seen` when a device said so ("Gifts")                                                                                                         |
 | `acct#<id>`           | `emotes`                                               | `{ owned, fav, rev }`: the emotes bought (the free eight are not written) and the quick eight chosen ("Emotes")                                                                                                                                                         |
 | `acct#<id>`           | `emote-use`                                            | `{ "<emote>": count }`: the emotes the player sent, for all time ("Emotes")                                                                                                                                                                                             |
 | `acct#<id>`           | `season#<yyyy-mm>`                                     | a month's counts, added once a match (kept for the seasons to come)                                                                                                                                                                                                     |
@@ -1954,6 +2061,7 @@ list. Adding a field is a decision made there.
 | `tag-lookup`     | a tag was looked up (`tag/<TAG>`)                  | `kind` (`player`, `pitch`, `game`, `none`)                                                                                                     |
 | `watch-push`     | people came to a watched pitch's lobby (`lobby`)   | `watchers`, `pushed` (watchers pushed), `devices` (pushes Apple took), `gone` (tokens Apple said are gone)                                     |
 | `emote-buy`      | an emote was bought, or asked for                  | `tier` (`beginner`, `club`, `pro`, `flags`), `emote` (its id), `outcome` (`bought`, `owned`, `chips`, `off`)                                   |
+| `chips-gift`     | a gift was settled for an account ("Gifts")        | `gift` (its id), `outcome` (`paid`; `already`, another call paid it first; `ineligible`, once an instance; `failed`), `chips` (paid, else 0)   |
 
 `engine` is a major.minor, `front` the program that sent it (`web`, `ios`, `other`,
 `unknown`). `people` are the people seated and `computers` the computers playing: each

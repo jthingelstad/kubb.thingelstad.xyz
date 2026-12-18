@@ -152,6 +152,13 @@ export const PRODUCT_FIELDS = Object.freeze({
     emote: word,
     outcome: oneOf(["bought", "owned", "chips", "off"]),
   },
+  // a gift of chips (and an emote) was settled for an account (gifts.mjs, API.md
+  // "Gifts"): the gift's id (a slug of ours, never who), what came of it and its chips
+  "chips-gift": {
+    gift: word,
+    outcome: oneOf(["paid", "already", "ineligible", "failed"]),
+    chips: count(100_000),
+  },
 });
 
 // The line for `action`: { event: "product", action, ...the fields that pass }. An

@@ -23,7 +23,9 @@
 //   await b.settle(acct)                the served badges (src/badges/badges-over.json:
 //                 count, event, first and build) counted again from the account's rows,
 //                 and the card's summary of every badge written; mine() and recount()
-//                 run it, and the account's making and a pitch's making call it
+//                 run it, and the account's making and a pitch's making call it; then
+//                 the badge levels' chips and any gift due are paid (b.chips, b.gifts:
+//                 chips.mjs, gifts.mjs)
 //   await b.noteChannel(acct, channel)  an app build said what it is (a TestFlight
 //                 build: "testflight"), kept once for the Tester badge
 //
@@ -38,6 +40,7 @@ import { ApiError, PITCH_CODE, isObject } from "./checks.mjs";
 import { gameLine } from "./push.mjs";
 import { hasBadges, majorMinor } from "../reels/tag.mjs";
 import { createChips, chipsFields } from "./chips.mjs";
+import { createGifts } from "./gifts.mjs";
 import OVER from "../../src/badges/badges-over.json" with { type: "json" };
 import { CHANNELS, levelAt, stepsOf } from "../../src/badges/served.js";
 
@@ -212,6 +215,9 @@ export function createBadges({
   // chips (chips.mjs, API.md "Chips"): paid as matches are kept and badge levels
   // reached; null for none
   chipsRules = undefined,
+  // gifts (gifts.mjs, API.md "Gifts"): () -> the config's gifts, in place of the
+  // rules' `gifts` (the local stand-in's file); null for the rules'
+  gifts: giftList = null,
 }) {
   const seconds = () => Math.floor(now() / 1000);
   const chips = createChips({
@@ -219,6 +225,13 @@ export function createBadges({
     now,
     log,
     ...(chipsRules ? { rules: chipsRules } : {}),
+  });
+  const gifts = createGifts({
+    store,
+    now,
+    log,
+    ...(chipsRules ? { rules: chipsRules } : {}),
+    ...(giftList ? { list: giftList } : {}),
   });
 
   // The engine's answer to a badges job, or a throw: busy (a ShareBusy), or an answer
@@ -471,6 +484,8 @@ export function createBadges({
             message: error?.message,
           });
         }
+        // the gifts due (API.md "Gifts"); never throws, a failure is logged
+        await gifts.pay(id);
         return;
       }
       if (await closed(store, id)) return;
@@ -873,5 +888,6 @@ export function createBadges({
     settle,
     noteChannel,
     chips,
+    gifts,
   };
 }

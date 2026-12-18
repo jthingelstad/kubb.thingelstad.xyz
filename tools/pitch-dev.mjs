@@ -46,7 +46,13 @@
 // to this api at once (no gap between them here). Typed names (API.md "Typed names")
 // follow /versions.json's social.typedNames, as the api's do, and are judged here with
 // no network: every name is fine but one with "grumpy" in it (`localJudge`).
+//
+// Gifts (API.md "Gifts", "On this machine"): the config's gifts are chips.json's, or the
+// file KUBB_DEV_GIFTS names (a list of gifts, or `{ "gifts": [...] }`), read again on
+// every settle so it can change while this runs; `gifts` (a function or a list) for the
+// tests. A gift in the file that does not pass is left out and said in the log.
 
+import fs from "node:fs";
 import http from "node:http";
 import { pathToFileURL } from "node:url";
 import { WebSocketServer } from "ws";
@@ -86,6 +92,7 @@ async function localJudge(kind, list, suggest) {
 import { memoryStore } from "../backend/api/memory-store.mjs";
 import { memoryRecords } from "../backend/api/records.mjs";
 import { memoryAccountsStore } from "../backend/api/accounts-store.mjs";
+import { giftsProblems } from "../backend/api/gifts.mjs";
 import { fakePlaces } from "../backend/api/accounts-services.mjs";
 import { NAMES } from "../backend/pitch-server/names.mjs";
 import { SOCIAL } from "../src/site/versions.mjs";
@@ -112,6 +119,9 @@ export async function startPitchServer({
   // process (tools/reels-dev.mjs devBadgesRunner): off unless asked, as `npm run dev`
   // does, so a test not about badges is answered 503 as before
   badges = false,
+  // gifts (API.md "Gifts"): a list or () -> list in place of chips.json's; by default
+  // the file KUBB_DEV_GIFTS names, when it is set
+  gifts = null,
   signinOrigin = null,
   // the Worker's switches for the 2.1 parts (PROTOCOL.md 4b and section 5 "open"):
   // { HOUSE_PITCHES: "on", PLAYING_NOW: "on", HOUSE_COPIES, HOUSE_CODES_LOCAL }
@@ -195,10 +205,18 @@ export async function startPitchServer({
         signinOrigin: signinOrigin ?? "http://127.0.0.1:4322",
       }
     : null;
+  if (!gifts && process.env.KUBB_DEV_GIFTS)
+    gifts = giftsFile(process.env.KUBB_DEV_GIFTS, log);
   let badgeOptions = null;
   if (badges && accounts) {
     const { devBadgesRunner } = await import("./reels-dev.mjs");
-    badgeOptions = { store: accountStore, runBadges: devBadgesRunner({ log }) };
+    badgeOptions = {
+      store: accountStore,
+      runBadges: devBadgesRunner({ log }),
+      ...(gifts
+        ? { gifts: typeof gifts === "function" ? gifts : () => gifts }
+        : {}),
+    };
   }
   const api = createApi({
     accounts: accountOptions,
@@ -508,6 +526,42 @@ export async function startPitchServer({
       server.closeAllConnections?.();
       await new Promise((resolve) => server.close(resolve));
     },
+  };
+}
+
+// The gifts in a file, read on each call: a list, or { gifts: [...] }. A file that cannot
+// be read is no gifts; a gift that does not pass is left out (createGifts does that)
+// and its problems logged once for each version of the file.
+export function giftsFile(file, log = () => {}) {
+  let said = null;
+  return () => {
+    let text;
+    try {
+      text = fs.readFileSync(file, "utf8");
+    } catch (error) {
+      if (said !== error.message) log(`gifts file: ${error.message}`);
+      said = error.message;
+      return [];
+    }
+    let list;
+    try {
+      const data = JSON.parse(text);
+      list = Array.isArray(data) ? data : (data?.gifts ?? []);
+    } catch (error) {
+      if (said !== text) log(`gifts file: ${error.message}`);
+      said = text;
+      return [];
+    }
+    if (said !== text) {
+      const problems = giftsProblems(list);
+      log(
+        problems.length
+          ? `gifts file: ${problems.join("; ")}`
+          : `gifts file: ${list.length} gift(s)`,
+      );
+      said = text;
+    }
+    return list;
   };
 }
 

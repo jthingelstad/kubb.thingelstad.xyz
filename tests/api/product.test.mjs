@@ -60,6 +60,7 @@ test("the whole list: every action and the fields it may carry", () => {
       watch: ["on"],
       "watch-push": ["watchers", "pushed", "devices", "gone"],
       "emote-buy": ["tier", "emote", "outcome"],
+      "chips-gift": ["gift", "outcome", "chips"],
     },
   );
   // nothing on the list can say who or which pitch

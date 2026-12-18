@@ -96,6 +96,7 @@ export const ACCOUNT_LIMITS = Object.freeze({
   devicePollsPerNetworkHour: 1500, // TV asks from one network an hour (two TVs at 5 s)
   placesMax: 8, // cities a search answers
   sheetsPerAccountHour: 120, // score sheets one account reads an hour (account/sheet)
+  newsPerAccountHour: 120, // account/news reads and seens one account makes an hour
 });
 
 // The nine scene kings: the engine's scene catalogue (core/scenes, its `id`s; held to
@@ -146,6 +147,8 @@ export const ACCOUNT_ROUTES = Object.freeze({
   "/account/export": ["GET"],
   "/account/badges": ["GET"],
   "/account/chips": ["GET"],
+  "/account/news": ["GET"],
+  "/account/news/seen": ["POST"],
   "/account/emotes": ["GET"],
   "/account/emotes/buy": ["POST"],
   "/account/emotes/fav": ["PUT"],
@@ -1158,6 +1161,8 @@ export function createAccounts({
       ...(badges ? { badges: await badges.mine(id) } : {}),
       // the balance and every payment (API.md "Chips")
       ...(badges?.chips ? { chips: await badges.chips.exportOf(id) } : {}),
+      // the gifts received, and the account's own not yet paid (API.md "Gifts")
+      ...(badges?.gifts ? { gifts: await badges.gifts.exportOf(id) } : {}),
       // the emotes owned, the favorites and the counts (API.md "Emotes")
       ...(emotes ? { emotes: await emotes.exportOf(id) } : {}),
     });
@@ -1265,7 +1270,43 @@ export function createAccounts({
     } catch (error) {
       failed("chips badges", error);
     }
-    return json(200, await badges.chips.mine(id));
+    // the gifts due, and the ones not yet seen (API.md "Gifts"): a client that reads
+    // its chips needs no other call to show them
+    await badges.gifts.pay(id);
+    const mine = await badges.chips.mine(id);
+    return json(200, { ...mine, news: await newsOf(id) });
+  }
+
+  // ---------- gifts (gifts.mjs, API.md "Gifts") ----------
+
+  // the news, or [] when it cannot be read (the chips answer never fails for it)
+  async function newsOf(id) {
+    try {
+      return await badges.gifts.news(id);
+    } catch (error) {
+      failed("chips news", error);
+      return [];
+    }
+  }
+
+  // GET account/news: the gifts due paid, then those received and not yet seen
+  async function newsRoute(req) {
+    badgesOn();
+    const { id } = await signedIn(req);
+    await within("news", hash("acct", id), limits.newsPerAccountHour);
+    await badges.gifts.pay(id);
+    const balance = (await store.get(`acct#${id}`, "chips"))?.balance ?? 0;
+    return json(200, { news: await badges.gifts.news(id), balance });
+  }
+
+  // POST account/news/seen { ids }: those gifts seen, on every device
+  async function seenRoute(req, msg) {
+    badgesOn();
+    const { id } = await signedIn(req);
+    await within("news", hash("acct", id), limits.newsPerAccountHour);
+    await badges.gifts.seen(id, msg.ids);
+    const balance = (await store.get(`acct#${id}`, "chips"))?.balance ?? 0;
+    return json(200, { news: await badges.gifts.news(id), balance });
   }
 
   // ---------- emotes (emotes.mjs, API.md "Emotes") ----------
@@ -1349,6 +1390,7 @@ export function createAccounts({
       if (path === "/account/export") return exportRoute(req);
       if (path === "/account/badges") return badgesRoute(req);
       if (path === "/account/chips") return chipsRoute(req);
+      if (path === "/account/news") return newsRoute(req);
       if (path === "/account/emotes") return emotesRoute(req);
       if (path === "/account/sheet") return sheetRoute(req);
       if (path === "/places") return placesRoute(req);
@@ -1393,6 +1435,8 @@ export function createAccounts({
         return buyRoute(req, msg);
       case "/account/emotes/fav":
         return favRoute(req, msg);
+      case "/account/news/seen":
+        return seenRoute(req, msg);
     }
     fail("not-found", "There is nothing here.");
   }
