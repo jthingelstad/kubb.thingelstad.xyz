@@ -1758,6 +1758,12 @@ function onJoin(cx, conn, c, msg) {
       : { taken: false, why: r.why, message: CARD_WHY[r.why] };
   } else m.card = null;
   if (!m.card) delete m.card;
+  // The app this member plays from (server 39; PROTOCOL.md section 5 "join", `c`): a
+  // client tag as an action's, for the counts the `start` and `keep` pushes carry and
+  // nothing else. Every join sets it again; one that is not a tag is dropped, never
+  // refused, so a join without one (an app from before) leaves the member with none.
+  if (typeof msg.c === "string" && CLIENT_TAG.test(msg.c)) m.c = msg.c;
+  else delete m.c;
   // One player, one place (3.0; PROTOCOL.md section 3b, "Your other device"): a player
   // whose card's account already has a member here that is away (the browser or iPad it
   // played on before) takes that member's place. The away one goes as if it gave up its
@@ -2694,7 +2700,43 @@ function onStart(cx, conn, who, msg) {
     h0: msg.h,
     snap: msg.snap,
     ...(st.match.accounts ? { accounts: st.match.accounts } : {}),
+    ...appCounts(st),
   });
+}
+
+// Which apps a match is played and watched on (server 39; PROTOCOL.md "Pushes"), for
+// the api's product lines alone: `apps`, the match header's person seats counted by
+// their member's client tag ({ web: 2, ios: 1 }), and `watching`, the members connected
+// now who have no seat in it (observers, and players who sit it out, such as an Apple TV
+// that hosts) counted the same way. A member whose join said no tag is the last tag its
+// own actions in this match carried (`act`'s `c`, which the apps sent before server 39),
+// else `unknown`. Counts only: never a member id, a seat or a name. Each is left out
+// when it would be empty.
+function appCounts(st) {
+  const lastTag = new Map();
+  for (const r of st.match?.acts ?? []) if (r.c) lastTag.set(r.m, r.c);
+  const tagOf = (id) => st.members.get(id)?.c ?? lastTag.get(id) ?? "unknown";
+  const apps = {};
+  const seated = new Set();
+  const players = st.doc.value?.match?.players;
+  if (isObject(players))
+    for (const side of SIDES)
+      for (const p of Array.isArray(players[side]) ? players[side] : [])
+        if (typeof p?.id === "string" && MEMBER_ID.test(p.id)) {
+          seated.add(p.id);
+          const t = tagOf(p.id);
+          apps[t] = (apps[t] ?? 0) + 1;
+        }
+  const watching = {};
+  for (const [id, m] of st.members)
+    if (m.conn && !seated.has(id)) {
+      const t = tagOf(id);
+      watching[t] = (watching[t] ?? 0) + 1;
+    }
+  return {
+    ...(Object.keys(apps).length ? { apps } : {}),
+    ...(Object.keys(watching).length ? { watching } : {}),
+  };
 }
 
 // The account of each seat of the match the document's header names (`match.players`,
@@ -3047,6 +3089,9 @@ export function keptReplay(st, now) {
     ...(M.badge?.seatIds ? { seatIds: M.badge.seatIds } : {}),
     // the seats played from a TestFlight build (server 37), for the api's beta bonus
     ...(M.badge?.beta ? { beta: M.badge.beta } : {}),
+    // the apps it was played and watched on, as it ends (server 39), for the api's
+    // product line alone
+    ...appCounts(st),
   };
 }
 
@@ -3594,6 +3639,7 @@ const membersRecord = (st) =>
     key: m.key,
     ...(m.addr ? { addr: m.addr } : {}),
     ...(m.card ? { card: m.card } : {}),
+    ...(m.c ? { c: m.c } : {}),
   }));
 
 function matchRecord(m) {
@@ -3810,6 +3856,7 @@ export function rebuildPitch({
       key: keyed ? r.key : mintKey(),
       ...(typeof r.addr === "string" ? { addr: r.addr } : {}),
       ...(keptCard(r.card) ? { card: r.card } : {}),
+      ...(typeof r.c === "string" && CLIENT_TAG.test(r.c) ? { c: r.c } : {}),
     });
     if (r.on) wasOn.push(r.id);
     else wasOff.add(r.id);

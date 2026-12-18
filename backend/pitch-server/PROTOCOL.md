@@ -674,7 +674,8 @@ the api never made (a 2.0 app's, a link made before 3.0) is the 30-day room it w
   "seq": 41,
   "create": true,
   "rev": 2,
-  "key": "<the member's key, when this client holds one>"
+  "key": "<the member's key, when this client holds one>",
+  "c": "web"
 }
 ```
 
@@ -689,6 +690,11 @@ the api never made (a 2.0 app's, a link made before 3.0) is the 30-day room it w
   "emote"); only then is the connection sent `emote` frames. Every join sets it again.
 - `key`: the key the pitch gave this member on its first join (section 3a). Left out on
   that first join; a member is joined only with it.
+- `c`: server 39, the app this member plays from, a client tag as an action's (`web`,
+  `ios`, `android`, `tvos`, `visionos`). Kept with the member for the counts of the
+  `start` and `keep` pushes (section 10 "Pushes", `apps` and `watching`) and nothing
+  else: never in a frame. Every join sets it again; a value that is not a tag is
+  dropped, never refused, and a join without one leaves the member with none.
 - `role`: `player` (the default) or `observer`.
 - `me`: merged into the member's fields (a `null` value removes a field). A `name` that
   fails the names check is dropped, never refused (section 6a).
@@ -810,7 +816,8 @@ such a pitch and plays it on 1.13 as ever, and offers no Kid itself (docs/MULTIP
   engine. The snapshot and message size limits apply to the bytes sent.
 - `over`: true on the action that ends the match. The pitch then takes no more actions
   for it and reports the kept replay.
-- `c`: optional client tag (`web`, `ios`), kept in the record only.
+- `c`: optional client tag (`web`, `ios`, `android`), kept in the record, and counted for
+  a member whose join said no `c` (section 10 "Pushes", `apps`).
 
 Decided in this order:
 
@@ -1564,13 +1571,13 @@ is `[id, key]` of members who left or gave up their place.
 
 ### Pushes
 
-| `topic` | `body`                                                                                                                          | When                                 |
-| ------- | ------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------ |
-| `start` | `{ pitch, n, m, ts, v, doc, meta, h0, snap, accounts? }`                                                                        | each start                           |
-| `act`   | `{ pitch, n, id, seq, m, a, h, s, ts, over, c?, snap }`                                                                         | each stored action                   |
-| `keep`  | `{ pitch, n, at, started, meta, h0, log: [{ a, h, ts }], accounts?, watched?, host?, series?, seats?, beta?, emotes?, tally? }` | the action with `over`               |
-| `open`  | `{ pitch, host, by }`, sent as `{ pitch, host, maker }`                                                                         | the pitch is made                    |
-| `tally` | `{ pitch, tally }`                                                                                                              | the tally is due (section 5 "emote") |
+| `topic` | `body`                                                                                                                                            | When                                 |
+| ------- | ------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------ |
+| `start` | `{ pitch, n, m, ts, v, doc, meta, h0, snap, accounts?, apps?, watching? }`                                                                        | each start                           |
+| `act`   | `{ pitch, n, id, seq, m, a, h, s, ts, over, c?, snap }`                                                                                           | each stored action                   |
+| `keep`  | `{ pitch, n, at, started, meta, h0, log: [{ a, h, ts }], accounts?, watched?, host?, series?, seats?, beta?, emotes?, tally?, apps?, watching? }` | the action with `over`               |
+| `open`  | `{ pitch, host, by }`, sent as `{ pitch, host, maker }`                                                                                           | the pitch is made                    |
+| `tally` | `{ pitch, tally }`                                                                                                                                | the tally is due (section 5 "emote") |
 
 A `keep`'s `emotes` and `tally` (server 36, section 5 "emote") are the emotes kept with
 the match, `[{ s, d, by, seat?, id, acct }]` in the order they came, and the tally of
@@ -1587,6 +1594,16 @@ cards said when the match started (section 3b, `ch`): `{ A: [bool], B: [bool] }`
 in the match header's order, false for a computer seat, a guest or any other build. It is
 left out when no seat did, so such a keep is what it was. The api pays those seats' chips
 a beta bonus (backend/api/API.md "Chips"); an api from before it ignores the field.
+
+A `start`'s and a `keep`'s `apps` and `watching` (server 39) say which apps the match
+is played and watched on, as counts by client tag, for the api's product lines alone
+(backend/api/API.md "Logs"): `apps` the match header's person seats (`{ "web": 2,
+"ios": 1 }`; a computer seat is none), `watching` the members connected with no seat in
+it, observers and players sitting out alike (an Apple TV that hosts is one), as the
+match starts or ends. A member's tag is its join's `c`, else the last `c` on its own
+actions in this match (every app sent that before server 39), else `unknown`. Counts
+only: no member id, seat or name. Each is left out when empty; an api from before it
+ignores them.
 
 A `keep`'s `watched` (server 33) lists the accounts of the signed-in observers on the
 pitch as the match ends, at most 50 (their cards' `acct`, section 3b), for their game

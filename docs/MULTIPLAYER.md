@@ -1108,7 +1108,10 @@ keep these the same, or the two disagree on screen:
   pitch list's rows, By scene, the Backyard, a pitch's card, every scene picker, Make a
   pitch, the lobby), never flat colour blocks. A picker opened from a sheet or card
   stands over it.
-- The message flow above: `join` with `n` and `seq`; `set` for lobby writes; `start` with
+- The message flow above: `join` with `n` and `seq`, and `c`, the app's own client tag
+  (`ios`, `tvos`, `visionos`, `android`; server 39, PROTOCOL.md "join", for the counts of
+  which apps a match is played and watched on: an app that sends none is counted by its
+  actions' `c`, and a TV or headset that never acts as `unknown`); `set` for lobby writes; `start` with
   `doc`, `n`, `h`, `snap` and `meta { v: 1, setup, engine, version, players, cpu }`; `act` with
   `id`, `n`, `seq`, `a`, `h`, `snap` (and `over` on the last), resent with the same `id`
   after a reconnect and never waited for; `open` with `{ seats, state }`; `resync` on a

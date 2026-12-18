@@ -186,7 +186,7 @@ export function createPushReceiver({
       // folded: a fold that fails is tried again by the pitch, and that try finds the
       // start already recorded, so it would count nothing
       if (p.topic === "start" && recorded === "kept")
-        did("match-start", startFacts(p.body.meta, p.body.n));
+        did("match-start", startFacts(p.body.meta, p.body.n, p.body));
       await foldState(p);
       if (p.topic === "act" && p.body.over === true) {
         await store.putFinal(p.pitch, {
