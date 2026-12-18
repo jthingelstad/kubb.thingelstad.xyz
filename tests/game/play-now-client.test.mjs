@@ -12,6 +12,7 @@ import fs from "node:fs";
 import { chromium } from "playwright";
 import { serve, waitPhase, VIEWPORTS } from "./browser.mjs";
 import { FIRST_MATCH, SOLO_DEFAULTS, soloKept } from "../../src/ui/cards.js";
+import { soloOptions } from "../../src/game/throw-level.js";
 
 test("the first match's options, and what counts as kept options", () => {
   assert.deepEqual(FIRST_MATCH, {
@@ -22,6 +23,9 @@ test("the first match's options, and what counts as kept options", () => {
     raising: "hand",
     wind: "off",
   });
+  // the home row and the Backyard's options card offer the same bot (web 3.2.3)
+  assert.equal(SOLO_DEFAULTS.computer, FIRST_MATCH.computer);
+  assert.equal(soloOptions({}).computer, FIRST_MATCH.computer);
   assert.equal(soloKept(null), false);
   assert.equal(soloKept({}), false);
   assert.equal(soloKept({ name: "Aspen" }), false, "a name is not options");

@@ -29,6 +29,9 @@ export const LEVEL_CHOICES = ["beginner", "club", "pro"];
 // person's own level.
 export const COMPUTER_CHOICES = ["kid", ...LEVEL_CHOICES];
 export const FALLBACK = "club";
+// The computer's level when the solo card kept none: Beginner (web 3.2.3; Jamie,
+// 2026-12-17: "Make Beginner the default in both places"). A person's own is FALLBACK.
+export const COMPUTER_FALLBACK = "beginner";
 
 const known = (v) => LEVEL_CHOICES.includes(v);
 const knownComputer = (v) => COMPUTER_CHOICES.includes(v);
@@ -49,7 +52,7 @@ export function loadThrowLevel(prefs) {
 export function soloOptions(saved) {
   const o = { ...(saved || {}) };
   if (!knownComputer(o.computer))
-    o.computer = known(o.level) ? o.level : FALLBACK;
+    o.computer = known(o.level) ? o.level : COMPUTER_FALLBACK;
   delete o.level;
   return o;
 }
