@@ -1839,6 +1839,20 @@ sent with the cookie (`sendGame`), carries the browser's time zone as
 `x-throwing-wood-tz`. `tests/ui/chips.test.mjs` holds it; the api's side is
 `tests/api/chips.test.mjs`.
 
+## Gifts
+
+The gift card (web 3.2.12; backend/api/API.md "Gifts" and "The gift screen"): the home
+(`bootHome` in `src/main.js`) asks `account/news` (`src/net/news.js`) once a load once
+the account is heard, and shows the gifts not yet seen in one card over the home
+(`src/ui/look/gift.jsx`) once the chips call has answered (so the Locker's tab, and the
+go button, are known) and nothing else is over it (`whenQuiet`: the opening, another
+dialog, Your games). One gift of chips, one emote, or several in a list; LATER and the
+one go button, OPEN THE SHOP (the Locker on its shop, `openLockerTab`'s `shop`) or ADD
+TO FAVORITES (the Locker, the emote starred by its own model once its answer shows it
+owned: `starWhenOwned`). Either, Escape or a tap on the dim marks every gift shown
+seen. Focus moves to the go button and Tab stays in the card; it goes back where it was.
+`tests/ui/gift.test.mjs` and `tests/game/gifts-client.test.mjs` hold it.
+
 On a signed-in solo finish the client stores the pending recording with its
 `forAccount` before waiting for the badge baseline. The POST waits for that read
 so the preview cannot count the game twice. A failed recording retries for that

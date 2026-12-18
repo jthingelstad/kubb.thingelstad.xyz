@@ -4094,7 +4094,8 @@ body.home
     .join-scrim,
     .pitch-card-scrim,
     .player-scrim,
-    .scene-scrim
+    .scene-scrim,
+    .lk-gift-host
   ) {
   display: none !important;
 }
@@ -8141,6 +8142,235 @@ dialog.opening {
   margin: -4px 0 0;
   font-size: 15px;
   color: var(--muted);
+}
+
+/* the gift card (web 3.2; src/ui/look/gift.jsx, the gift screen canvas): a paper card
+   over the page dimmed with ink, a wood band in label type, the gift, LATER (quiet) and
+   the one go button */
+.lk-gift-scrim {
+  position: fixed;
+  z-index: var(--layer-confirm);
+  overflow-y: auto;
+}
+.lk-gift {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 420px;
+  max-height: calc(100% - 8px);
+  margin: auto;
+  overflow-y: auto;
+  border: var(--line) solid var(--ink);
+  border-radius: var(--radius-card);
+  background: var(--paper);
+  box-shadow: var(--shadow-card);
+  color: var(--ink);
+}
+.lk-gift-band {
+  margin: 0;
+  padding: 10px 20px;
+  border-bottom: var(--line) solid var(--ink);
+  background: var(--wood);
+  font-weight: 700;
+  font-size: 14px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.lk-gift-body {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding: 24px 20px 20px;
+  text-align: center;
+}
+.lk-gift-several .lk-gift-body {
+  align-items: stretch;
+  padding-top: 20px;
+  text-align: left;
+}
+.lk-gift-disc {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 120px;
+  height: 120px;
+  border: var(--line) solid var(--ink);
+  border-radius: 50%;
+  background: var(--baton);
+}
+.lk-gift-disc .lk-gift-chip {
+  width: 72px;
+  height: 72px;
+}
+.lk-gift-frame {
+  display: flex;
+  justify-content: center;
+  align-self: stretch;
+  padding: 8px;
+  border: var(--line) solid var(--ink);
+  border-radius: var(--radius-card);
+  background: var(--baton);
+}
+.lk-gift-frame .lk-gift-still {
+  width: 246px;
+  max-width: 100%;
+  height: auto;
+}
+.lk-gift-title {
+  margin: 0;
+  font-family: var(--display);
+  font-weight: 900;
+  font-size: 34px;
+  line-height: 1;
+}
+.lk-gift-plus {
+  margin: 0;
+  font-family: var(--display);
+  font-weight: 900;
+  font-size: 48px;
+  line-height: 1;
+}
+.lk-gift-plus-sm,
+.lk-gift-row-what {
+  margin: 0;
+  font-family: var(--display);
+  font-weight: 900;
+  font-size: 24px;
+  line-height: 1.02;
+}
+.lk-gift-message {
+  max-width: 300px;
+  margin: 0;
+  font-size: 17px;
+  line-height: 1.4;
+}
+.lk-gift-name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin: 0;
+  font-family: var(--display);
+  font-weight: 900;
+  font-size: 24px;
+  line-height: 1.02;
+}
+.lk-gift-tier {
+  padding: 2px 8px;
+  border: 2px solid var(--ink);
+  border-radius: var(--radius-control);
+  background: var(--baton);
+  font-family: var(--jt-font-body);
+  font-weight: 700;
+  font-size: 14px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.lk-gift-balance {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  align-self: stretch;
+  margin-top: 4px;
+  padding: 10px 14px;
+  border: 2px solid var(--ink);
+  border-radius: var(--radius-control);
+  background: var(--baton);
+}
+.lk-gift-label {
+  color: var(--muted);
+  font-weight: 700;
+  font-size: 14px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.lk-gift-count {
+  font-family: var(--display);
+  font-weight: 900;
+  font-size: 24px;
+  line-height: 1;
+}
+.lk-gift-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border: 2px solid var(--ink);
+  border-radius: var(--radius-control);
+  background: #fff;
+}
+.lk-gift-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+}
+.lk-gift-row + .lk-gift-row {
+  border-top: 2px solid rgba(22, 19, 15, 0.2);
+}
+.lk-gift-thumb {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 56px;
+  height: 56px;
+  overflow: hidden;
+  border: 2px solid var(--ink);
+  border-radius: 50%;
+  background: var(--baton);
+}
+.lk-gift-thumb-emote {
+  border-radius: var(--radius-control);
+}
+.lk-gift-thumb .lk-gift-chip {
+  width: 36px;
+  height: 36px;
+}
+.lk-gift-thumb .lk-gift-still {
+  width: 54px;
+  height: 41px;
+}
+.lk-gift-row-words {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.lk-gift-row-note {
+  display: -webkit-box;
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.4;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+}
+.lk-gift-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  align-self: stretch;
+  margin-top: 8px;
+}
+.lk-gift-later {
+  min-width: 88px;
+  min-height: var(--touch);
+  padding: 0 8px;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font-family: var(--display);
+  font-weight: 900;
+  font-size: 20px;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  cursor: pointer;
+}
+.lk-gift-go {
+  flex: 1;
+  font-size: 20px;
 }
 
 /* the top bar (phone): the logo, your chips or SIGN IN, the gear */
