@@ -15,6 +15,7 @@ import {
 } from "../../backend/api/records.mjs";
 import {
   describeGroup,
+  describeTags,
   fingerprintOf,
   groupErrors,
 } from "../../tools/errors.mjs";
@@ -203,4 +204,70 @@ test("a kept report with no fp is grouped by the same fingerprint the api makes"
     fingerprintOf({ ...e, fp: "feedfacefeedface" }),
     "feedfacefeedface",
   );
+});
+
+test("a report's match tags: a game's replay is saved while it is served, a pitch only linked", async () => {
+  const asked = [];
+  const saved = [];
+  const answers = {
+    "#2B9CDXYZ": {
+      kind: "found",
+      answer: {
+        kind: "game",
+        game: {
+          tag: "#2B9CDXYZ",
+          n: 3,
+          pitch: { tag: "#K7QM3RXT", name: "Fjord" },
+          players: [{}, {}],
+        },
+        replay: { start: "{}", log: [] },
+      },
+    },
+    "#K7QM3RXT": {
+      kind: "found",
+      answer: {
+        kind: "pitch",
+        pitch: { name: "Fjord", code: "ABCD", players: [{ name: "Gerda" }] },
+      },
+    },
+    "#3C9CDXYZ": {
+      kind: "found",
+      answer: {
+        kind: "game",
+        game: { n: 1, pitch: null, players: [{}], expired: true },
+        replay: null,
+      },
+    },
+  };
+  const tools = {
+    lookup: async (tag) => (asked.push(tag), answers[tag] ?? { kind: "none" }),
+    save: async (code, answer) => (
+      saved.push([code, answer.kind]),
+      `build/errors/tags/${code}.json`
+    ),
+  };
+  const lines = await describeTags(
+    { gameTag: "#2B9CDXYZ", pitchTag: "#K7QM3RXT" },
+    tools,
+  );
+  assert.deepEqual(asked, ["#2B9CDXYZ", "#K7QM3RXT"]);
+  assert.deepEqual(saved, [["2B9CDXYZ", "game"]]);
+  assert.match(
+    lines[0],
+    /^ {2}Game #2B9CDXYZ: game 3 of a pitch, 2 seats, .*replay saved to build\/errors\/tags\/2B9CDXYZ\.json$/,
+  );
+  assert.equal(
+    lines[1],
+    "  Pitch #K7QM3RXT: https://play.throwingwood.com/t/K7QM3RXT",
+  );
+  // never the pitch's code, its name or a player's
+  assert.doesNotMatch(lines.join("\n"), /ABCD|Fjord|Gerda/);
+  const device = await describeTags({ gameTag: "#3C9CDXYZ" }, tools);
+  assert.match(
+    device[0],
+    /a match on one device, 1 seat, .*no replay: a match on one device keeps none/,
+  );
+  const gone = await describeTags({ gameTag: "#4D9CDXYZ" }, tools);
+  assert.match(gone[0], /no such tag/);
+  assert.deepEqual(await describeTags({ gameTag: "nope" }, tools), []);
 });

@@ -273,9 +273,16 @@ test("context and crumbs: only numbers, booleans and short tokens from code", ()
       heap: 120,
       osVersion: "18.2",
       pressure: "warning",
+      pitchTag: "#K7QM3RXT",
+      gameTag: "#2B9CDXYZ",
     }),
     null,
   );
+  // a match's tags in their one form only; never a player's, which no field carries
+  assert.match(contextProblem({ gameTag: "K7QM3RXT" }), /gameTag/);
+  assert.match(contextProblem({ pitchTag: "#k7qm3rxt" }), /pitchTag/);
+  assert.match(contextProblem({ pitchTag: "#K7QM3RXI" }), /pitchTag/);
+  assert.match(contextProblem({ playerTag: "#K7QM3RXT" }), /no `playerTag`/);
   assert.match(contextProblem({ ua: "Mozilla" }), /no `ua`/);
   assert.match(contextProblem({ screen: "hello there" }), /screen/);
   assert.match(contextProblem({ device: "iPhone15,2" }), /device/);

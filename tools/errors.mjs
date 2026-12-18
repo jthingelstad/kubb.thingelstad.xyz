@@ -14,7 +14,11 @@
 //       report's stack, its web frames mapped to src/ through the deploy's public source
 //       maps (tools/sourcemap.mjs, cached in build/sourcemaps; --no-map to skip), and,
 //       from version 2 (API.md "An error report"), the moment (context), the last
-//       breadcrumbs and the game it happened in.
+//       breadcrumbs and the game it happened in. A report that names its match's tags
+//       (context.gameTag, context.pitchTag) has them looked up with GET tag/<TAG> on
+//       the live api (a read; --no-tags to skip): a game's replay, while the api still
+//       serves it (28 days, API.md "The replay window"), is saved to
+//       build/errors/tags/<TAG>.json, real names and all, never into git.
 //   node tools/errors.mjs replay <file> [--engine <mm>]
 //       plays a version 2 report's game on this checkout's engine: its start, then each
 //       action to the error, and checks that it reaches the snapshot taken at the
@@ -30,6 +34,10 @@ import { parseRecord, openGamesBucket } from "./games.mjs";
 import { mapStack, mapStore } from "./sourcemap.mjs";
 import { printable } from "./reports.mjs";
 import { errorFingerprint } from "../backend/api/checks.mjs";
+import { tagApi, tagCode } from "../src/net/tags.js";
+
+// The live api, for GET tag/<TAG> (a read, with no Origin: the api takes it as an app's).
+export const TAG_API = "https://play.throwingwood.com/api";
 
 const PREFIX = "errors/";
 const KEY = /^(\d{4}-\d{2}-\d{2})\/(\d{13}-[2-9a-hjkmnp-z]{4,16}\.json\.gz)$/;
@@ -154,6 +162,8 @@ export function describeContext(c) {
   if (Number.isFinite(c.memory)) put("memory", `${c.memory} GB`);
   if (Number.isFinite(c.heap)) put("heap", `${c.heap} MB`);
   put("pressure", c.pressure);
+  put("pitch", c.pitchTag);
+  put("game", c.gameTag);
   if (c.settings && typeof c.settings === "object")
     put(
       "settings",
@@ -217,6 +227,45 @@ export function describeGroup(g, rank = 1, { stack = null } = {}) {
   if (game) lines.push(`  Game: ${game}`);
   if (Array.isArray(e.dropped) && e.dropped.length)
     lines.push(`  Dropped by the api: ${e.dropped.join(", ")}`);
+  return lines.map(printable);
+}
+
+// A report's match tags looked up (`lookup`: src/net/tags.js tagApi's), as lines to
+// print. A game's replay, while the api serves it, is written (`save(code, answer)`,
+// which returns where); a pitch is named only by its link, never its code or players.
+export async function describeTags(context, { lookup, save }) {
+  const lines = [];
+  for (const [label, tag] of [
+    ["Game", context?.gameTag],
+    ["Pitch", context?.pitchTag],
+  ]) {
+    const code = tagCode(tag);
+    if (!code) continue;
+    const link = `https://play.throwingwood.com/t/${code}`;
+    const found = await lookup(tag);
+    if (found.kind !== "found") {
+      lines.push(
+        `  ${label} #${code}: ${found.kind === "none" ? "no such tag (a Quick Pitch's, or gone)" : `not looked up (${found.kind})`}`,
+      );
+      continue;
+    }
+    const a = found.answer;
+    if (a.kind === "game") {
+      const g = a.game ?? {};
+      const seats = Array.isArray(g.players) ? g.players.length : 0;
+      const head = `  Game #${code}: game ${g.n ?? "?"}${g.pitch ? " of a pitch" : ", a match on one device"}, ${seats} seat${seats === 1 ? "" : "s"}, ${link}`;
+      if (a.replay) {
+        const file = await save(code, a);
+        lines.push(`${head}; replay saved to ${file}`);
+      } else
+        lines.push(
+          `${head}; ${g.pitch ? "no replay: its 28 days are over" : "no replay: a match on one device keeps none"}`,
+        );
+    } else
+      lines.push(
+        `  ${label} #${code}: ${a.kind === label.toLowerCase() ? "" : `a ${a.kind}'s tag, `}${link}`,
+      );
+  }
   return lines.map(printable);
 }
 
@@ -361,7 +410,10 @@ async function readEntries(files) {
   return out;
 }
 
-async function show(files, { since, client, top, map = true } = {}) {
+async function show(
+  files,
+  { since, client, top, map = true, tags = true, dir = "build/errors" } = {},
+) {
   const after = since ? Date.parse(since) : 0;
   if (Number.isNaN(after)) throw new Error(`--since ${since} is not a date`);
   const entries = (await readEntries(files)).filter(
@@ -377,12 +429,25 @@ async function show(files, { since, client, top, map = true } = {}) {
   );
   const shown = top ? groups.slice(0, top) : groups;
   const mapFor = map ? mapStore() : null;
+  const tagTools = {
+    lookup: tagApi({ base: TAG_API }).lookup,
+    async save(code, answer) {
+      const file = path.join(dir, "tags", `${code}.json`);
+      await fs.mkdir(path.dirname(file), { recursive: true });
+      await fs.writeFile(file, JSON.stringify(answer, null, 2));
+      return file;
+    },
+  };
   for (const [i, g] of shown.entries()) {
     const lines = String(g.stack ?? "")
       .split("\n")
       .slice(0, 12);
     const stack = mapFor ? await mapStack(lines.join("\n"), mapFor) : lines;
-    console.log(describeGroup(g, i + 1, { stack }).join("\n") + "\n");
+    const out = describeGroup(g, i + 1, { stack });
+    const context = g.latest?.context;
+    if (tags && (context?.gameTag || context?.pitchTag))
+      out.push(...(await describeTags(context, tagTools)));
+    console.log(out.join("\n") + "\n");
   }
   if (shown.length < groups.length)
     console.log(`${groups.length - shown.length} more; --top to see them.`);
@@ -449,6 +514,8 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
       client: flag("client"),
       top,
       map: !rest.includes("--no-map"),
+      tags: !rest.includes("--no-tags"),
+      dir,
     });
   else if (mode === "replay" && files.length === 1) {
     const [entry] = await readEntries(files);
@@ -462,6 +529,6 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     if (!r.ok) process.exitCode = 1;
   } else
     throw new Error(
-      "Usage: node tools/errors.mjs pull [--since <date>] | show [--since <date>] [--client <c>] [--top <n>] [--no-map] [file ...] | replay <file> [--engine <mm>]",
+      "Usage: node tools/errors.mjs pull [--since <date>] | show [--since <date>] [--client <c>] [--top <n>] [--no-map] [--no-tags] [file ...] | replay <file> [--engine <mm>]",
     );
 }
