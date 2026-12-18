@@ -145,13 +145,40 @@ is over it. Answer
 matches and `GameBytesPerDay` bytes a UTC day ("The day's caps"); past them
 `429 too-many`, which the web takes as any failed send (the match waits on the device
 and is tried once more on a later load). The iPhone app sends `game` too, for a signed-in
-match against a bot (its `sendSoloMatch`), with no `file`. With a session, the kept
+match against a bot (`BadgeMoment.soloGame`), with no `file`, and so does Android
+(`SoloGame.message`). With a session, the kept
 recording's key goes on the account's `device` log row as `record`, so its score sheet
 can be read back ("A game's score sheet").
 With badges on ("Badges"), a `game` sent with the session's cookie (the web sends it
 `credentials: "same-origin"` only while its `badges` switch is on) also earns that account
 Throws and Matches; a cookie that is not a session, or a badges job that fails, is logged
 and the match is kept all the same.
+
+**`final`, the client's side** (every client that sends `game`; the api's side is
+"Badges", "Paid at once, checked after"):
+
+- **What it is.** The engine's snapshot text after the match's last action, exactly as
+  the engine wrote it (`snapshot()`; on the apps the save written as the match ended),
+  never rebuilt or reformatted. Its engine hash is the last entry of `hashes`, which is
+  how a client knows it has the right one: the web takes `engine.snapshot()` when
+  `need.kind` is `over` (src/net/record.js); the iPhone, Apple TV and Vision Pro keep the
+  save on the finished match when its FNV hash is the last action's
+  (`FinishedSoloMatch.final`, `game(client:)`); Android sends the track's `snap` when its
+  `hash` is the last action's `h` (`SoloGame.message`). Nothing else is needed: `end`,
+  `options` and `file` play no part in the payment.
+- **Missing or `null`.** The match is played again in the request, as before: slower, but
+  kept and paid the same. A client that cannot be sure it has the last snapshot leaves it
+  out.
+- **Not a string.** The whole `game` is refused, `400 bad-message` (checks.mjs
+  `checkGame`): a client sends a string or nothing.
+- **A string the engine cannot read** (not over, not a snapshot, an engine the reel
+  function does not carry): logged `badges` `final-<why>`, then played again in the
+  request. Nothing is paid from it.
+- **Another match's snapshot, or one edited.** Paid at once from what it says, then the
+  check plays `start` and `actions` and pays what they earned (`differs`) or takes it all
+  back (`refused`). Only the client's own engine output is ever paid for good.
+- **Size.** It counts toward the 256 KB (about 11 KB for a match); a client leaves it out
+  rather than go over, so the match is never lost to it.
 
 ### The day's caps
 
