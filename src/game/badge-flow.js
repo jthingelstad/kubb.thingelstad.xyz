@@ -11,7 +11,13 @@
 //     players   [{ side?, seat?, name, king, me, guest, known }]: a pitch's seats
 //               (a seat with no `side` stands for the one person on a device)
 //     keep      () -> Promise<words | null>: sign in and keep the match (a guest's)
+//     facts     optional: factsAhead's promise, the facts begun before the moment
 //   -> the moment ({ el, close }) or null when nothing is new (or anything failed)
+//
+//   const facts = factsAhead({ call, inputs, where })
+//     the match's facts begun now, on its own engine (the match played again: seconds on
+//     a long match), so they are worked out while the api keeps the match rather than
+//     after it answers; resolves to the facts' answer, or null when the call failed
 import { badgeMoment, todayUtc } from "../net/badges.js";
 import { badgeList } from "../net/badge-list.js";
 import { openBadgeMoment } from "../ui/badge-moment.js";
@@ -25,6 +31,14 @@ export function engineHasBadges(version) {
   return a > 2 || (a === 2 && b >= 1);
 }
 
+export function factsAhead({ call, inputs, where, now = Date.now }) {
+  return Promise.resolve()
+    .then(() =>
+      call("badges.facts", { ...inputs, where, date: todayUtc(now()) }),
+    )
+    .catch(() => null);
+}
+
 export async function runBadgeMoment({
   root,
   call,
@@ -33,6 +47,7 @@ export async function runBadgeMoment({
   players = [],
   next = null,
   keep = null,
+  facts = null,
   now = Date.now,
   open = openBadgeMoment,
 }) {
@@ -45,6 +60,7 @@ export async function runBadgeMoment({
       where,
       date: todayUtc(now()),
       players,
+      facts,
     });
     // every badge (the coins, the bars and ALL BADGES): the served list when it is in
     defs = badgeList(await call("badges.list", {}));

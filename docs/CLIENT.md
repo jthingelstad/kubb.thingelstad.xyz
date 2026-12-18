@@ -1846,6 +1846,14 @@ account alone. On a pitch the client starts the baseline with the match log.
 Only a positive `reward.amount` on the recording response puts chips on the end
 card. A ledger entry from another match cannot supply that amount.
 
+The badge row's facts (`badges.facts`, the match played again in the badges worker:
+about 45 ms of a laptop's time an action, five seconds for a 110-action match) are begun
+the moment the match ends (`factsAhead`, web 3.2.7), while the POST is in flight; the
+moment uses them once the baseline and the POST are in. Before, they were begun only
+after the POST answered, so the row waited for the api's own replay of the match (about
+85 ms an action on the reel function, API.md "Badges") and then for this one. The row
+still shows only for a match the api kept.
+
 ## Kept answers
 
 Web 3.1.11 (the owner, 2026-12-14: "there is noticable lag from when I open a page before

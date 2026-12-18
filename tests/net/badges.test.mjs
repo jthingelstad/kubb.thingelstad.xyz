@@ -17,7 +17,11 @@ import {
   seatProof,
 } from "../../src/net/badges.js";
 import { badgesCaller, badgesHost } from "../../src/engine/badges-host.js";
-import { engineHasBadges, runBadgeMoment } from "../../src/game/badge-flow.js";
+import {
+  engineHasBadges,
+  factsAhead,
+  runBadgeMoment,
+} from "../../src/game/badge-flow.js";
 import { seatProof as apiProof } from "../../backend/api/badges.mjs";
 
 const sources = bundleLua();
@@ -194,6 +198,66 @@ test("the flow on the page's own engine when there is no worker, and nothing new
     open: () => "opened",
   });
   assert.equal(none, "opened"); // a refusal is an empty list: the cards decide
+});
+
+// The facts begun at the match's end, while the api keeps the match (2026-12-18: the end
+// card's badges waited for the api's answer, then for this page's own replay of the
+// match): the facts are asked once, at once, and the moment uses them; a call that failed
+// is no moment, never a throw.
+test("factsAhead: the facts begun at once, asked once, a failure no moment", async () => {
+  const asked = [];
+  const counting = (method, args) => {
+    asked.push(method);
+    return call(method, args);
+  };
+  const facts = factsAhead({
+    call: counting,
+    inputs,
+    where: "device",
+    now: () => Date.UTC(2026, 11, 18, 4, 33),
+  });
+  // begun before anything else is asked (the api's answer, the account's counts)
+  await Promise.resolve();
+  await Promise.resolve();
+  assert.deepEqual(asked, ["badges.facts"]);
+  const early = await facts;
+  assert.equal(early.ok, true);
+  assert.equal(early.match.date, "2026-12-18");
+  const opened = [];
+  await runBadgeMoment({
+    root: null,
+    call: counting,
+    inputs,
+    where: "device",
+    facts,
+    players: [{ me: true, known: {} }],
+    open: (root, o) => {
+      opened.push(o.players);
+      return null;
+    },
+  });
+  assert.equal(opened.length, 1);
+  assert.ok(opened[0][0].changes.some((c) => c.id === "played"));
+  assert.equal(asked.filter((m) => m === "badges.facts").length, 1);
+  // a facts call that fails: null, and the moment shows nothing new
+  const failed = factsAhead({
+    call: async () => {
+      throw new Error("worker gone");
+    },
+    inputs,
+    where: "device",
+  });
+  assert.equal(await failed, null);
+  const none = await runBadgeMoment({
+    root: null,
+    call,
+    inputs,
+    where: "device",
+    facts: failed,
+    players: [{ me: true, known: {} }],
+    open: (root, o) => o.players,
+  });
+  assert.deepEqual(none, []);
 });
 
 // Guest or not at a match's end comes from the account, never from a badges call that
