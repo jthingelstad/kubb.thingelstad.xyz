@@ -256,13 +256,41 @@ export async function replayError(game, { engines, only = null }) {
     return true;
   };
   if (game.kind === "practice") {
-    engine.newPractice(game.opts ?? {});
+    engine.newPractice({ ...(game.opts ?? {}) });
+    if (game.opts?.level) engine.setLevel(game.opts.level);
     const ops = game.ops ?? [];
+    // a practice's steps go to their own methods, as tools/reports.mjs replays them:
+    // `apply` takes a throw alone (Codex on #536)
+    const practiceStep = (op, i) => {
+      if (op?.type === "throw") return step(op, i);
+      try {
+        if (op?.type === "reset") engine.reset();
+        else if (op?.type === "drill") engine.setDrill(op.on);
+        else if (op?.type === "surface") engine.setSurface(op.surface);
+        else {
+          lines.push(
+            `  ${String(i + 1).padStart(4)} ${op?.type ?? "?"} skipped (not a practice step)`,
+          );
+          return false;
+        }
+      } catch (error) {
+        lines.push(
+          `  ${String(i + 1).padStart(4)} ${op.type} refused (${error.message})`,
+        );
+        ok = false;
+        return false;
+      }
+      return true;
+    };
     let n = 0;
     for (const [i, op] of ops.entries())
-      if (step(op, i)) n++;
+      if (practiceStep(op, i)) n++;
       else break;
     lines.push(`Practice: ${n} of ${ops.length} steps applied.`);
+    if (game.cut?.some((c) => c === "ops-before" || c === "ops-size"))
+      lines.push(
+        "  (its oldest steps were cut, so the pieces may stand otherwise than at the error)",
+      );
   } else if (game.start) {
     engine.restore(game.start);
     const actions = game.actions ?? [];
