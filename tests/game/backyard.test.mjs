@@ -17,13 +17,13 @@ import {
 const you = { name: "Mossy Myrtle", level: "club" };
 
 test("a device with nothing kept plays one bot at the kept computer level", () => {
-  assert.deepEqual(lineupOf(null), { sides: 1, A: [], B: ["club"] });
+  assert.deepEqual(lineupOf(null), { sides: 1, A: [], B: ["beginner"] });
   assert.deepEqual(lineupOf({ computer: "pro" }), {
     sides: 1,
     A: [],
     B: ["pro"],
   });
-  assert.deepEqual(lineupOf({ computer: "kid" }).B, ["club"]);
+  assert.deepEqual(lineupOf({ computer: "kid" }).B, ["beginner"]);
 });
 
 test("1 v 1 is the match it always was: Team B the computer, cpu B", () => {
@@ -63,7 +63,7 @@ test("ADD BOT seats the team with fewer players, Team A when even; LEVEL changes
   });
   assert.deepEqual(lineupOf(keptLineup(two)), two);
   assert.deepEqual(matchTeams(addBot(lineupOf({}), "pro"), you).teams.B, {
-    players: [{ cpu: true, level: "club", name: "Club Bot" }],
+    players: [{ cpu: true, level: "beginner", name: "Beginner Bot" }],
   });
   l = setBot(l, "B", 1, "beginner");
   assert.deepEqual(seatNames(l).B, ["Club Bot", "Beginner Bot"]);

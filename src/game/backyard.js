@@ -22,7 +22,7 @@ export const SIDES = Object.freeze([1, 2, 3, 6]);
 export const MAX_SIDE = 6;
 const LEVELS = ["beginner", "club", "pro"];
 const LEVEL_WORD = { beginner: "Beginner", club: "Club", pro: "Pro" };
-const level = (v, fallback = "club") => (LEVELS.includes(v) ? v : fallback);
+const level = (v, fallback = "beginner") => (LEVELS.includes(v) ? v : fallback);
 const clampSides = (n) =>
   Math.min(MAX_SIDE, Math.max(1, Math.floor(Number(n) || 1)));
 

@@ -577,8 +577,10 @@ export function throughScene(o, card) {
   return { surface: pick("surface"), set: pick("set") };
 }
 
+// A Beginner bot unless the player chose another (Jamie, 2026-12-17: "Make Beginner the
+// default in both places": the home row and the options card).
 export const SOLO_DEFAULTS = {
-  computer: "club",
+  computer: "beginner",
   surface: "grass",
   opening: "2-4-6",
   raising: "hand",
