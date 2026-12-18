@@ -1965,10 +1965,10 @@ test("/: the Android preview links to the published APK and its install steps", 
     "https://github.com/jthingelstad/throwingwood-android/releases";
   assert.ok(
     android.includes(
-      `href="${releases}/download/v3.2.0-preview.1/Throwing-Wood-3.2.0-preview.1.apk"`,
+      `href="${releases}/download/v3.2.0-preview.2/Throwing-Wood-3.2.0-preview.2.apk"`,
     ),
   );
-  assert.ok(android.includes(`href="${releases}/tag/v3.2.0-preview.1"`));
+  assert.ok(android.includes(`href="${releases}/tag/v3.2.0-preview.2"`));
   assert.match(android, /Download APK \(35 MB\)/);
   assert.ok(footer().includes('href="/#on-android"'));
 });

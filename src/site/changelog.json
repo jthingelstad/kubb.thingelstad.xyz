@@ -1,6 +1,15 @@
 [
   {
     "part": "web",
+    "version": "3.2.17",
+    "date": "2026-12-18",
+    "engine": "3.2.0",
+    "notes": [
+      "The Android preview download is now Preview 2. Install it over Preview 1 and your saved game stays."
+    ]
+  },
+  {
+    "part": "web",
     "version": "3.2.16",
     "date": "2026-12-18",
     "engine": "3.2.0",

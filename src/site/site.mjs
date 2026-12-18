@@ -114,7 +114,7 @@ export const ANDROID_REPO =
 export const PLAYDATE_REPO = "https://github.com/jthingelstad/playdate-kubb";
 
 // Pin the APK and its installation instructions to the same GitHub prerelease.
-const androidBuild = "3.2.0-preview.1";
+const androidBuild = "3.2.0-preview.2";
 export const ANDROID_PREVIEW = {
   label: `${androidBuild.split(".").slice(0, 2).join(".")} PREVIEW`,
   apk: `${ANDROID_REPO}/releases/download/v${androidBuild}/Throwing-Wood-${androidBuild}.apk`,
