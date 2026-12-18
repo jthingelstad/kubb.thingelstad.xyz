@@ -1879,7 +1879,9 @@ export class Game {
   // One side of the score strip (hud.js updateStrip): { face, name }. A side of
   // several is "Us" or "Them" (its players' names while watching); against the
   // computer its side is its level's bot; your side's face is your avatar when you
-  // are signed in. face null is a guest's.
+  // are signed in. face null is a guest's. A replay plays no side, so there the
+  // match's "Computer" side is its level's bot too, as the end card names it (web 3.2.4;
+  // Jamie, 2026-12-17: "show the bot's name and face in the web's solo replay").
   sideLook(X) {
     const team = this.need?.teams?.[X] ?? `Team ${X}`;
     const mine = this.mySide();
@@ -1888,7 +1890,10 @@ export class Game {
     // seat's leave to run the computer's turns, which every host has (Codex on web PR
     // #473); the bot by its level there
     const bot =
-      this.mode === "match" && !!mine && X !== mine ? this.lineupBot(X) : null;
+      this.mode === "match" &&
+      ((!!mine && X !== mine) || (!mine && team === "Computer"))
+        ? this.lineupBot(X)
+        : null;
     const cpu = !!bot;
     const face = cpu
       ? { bot: bot?.bot ?? "club" }

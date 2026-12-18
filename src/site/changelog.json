@@ -1,6 +1,15 @@
 [
   {
     "part": "web",
+    "version": "3.2.4",
+    "date": "2026-12-17",
+    "engine": "3.2.0",
+    "notes": [
+      "Watching a replay of a game against a bot shows the bot by its name and face."
+    ]
+  },
+  {
+    "part": "web",
     "version": "3.2.3",
     "date": "2026-12-17",
     "engine": "3.2.0",
