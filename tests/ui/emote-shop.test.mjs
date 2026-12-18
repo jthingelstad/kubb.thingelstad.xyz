@@ -20,7 +20,6 @@ import {
 } from "../../src/ui/emotes.js";
 import { NEW_IN_SHOP, openLockerTab } from "../../src/ui/look/locker.jsx";
 import { setFrames } from "../../src/ui/motion.js";
-import { starWhenOwned } from "../../src/ui/look/gift.jsx";
 
 // a count (src/ui/motion.js) runs its frames at once here, so a balance reads its end
 let clock = 0;
@@ -970,7 +969,7 @@ test("a missing catalog leaves a retryable Locker", async () => {
   assert.ok(model.cat && model.mine && !model.failed);
 });
 
-test("from the gift card: the Locker opens on the shop, or stars the emote given", async () => {
+test("from the gift card: the Locker opens on the shop, or on the emote given", async () => {
   const root = document.createElement("div");
   let mine = {
     owned: [...FREE],
@@ -997,29 +996,43 @@ test("from the gift card: the Locker opens on the shop, or stars the emote given
   await tab(root, "locker");
   assert.ok(byTest(root, "locker-shop"));
   shop.close("tab");
-  // ADD TO FAVORITES: the gift is owned; with the free eight as the favorites the list
-  // is full, so nothing is saved and the Locker says to take one off first
+  // SEE IT IN THE LOCKER: the gift is owned; the Locker opens on its card, marked
+  // owned, the favorites left as they are (the free eight are the most there can be)
   const gift = RAW.emotes.find(
     (e) => !e.defaultAvailable && e.tier === "club",
   ).id;
   mine = { ...mine, owned: [...FREE, gift] };
-  const full = openShop(root, { api, catalog: catalogOf() });
-  starWhenOwned(full.model, gift);
+  // the card plays the emote: its art and sound through stand-ins, as the card's tests
+  const { catalog, sounds } = playable();
+  let unlocked = 0;
+  const seen = openShop(root, {
+    api,
+    catalog,
+    sounds,
+    sound: { unlock: () => unlocked++ },
+    show: gift,
+  });
   await settle();
   await settle();
-  assert.deepEqual(saved, []);
+  assert.ok(byTest(root, "emote-buy"));
   assert.equal(
-    byTest(root, "emote-shop-said").textContent,
-    EMOTES_TEXT.favFull,
+    byTest(root, "emote-buy-title").textContent,
+    RAW.emotes.find((e) => e.id === gift).name,
   );
-  full.close("tab");
-  // with room, it goes at the end of the favorites, saved at once
-  mine = { ...mine, fav: FREE.slice(0, 3) };
-  const room = openShop(root, { api, catalog: catalogOf() });
-  starWhenOwned(room.model, gift);
+  assert.ok(byTest(root, "emote-buy-owned"));
+  assert.equal(byTest(root, "emote-buy-yes"), null);
+  // the gift card's tap is the gesture that lets its sound start
+  assert.equal(unlocked, 1);
+  // its close leaves the Locker, the focus on the emote in Your emotes
+  const tile = tileOf(root, gift);
+  let focused = null;
+  tile.focus = () => (focused = tile);
+  byTest(root, "emote-buy-close").dispatch("click");
   await settle();
-  await settle();
-  assert.deepEqual(saved, [[...FREE.slice(0, 3), gift]]);
-  assert.deepEqual(favIds(root), [...FREE.slice(0, 3), gift]);
-  room.close("tab");
+  assert.equal(byTest(root, "emote-buy"), null);
+  assert.ok(byTest(root, "locker-shop"));
+  assert.equal(focused, tile);
+  assert.ok(ownedIds(root).includes(gift));
+  assert.deepEqual(saved, []);
+  seen.close("tab");
 });

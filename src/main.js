@@ -131,7 +131,7 @@ import { openYouTab } from "./ui/look/you.jsx";
 import { openSettingsTab } from "./ui/look/settings.jsx";
 import { openBadgesTab } from "./ui/look/badges.jsx";
 import { openLockerTab } from "./ui/look/locker.jsx";
-import { openGiftCard, starWhenOwned, whenQuiet } from "./ui/look/gift.jsx";
+import { openGiftCard, whenQuiet } from "./ui/look/gift.jsx";
 import { newsApi, giftsOf } from "./net/news.js";
 import { tabsFor } from "./ui/look/bars.jsx";
 import { WIDE_QUERY } from "./ui/wide.js";
@@ -749,9 +749,9 @@ async function bootHome() {
         tab = openBadgesTab(host, { list, mine, onClose });
         return tab;
       },
-      // shop: open on the whole shop; star: an emote to put in the favorites (both
-      // from the gift card)
-      locker: async (host, { onClose, shop = false, star = null }) => {
+      // shop: open on the whole shop; emote: an emote to open on its card (both from
+      // the gift card; not `show`, which is the shell's own)
+      locker: async (host, { onClose, shop = false, emote = null }) => {
         const eng = await engineReady.catch(() => null);
         let defs = null;
         try {
@@ -766,6 +766,7 @@ async function bootHome() {
         locker = openLockerTab(host, {
           api: emotesApi({ base: apiUrl() }),
           shop,
+          show: emote,
           sound: lockerSound(),
           muted: () => !!prefs.get("muted", false),
           chips: earned,
@@ -787,7 +788,6 @@ async function bootHome() {
             loadChips();
           },
         });
-        if (star) starWhenOwned(locker.model, star);
         return locker;
       },
     },
@@ -849,7 +849,7 @@ async function bootHome() {
   // and emotes paid to the account and not seen yet, asked once a load once the account
   // is heard, shown over the home once nothing else is over it (the opening, a sheet,
   // Your games). Either button marks every gift shown seen, on every device; OPEN THE
-  // SHOP opens the Locker on the shop, ADD TO FAVORITES the Locker with the emote starred.
+  // SHOP opens the Locker on the shop, SEE IT IN THE LOCKER the Locker on the emote's card.
   let giftsAsked = false;
   async function offerGifts() {
     if (giftsAsked || !account || !socialOn("badges") || !apiUrl()) return;
@@ -885,7 +885,7 @@ async function bootHome() {
       balance: Number.isFinite(answer?.balance) ? answer.balance : null,
       cat,
       shop: lockerOn,
-      favorites: lockerOn,
+      locker: lockerOn,
       onChoose: (why, view) => {
         api
           .seen(view.ids)
@@ -894,8 +894,8 @@ async function bootHome() {
             /* not marked: the card shows again on the next load */
           });
         if (why === "shop") shell.show("locker", { shop: true });
-        else if (why === "favorites")
-          shell.show("locker", { star: view.items[0].emote.id });
+        else if (why === "locker")
+          shell.show("locker", { emote: view.items[0].emote.id });
       },
     });
   }

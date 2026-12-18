@@ -1,8 +1,8 @@
 // The gift card (src/ui/look/gift.jsx, src/net/news.js; API.md "Gifts"): the gifts of
 // chips and emotes a signed-in player has not seen, shown once over the home. One gift
 // of chips, one emote, or several in a list; LATER and the one go button (OPEN THE
-// SHOP, or ADD TO FAVORITES for an emote) each close it once and say which; Escape is
-// LATER. The news calls, and the waits before it shows and before an emote is starred.
+// SHOP, or SEE IT IN THE LOCKER for an emote) each close it once and say which; Escape
+// is LATER. The news calls, and the wait before it shows.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -13,7 +13,6 @@ import {
   GIFT_TEXT,
   giftView,
   openGiftCard,
-  starWhenOwned,
   whenQuiet,
 } from "../../src/ui/look/gift.jsx";
 
@@ -84,7 +83,7 @@ test("what the card shows: chips, an emote, several, and the go button", () => {
   assert.equal(chips.chips, true);
   const emote = giftView([EMOTE], CAT);
   assert.equal(emote.kind, "emote");
-  assert.equal(emote.go, "favorites");
+  assert.equal(emote.go, "locker");
   assert.equal(emote.items[0].emote.id, CLUB.id);
   assert.equal(emote.chips, false);
   // an emote this page's catalog does not know shows as the gift's words alone
@@ -99,7 +98,7 @@ test("what the card shows: chips, an emote, several, and the go button", () => {
   assert.deepEqual(many.ids, ["christmas-2026", "thanks-32"]);
   // no Locker, nothing to open: GOT IT
   assert.equal(giftView([CHRISTMAS], CAT, { shop: false }).go, "ok");
-  assert.equal(giftView([EMOTE], CAT, { favorites: false }).go, "ok");
+  assert.equal(giftView([EMOTE], CAT, { locker: false }).go, "ok");
   assert.equal(giftView([], CAT), null);
 });
 
@@ -139,7 +138,7 @@ test("one gift of chips: the band, the title, the amount, the message, the balan
   assert.equal(chosen.length, 1);
 });
 
-test("one emote: its still, A new emote, its name and tier, ADD TO FAVORITES", () => {
+test("one emote: its still, A new emote, its name and tier, SEE IT IN THE LOCKER", () => {
   const root = host();
   const chosen = [];
   openGiftCard(root, {
@@ -160,9 +159,9 @@ test("one emote: its still, A new emote, its name and tier, ADD TO FAVORITES", (
   assert.equal(text(root.querySelector(".lk-gift-message")), EMOTE.message);
   // no chips came: no balance
   assert.equal(byTest(root, "gift-balance"), null);
-  assert.equal(text(byTest(root, "gift-go")), "ADD TO FAVORITES");
+  assert.equal(text(byTest(root, "gift-go")), "SEE IT IN THE LOCKER");
   byTest(root, "gift-go").dispatch("click");
-  assert.deepEqual(chosen, [["favorites", CLUB.id]]);
+  assert.deepEqual(chosen, [["locker", CLUB.id]]);
 });
 
 test("several: While you were away, a row each, the balance; Escape is LATER", () => {
@@ -282,48 +281,4 @@ test("the card waits for the opening and any other dialog, and gives up on stop"
   );
   await wait();
   assert.equal(stopped, false);
-});
-
-test("ADD TO FAVORITES stars the emote once the Locker shows it owned", () => {
-  const listeners = new Set();
-  const starred = [];
-  const model = {
-    cat: CAT,
-    mine: null,
-    owned: false,
-    owns() {
-      return this.owned;
-    },
-    star: (id) => starred.push(id),
-    listen(fn) {
-      listeners.add(fn);
-      return () => listeners.delete(fn);
-    },
-  };
-  const tell = () => [...listeners].forEach((fn) => fn());
-  starWhenOwned(model, CLUB.id);
-  assert.equal(listeners.size, 1);
-  // the kept answer, from before the gift: not owned yet
-  model.mine = { owned: [], fav: [] };
-  tell();
-  assert.deepEqual(starred, []);
-  model.owned = true;
-  model.mine = {
-    owned: [CLUB.id],
-    fav: ["timber"].filter((id) => CAT.byId.has(id)),
-  };
-  tell();
-  assert.deepEqual(starred, [CLUB.id]);
-  assert.equal(listeners.size, 0);
-  // already a favorite: left as it is (a star would take it off)
-  const again = [];
-  starWhenOwned(
-    {
-      ...model,
-      mine: { owned: [CLUB.id], fav: [CLUB.id] },
-      star: (id) => again.push(id),
-    },
-    CLUB.id,
-  );
-  assert.deepEqual(again, []);
 });

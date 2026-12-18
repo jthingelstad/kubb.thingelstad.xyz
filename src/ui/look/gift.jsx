@@ -7,7 +7,7 @@
 //   chips      the chip on a baton disc, the gift's title, "+1,000 chips", its message,
 //              the balance, LATER and OPEN THE SHOP
 //   an emote   its still in a baton frame, "A new emote", its name and tier, the
-//              message, LATER and ADD TO FAVORITES
+//              message, LATER and SEE IT IN THE LOCKER
 //   several    "While you were away", a row each (art, amount or name, the message),
 //              the balance, LATER and OPEN THE SHOP
 //
@@ -15,24 +15,22 @@
 // (LATER), closes the card; the caller marks every gift shown as seen. Focus moves into
 // the card and goes back where it was afterwards; Tab stays inside it.
 //
-//   giftView(gifts, cat, { shop, favorites })  what the card shows (pure)
-//   const g = openGiftCard(host, { gifts, balance, cat, shop, favorites, onChoose })
+//   giftView(gifts, cat, { shop, locker })  what the card shows (pure)
+//   const g = openGiftCard(host, { gifts, balance, cat, shop, locker, onChoose })
 //     gifts      src/net/news.js giftsOf(answer), at least one
 //     balance    the chips after them, or null
 //     cat        the emote catalog (src/net/emotes.js readCatalog), or null
 //     shop       the Shop can open (the Locker tab is there)
-//     favorites  an emote can be put in the favorites (emotes are on)
-//     onChoose   ("later" | "shop" | "favorites" | "ok", view) once, as it closes
+//     locker     the Locker can open on the emote (emotes are on)
+//     onChoose   ("later" | "shop" | "locker" | "ok", view) once, as it closes
 //   -> { el, view, close() }
 //
 //   await whenQuiet(ok, { stop })  true once nothing else is over the page (the
 //                            opening gone, no other dialog showing) and ok() says yes;
 //                            false once stop() does
-//   starWhenOwned(model, id) ADD TO FAVORITES in the Locker it opens
 import { render } from "preact";
 import { useLayoutEffect, useRef } from "preact/hooks";
 import { CHIP_COUNTER, EMOTES_TEXT } from "../emotes.js";
-import { quickEight } from "../../net/emotes.js";
 import { chipsWords } from "./bars.jsx";
 
 export const GIFT_TEXT = {
@@ -44,7 +42,7 @@ export const GIFT_TEXT = {
   yourChips: "Your chips",
   later: "LATER",
   shop: "OPEN THE SHOP",
-  favorites: "ADD TO FAVORITES",
+  locker: "SEE IT IN THE LOCKER",
   ok: "GOT IT",
   tier: (e) =>
     e?.flag ? "Flag" : e?.tier ? (EMOTES_TEXT.tiers[e.tier] ?? null) : null,
@@ -53,8 +51,10 @@ const T = GIFT_TEXT;
 
 // What the card shows: one gift with an emote the catalog knows is the emote card,
 // one gift otherwise the chips card, more the list. The go button opens the Shop, or
-// for the emote card puts it in the favorites; GOT IT where neither can be done.
-export function giftView(gifts, cat, { shop = true, favorites = true } = {}) {
+// for the emote card the Locker on that emote's own card; GOT IT where neither can be
+// done. (Not ADD TO FAVORITES: every player starts with the free eight as the
+// favorites, the most there can be, so for nearly everyone it starred nothing.)
+export function giftView(gifts, cat, { shop = true, locker = true } = {}) {
   const items = (gifts ?? []).map((g) => ({
     id: g.id,
     chips: Number.isSafeInteger(g.chips) && g.chips > 0 ? g.chips : 0,
@@ -66,7 +66,7 @@ export function giftView(gifts, cat, { shop = true, favorites = true } = {}) {
   const one = items.length === 1 ? items[0] : null;
   const kind = !one ? "several" : one.emote ? "emote" : "chips";
   const go =
-    kind === "emote" ? (favorites ? "favorites" : "ok") : shop ? "shop" : "ok";
+    kind === "emote" ? (locker ? "locker" : "ok") : shop ? "shop" : "ok";
   return {
     kind,
     items,
@@ -263,11 +263,11 @@ export function openGiftCard(
     balance = null,
     cat = null,
     shop = true,
-    favorites = true,
+    locker = true,
     onChoose = null,
   },
 ) {
-  const view = giftView(gifts, cat, { shop, favorites });
+  const view = giftView(gifts, cat, { shop, locker });
   if (!view || !host) return null;
   const doc = globalThis.document;
   const back = doc?.activeElement ?? null;
@@ -336,25 +336,5 @@ export function whenQuiet(
       setTimeout(look, every);
     };
     look();
-  });
-}
-
-// ADD TO FAVORITES, in the Locker it opens (src/ui/look/locker.jsx; the Locker's own
-// star, src/ui/emotes.js lockerModel): once the Locker's answer shows the emote owned,
-// starred if it is not a favorite already. With eight favorites (the free eight until
-// the player chooses) the Locker says to take one off first, and the emote waits in
-// Your emotes for its star.
-export function starWhenOwned(model, id) {
-  let stop = null;
-  const ready = () => !!model?.cat && !!model?.mine && model.owns(id) === true;
-  const act = () => {
-    stop?.();
-    stop = null;
-    if (!quickEight(model.cat, model.mine).includes(id)) model.star(id);
-  };
-  if (!model) return;
-  if (ready()) return act();
-  stop = model.listen(() => {
-    if (ready()) act();
   });
 }
