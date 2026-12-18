@@ -2,7 +2,12 @@
 // and at which level. The deployed Workers set LOG; `wrangler dev` and the tests do not.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { LOG_EVENTS, say, short } from "../../backend/pitch-server/src/log.mjs";
+import {
+  caught,
+  LOG_EVENTS,
+  say,
+  short,
+} from "../../backend/pitch-server/src/log.mjs";
 
 function sink() {
   const lines = [];
@@ -26,6 +31,7 @@ test("a failure is always written; the rest only when LOG is on", () => {
       ["warn", "record-failed"],
       ["warn", "lobby-failed"],
       ["error", "alarm-failed"],
+      ["error", "exception"],
     ],
   );
   const loud = sink();
@@ -71,4 +77,37 @@ test("a line is one object, and an event that is not on the list is no line", ()
   ]);
   assert.equal(short(new Error("x".repeat(500))).length, 200);
   assert.equal(short(null), "");
+});
+
+test("caught: an error nothing else caught is written as an exception and thrown again", async () => {
+  const out = sink();
+  assert.equal(
+    await caught({}, "alarm", { pitch: "abcdefgh23" }, async () => 7, out),
+    7,
+  );
+  assert.equal(out.lines.length, 0);
+  await assert.rejects(
+    caught(
+      {},
+      "alarm",
+      { pitch: "abcdefgh23" },
+      async () => {
+        throw new TypeError("no such row");
+      },
+      out,
+    ),
+    /no such row/,
+  );
+  assert.deepEqual(out.lines, [
+    {
+      level: "error",
+      line: {
+        event: "exception",
+        where: "alarm",
+        pitch: "abcdefgh23",
+        name: "TypeError",
+        message: "no such row",
+      },
+    },
+  ]);
 });

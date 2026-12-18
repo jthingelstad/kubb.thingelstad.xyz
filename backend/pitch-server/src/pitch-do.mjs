@@ -35,7 +35,7 @@ import {
 } from "../core.mjs";
 import { houseLevel, houseNext, playingNowOn } from "./house.mjs";
 import { allowed, placeHash } from "./http.mjs";
-import { say, short } from "./log.mjs";
+import { caught, say, short } from "./log.mjs";
 import {
   PUSH,
   pushRequest,
@@ -173,7 +173,7 @@ export class PitchDO extends DurableObject {
     ctx.setWebSocketAutoResponse(
       new WebSocketRequestResponsePair("ping", "pong"),
     );
-    ctx.blockConcurrencyWhile(() => this.wake());
+    ctx.blockConcurrencyWhile(() => caught(env, "wake", {}, () => this.wake()));
   }
 
   schema() {
@@ -249,8 +249,35 @@ export class PitchDO extends DurableObject {
   }
 
   // ---------- events ----------
+  //
+  // Each entry the runtime calls writes an `exception` line for an error nothing else
+  // caught, and throws it again (log.mjs `caught`).
 
-  async fetch(request) {
+  fetch(request) {
+    return this.caught("fetch", () => this.onFetch(request));
+  }
+
+  webSocketMessage(ws, message) {
+    return this.caught("message", () => this.onMessage(ws, message));
+  }
+
+  webSocketClose(ws, code, reason) {
+    return this.caught("close", () => this.onClose(ws, code, reason));
+  }
+
+  webSocketError(ws) {
+    return this.caught("socket-error", () => this.gone(ws));
+  }
+
+  alarm() {
+    return this.caught("alarm", () => this.onAlarm());
+  }
+
+  caught(where, run) {
+    return caught(this.env, where, { pitch: this.code ?? null }, run);
+  }
+
+  async onFetch(request) {
     if (this.wiping) await this.wiping;
     const url = new URL(request.url);
     const code = url.searchParams.get("pitch") ?? "";
@@ -375,8 +402,12 @@ export class PitchDO extends DurableObject {
       if (!res.ok) await res.body?.cancel();
       if (record === undefined)
         say(this.env, "record-failed", { pitch: code, status: res.status });
-    } catch {
-      say(this.env, "record-failed", { pitch: code, status: 0 });
+    } catch (err) {
+      say(this.env, "record-failed", {
+        pitch: code,
+        status: 0,
+        message: short(err),
+      });
     } finally {
       clearTimeout(timer);
     }
@@ -417,7 +448,7 @@ export class PitchDO extends DurableObject {
 
   // No await on the way through unless a wipe is still being made: the relay path from
   // receive to send is synchronous.
-  async webSocketMessage(ws, message) {
+  async onMessage(ws, message) {
     if (this.wiping) await this.wiping;
     const at = ws.deserializeAttachment();
     if (!at?.conn || !this.state) return;
@@ -430,16 +461,12 @@ export class PitchDO extends DurableObject {
     });
   }
 
-  async webSocketClose(ws, code, reason) {
+  async onClose(ws, code, reason) {
     // The runtime should answer a client's close itself; answer it in case it did not
     // (a second close() is ignored).
     try {
       ws.close(replyCode(code), String(reason ?? "").slice(0, 120));
     } catch {}
-    await this.gone(ws);
-  }
-
-  async webSocketError(ws) {
     await this.gone(ws);
   }
 
@@ -455,7 +482,7 @@ export class PitchDO extends DurableObject {
     if (this.state) this.handle({ type: "close", conn: at.conn });
   }
 
-  async alarm() {
+  async onAlarm() {
     if (this.wiping) await this.wiping;
     this.alarmSet = null; // it fired
     if (!this.state) return;
@@ -622,6 +649,7 @@ export class PitchDO extends DurableObject {
 
   async attempt(e) {
     let status = 0;
+    let cause; // why there was no answer: a timeout, or the error the fetch threw
     let later = null; // a 429's retry-after
     // A timer of our own, cleared on the answer: AbortSignal.timeout's timer would run
     // on after the answer and keep the object awake (and in-flight) for its full span.
@@ -648,8 +676,9 @@ export class PitchDO extends DurableObject {
       status = res.status;
       later = retryAfterMs(status, res.headers.get("retry-after"));
       await res.body?.cancel();
-    } catch {
+    } catch (err) {
       status = 0; // no answer
+      cause = short(err);
     } finally {
       clearTimeout(timer);
     }
@@ -711,6 +740,7 @@ export class PitchDO extends DurableObject {
         topic: e.topic,
         status,
         tries,
+        ...(cause ? { message: cause } : {}),
       });
       this.retry.delete(e.k);
       this.handle({ type: "dropped", k: e.k });
@@ -734,6 +764,7 @@ export class PitchDO extends DurableObject {
         topic: e.topic,
         status, // 0: no answer in time
         tries,
+        ...(cause ? { message: cause } : {}),
       });
     this.syncAlarm();
   }

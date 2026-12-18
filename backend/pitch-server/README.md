@@ -241,25 +241,28 @@ Roll back by deploying the previous commit.
   kept is what the code writes (`src/log.mjs`), one object a line, so every field can be
   filtered on in the dashboard's Workers Logs (Query Builder: `event = "push-failed"`):
 
-  | `event`          | When                                                                                                                    | Fields                                                                             |
-  | ---------------- | ----------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
-  | `join`, `leave`  | a socket opened or closed on a pitch                                                                                    | `pitch`, `sockets` (on it now)                                                     |
-  | `refused`        | a connection refused (426, 400, 403, 429, 503)                                                                          | `status`, `why` (`upgrade`, `code`, `origin`, `connections`, `pitches`, `sockets`) |
-  | `wipe`           | a pitch was wiped (idle 30 days, or the local dev op)                                                                   | `pitch`                                                                            |
-  | `abandoned`      | a running match none of whose people had been on for 10 minutes, ended by the pitch (PROTOCOL.md section 4a)            | `pitch`, `n`, `seq`                                                                |
-  | `own-away`       | a player came back on another device and its own away member gave up its place (PROTOCOL.md section 3b)                 | `pitch`                                                                            |
-  | `push-failed`    | AWS did not take a push: the first try and every tenth                                                                  | `pitch`, `k`, `topic`, `status` (0: no answer), `tries`                            |
-  | `push-recovered` | a push got through after failing                                                                                        | `pitch`, `k`, `topic`, `tries`                                                     |
-  | `push-dropped`   | a push given up: a 4xx but 401/408/429, or `PUSH_TRIES_MAX` tries                                                       | `pitch`, `k`, `topic`, `status`, `tries`                                           |
-  | `keep-too-long`  | a match's kept replay over 256 KB, not pushed                                                                           | `pitch`, `n`, `acts`, `bytes`                                                      |
-  | `outbox-full`    | the outbox at its bound: its oldest pushes dropped                                                                      | `pitch`, `dropped`, `held`                                                         |
-  | `push-capped`    | a `start` or `act` not pushed: the pitch's day of pushes is spent (PROTOCOL.md "Pushes"); the first and every hundredth | `pitch`, `k`, `capped` (since the pitch woke)                                      |
-  | `listing-failed` | the open games list did not take a report                                                                               | `pitch`, `message`                                                                 |
-  | `record-failed`  | the api did not answer the pitch's record read; the pitch opens on what it holds (PROTOCOL.md 4d)                       | `pitch`, `status`                                                                  |
-  | `alarm-failed`   | the alarm could not be set or cleared                                                                                   | `pitch`, `message`                                                                 |
+  | `event`          | When                                                                                                                                                                   | Fields                                                                                       |
+  | ---------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
+  | `join`, `leave`  | a socket opened or closed on a pitch                                                                                                                                   | `pitch`, `sockets` (on it now)                                                               |
+  | `refused`        | a connection refused (426, 400, 403, 429, 503)                                                                                                                         | `status`, `why` (`upgrade`, `code`, `origin`, `connections`, `pitches`, `sockets`)           |
+  | `wipe`           | a pitch was wiped (idle 30 days, or the local dev op)                                                                                                                  | `pitch`                                                                                      |
+  | `abandoned`      | a running match none of whose people had been on for 10 minutes, ended by the pitch (PROTOCOL.md section 4a)                                                           | `pitch`, `n`, `seq`                                                                          |
+  | `own-away`       | a player came back on another device and its own away member gave up its place (PROTOCOL.md section 3b)                                                                | `pitch`                                                                                      |
+  | `push-failed`    | AWS did not take a push: the first try and every tenth                                                                                                                 | `pitch`, `k`, `topic`, `status` (0: no answer), `tries`, `message` (why there was no answer) |
+  | `push-recovered` | a push got through after failing                                                                                                                                       | `pitch`, `k`, `topic`, `tries`                                                               |
+  | `push-dropped`   | a push given up: a 4xx but 401/408/429, or `PUSH_TRIES_MAX` tries                                                                                                      | `pitch`, `k`, `topic`, `status`, `tries`, `message` (why there was no answer)                |
+  | `keep-too-long`  | a match's kept replay over 256 KB, not pushed                                                                                                                          | `pitch`, `n`, `acts`, `bytes`                                                                |
+  | `outbox-full`    | the outbox at its bound: its oldest pushes dropped                                                                                                                     | `pitch`, `dropped`, `held`                                                                   |
+  | `push-capped`    | a `start` or `act` not pushed: the pitch's day of pushes is spent (PROTOCOL.md "Pushes"); the first and every hundredth                                                | `pitch`, `k`, `capped` (since the pitch woke)                                                |
+  | `listing-failed` | the open games list did not take a report                                                                                                                              | `pitch`, `message`                                                                           |
+  | `record-failed`  | the api did not answer the pitch's record read; the pitch opens on what it holds (PROTOCOL.md 4d)                                                                      | `pitch`, `status`, `message` when there was no answer                                        |
+  | `alarm-failed`   | the alarm could not be set or cleared                                                                                                                                  | `pitch`, `message`                                                                           |
+  | `lobby-failed`   | a Watch a pitch `lobby` push was not taken (never retried)                                                                                                             | `pitch`, `status`, `message`                                                                 |
+  | `exception`      | an error nothing else caught, in the Worker (`where`: `worker`) or a pitch (`wake`, `fetch`, `message`, `close`, `socket-error`, `alarm`), thrown again after the line | `where`, `pitch` (a pitch's), `name`, `message`                                              |
 
   The failures (`push-failed`, `push-dropped`, `keep-too-long`, `outbox-full`,
-  `push-capped`, `listing-failed`, `record-failed`, `alarm-failed`) are always written; the rest only where `LOG` is `1` (the deployed
+  `push-capped`, `listing-failed`, `record-failed`, `lobby-failed`, `alarm-failed`,
+  `exception`) are always written; the rest only where `LOG` is `1` (the deployed
   Worker; not `wrangler dev` or the tests). Nothing is written on the relay path, and no
   line has a name, a member id or a frame. `npx wrangler tail throwingwood-pitches` shows
   them live (the objects' lines, and the old address's); `npx wrangler tail pitch` the
@@ -273,7 +276,9 @@ Roll back by deploying the previous commit.
   that group. The copy takes each line's fields as written here, so **the table above is
   a contract with that dashboard**: a renamed event or field stops a panel, and a new
   event is not copied until the job's list knows it (`LOG_EVENTS` in otto-ops
-  `scripts/send_cloudflare_to_cloudwatch.py`). A line's `pitch` is kept in the copy and
+  `scripts/send_cloudflare_to_cloudwatch.py`). `exception` (pitch server 38) waits on
+  that list. Until then an uncaught error shows there only as Cloudflare's count of
+  invocations whose `status` is not `success`, and its cause is in Workers Logs for 7 days. A line's `pitch` is kept in the copy and
   never shown on a panel. What the api sees of the pitch server is its pushes: how late
   each came and each one refused (`backend/api/API.md` "Logs").
 

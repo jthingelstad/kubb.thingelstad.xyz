@@ -18,7 +18,7 @@ import {
   socketOriginOk,
 } from "./http.mjs";
 import { houseList, houseOn, playingNowOn } from "./house.mjs";
-import { say } from "./log.mjs";
+import { caught, say } from "./log.mjs";
 import { sign } from "./push.mjs";
 
 export { PitchDO } from "./pitch-do.mjs";
@@ -154,23 +154,27 @@ async function devPitch(request, url, env) {
 }
 
 export default {
-  async fetch(request, env) {
-    const url = new URL(request.url);
-    const origin = request.headers.get("Origin");
-    const allowed = parseOrigins(env.ALLOWED_ORIGINS);
-    switch (url.pathname) {
-      case "/health":
-        return text(`ok ${env.VERSION ?? "0"}`);
-      case "/ws":
-        return socket(request, url, env, origin, allowed);
-      case "/open":
-        return openGames(request, env, origin, allowed);
-      case "/live":
-        return livePitches(request, env);
-      case "/dev/pitch":
-        return devPitch(request, url, env);
-      default:
-        return text("not found", 404);
-    }
+  fetch(request, env) {
+    return caught(env, "worker", {}, () => route(request, env));
   },
 };
+
+async function route(request, env) {
+  const url = new URL(request.url);
+  const origin = request.headers.get("Origin");
+  const allowed = parseOrigins(env.ALLOWED_ORIGINS);
+  switch (url.pathname) {
+    case "/health":
+      return text(`ok ${env.VERSION ?? "0"}`);
+    case "/ws":
+      return socket(request, url, env, origin, allowed);
+    case "/open":
+      return openGames(request, env, origin, allowed);
+    case "/live":
+      return livePitches(request, env);
+    case "/dev/pitch":
+      return devPitch(request, url, env);
+    default:
+      return text("not found", 404);
+  }
+}
