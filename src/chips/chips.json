@@ -10,5 +10,15 @@
   "badge": { "beginner": 25, "club": 50, "pro": 100, "one": 50 },
   "emotes": { "beginner": 250, "club": 1000, "pro": 2500, "flags": 250 },
   "preview": ["S896RT4C"],
-  "gifts": []
+  "gifts": [
+    {
+      "id": "christmas-2026",
+      "chips": 1000,
+      "title": "Merry Christmas",
+      "message": "Thank you for playing this year. That’s enough for any Club emote in the Shop.",
+      "from": "2026-12-25T06:00:00Z",
+      "until": "2027-02-01T06:00:00Z",
+      "who": "all"
+    }
+  ]
 }

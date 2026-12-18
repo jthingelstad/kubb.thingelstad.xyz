@@ -498,7 +498,9 @@ test("--report counts who received a gift and who saw it, never who", async () =
 
 // ---------- the calls ----------
 
-function api({ list = [XMAS], badges = true } = {}) {
+// `config`: the gifts are chips.json's, as on AWS and on the stand-in without
+// KUBB_DEV_GIFTS (no list passed in)
+function api({ list = [XMAS], badges = true, config = false } = {}) {
   let t = T0;
   const now = () => t;
   const lines = [];
@@ -530,8 +532,14 @@ function api({ list = [XMAS], badges = true } = {}) {
           badges: {
             store,
             runBadges,
-            gifts: () =>
-              typeof gifts.list === "function" ? gifts.list() : gifts.list,
+            ...(config
+              ? {}
+              : {
+                  gifts: () =>
+                    typeof gifts.list === "function"
+                      ? gifts.list()
+                      : gifts.list,
+                }),
           },
         }
       : {}),
@@ -691,4 +699,51 @@ test("the local stand-in's gifts file: read on each call, a bad one is none", as
   read();
   assert.ok(said.some((l) => /who/.test(l)));
   fs.rmSync(dir, { recursive: true });
+});
+
+// Christmas 2026 (Jamie, 2026-12-18: every account, new ones too, December 25 to
+// January 31, "Use the placeholder words")
+test("the Christmas gift: chips.json's entry passes, buys a Club emote, and pays 1,000 once on Christmas Day", async () => {
+  const xmas = CHIPS_RULES.gifts.find((g) => g.id === "christmas-2026");
+  assert.ok(xmas, "chips.json has christmas-2026");
+  assert.deepEqual(giftProblems(xmas), []);
+  assert.equal(xmas.who, "all");
+  assert.equal(xmas.chips, 1000);
+  assert.equal(xmas.emote, undefined);
+  // midnight Central at both ends
+  assert.equal(xmas.from, "2026-12-25T06:00:00Z");
+  assert.equal(xmas.until, "2027-02-01T06:00:00Z");
+  // the curly apostrophe, as in the design; and the message's promise holds
+  assert.match(xmas.message, /That\u2019s/);
+  assert.ok(xmas.chips >= CHIPS_RULES.emotes.club);
+
+  const s = api({ config: true });
+  const before = await s.signIn("holly@example.com");
+  // Christmas Eve: nothing yet
+  s.setTime(Date.parse(xmas.from) - 1);
+  let res = await s.call("GET", "/account/news", { cookie: before.cookie });
+  assert.deepEqual(res.json.news, []);
+  const balance = res.json.balance;
+  // Christmas morning in Minnesota
+  s.setTime(Date.UTC(2026, 11, 25, 15, 0, 0));
+  res = await s.call("GET", "/account/news", { cookie: before.cookie });
+  assert.equal(res.json.balance, balance + 1000);
+  assert.deepEqual(
+    res.json.news.map((n) => [n.id, n.chips, n.emote, n.title, n.message]),
+    [["christmas-2026", 1000, null, xmas.title, xmas.message]],
+  );
+  // asked again, and through the chips: paid once
+  await s.call("GET", "/account/news", { cookie: before.cookie });
+  res = await s.call("GET", "/account/chips", { cookie: before.cookie });
+  assert.equal(res.json.balance, balance + 1000);
+  assert.equal(res.json.recent.filter((r) => r.kind === "gift").length, 1);
+  // an account made on Christmas Day gets it too (`all`)
+  const fresh = await s.signIn("ivy@example.com");
+  res = await s.call("GET", "/account/news", { cookie: fresh.cookie });
+  assert.equal(res.json.news[0]?.chips, 1000);
+  // after January 31: no longer
+  s.setTime(Date.parse(xmas.until));
+  const late = await s.signIn("late@example.com");
+  res = await s.call("GET", "/account/news", { cookie: late.cookie });
+  assert.deepEqual(res.json.news, []);
 });
