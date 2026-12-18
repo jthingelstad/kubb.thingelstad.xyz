@@ -8726,6 +8726,11 @@ body.home #ui:has(> .lk-shell:not(.lk-wide)) > .account-scrim {
   padding: 16px calc(var(--safe-right) + 16px) calc(var(--safe-bottom) + 24px)
     calc(var(--safe-left) + 16px);
   overflow-y: auto;
+  /* What pops out of an emote's bubble in the grid's last column (.emote-art draws
+     the art 1.15 times its tile) reaches past the page's edge: clip it there rather
+     than let the page scroll sideways (3.2 QA, 2026-12-18: the Locker at 844 and
+     1024 px wide). */
+  overflow-x: hidden;
   overscroll-behavior: contain;
   border-top: var(--line) solid var(--ink);
   border-radius: 18px 18px 0 0;

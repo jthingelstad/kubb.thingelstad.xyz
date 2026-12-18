@@ -1,6 +1,15 @@
 [
   {
     "part": "web",
+    "version": "3.2.8",
+    "date": "2026-12-18",
+    "engine": "3.2.0",
+    "notes": [
+      "The Locker no longer scrolls sideways on a phone held on its side or a smaller laptop."
+    ]
+  },
+  {
+    "part": "web",
     "version": "3.2.7",
     "date": "2026-12-18",
     "engine": "3.2.0",
