@@ -180,7 +180,7 @@ export function PlayScreen({
           <div class="lk-backyard-head">
             <img
               class="lk-backyard-bot"
-              src={BOT_ART(solo?.level ?? "club")}
+              src={BOT_ART(solo?.level ?? "beginner")}
               alt=""
               width="52"
               height="52"

@@ -1,6 +1,15 @@
 [
   {
     "part": "web",
+    "version": "3.2.3",
+    "date": "2026-12-17",
+    "engine": "3.2.0",
+    "notes": [
+      "A new player starts against the Beginner Bot, on the home screen and in the Backyard's options alike."
+    ]
+  },
+  {
+    "part": "web",
     "version": "3.2.2",
     "date": "2026-12-17",
     "engine": "3.2.0",

@@ -838,7 +838,7 @@ async function bootHome() {
   }
   const backyard = () => ({
     line: backyardLine(solo, (id) => sceneName(id) ?? id),
-    level: solo?.computer ?? "club",
+    level: solo?.computer ?? "beginner",
   });
   shell.set({ solo: backyard() });
   // who is signed in (src/ui/home-account.js), while accounts are on; signed out,
