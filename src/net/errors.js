@@ -2,7 +2,7 @@
 // owner, 2026-12-04: "our own small system, no vendor", through the feedback api): an
 // uncaught error or an unhandled rejection in the game is sent once to the api's
 // `report` call, which writes it to the api's log as a `client-error` line (30 days)
-// for the owner's Grafana. Nothing is stored in the games bucket.
+// for the owner's Grafana and keeps it privately for good under errors/.
 //
 //   const reporter = new ErrorReporter({ on, base: config.apiUrl, context });
 //   reporter.listen(window);
@@ -16,9 +16,12 @@
 // its path (no query, no fragment) and a pitch's code taken out of /p/ and /e/ paths;
 // the web's `version` and `commit`, `engine`, `client: "web"`, the `mode` (home,
 // practice, solo, ...), and the kind of device: `os` and `browser` from short fixed
-// lists and `installed` (the installed game). Never a name, a member id, a pitch's code,
-// the page's address, the user agent or anything typed. The fetch sends no referrer and
-// no credentials.
+// lists and `installed` (the installed game). Version 2 (`v: 2`) adds what lets the
+// report alone lead to the cause (src/net/error-detail.js, src/net/crumbs.js): the
+// moment's `context`, the last `crumbs` and the `game` with every name a placeholder;
+// over ERROR_LIMITS.bytes the game goes first, then the crumbs, then the stack. Never a
+// name, a member id, a pitch's code, the page's address, the user agent or anything
+// typed. The fetch sends no referrer and no credentials.
 //
 // How much: each distinct error (its source, message and first frame) once a page;
 // at most PER_PAGE a page and PER_DAY a day on this device (counted in localStorage,
@@ -31,11 +34,14 @@
 // `onReport`. The pure parts (the limits, the lists, the scrubbing) are the server's too.
 
 export const ERROR_LIMITS = Object.freeze({
-  bytes: 8 * 1024, // a whole error report, as ASCII JSON
+  // a whole error report, as UTF-8 JSON; one up to KEEPALIVE_BYTES goes with keepalive
+  // (a fetch's 64 KiB limit), so it is sent even as the page closes
+  bytes: 200 * 1024,
   messageChars: 300,
-  stackChars: 3000,
+  stackChars: 8000,
 });
-export const STACK_LINES = 20;
+export const STACK_LINES = 60;
+export const KEEPALIVE_BYTES = 60 * 1024;
 export const PER_PAGE = 5;
 export const PER_DAY = 20;
 export const STORE_KEY = "kubb.errors";
@@ -110,6 +116,11 @@ export const ERROR_FIELDS = Object.freeze([
   "browser",
   "installed",
   "build",
+  // version 2 (src/net/error-detail.js)
+  "v",
+  "context",
+  "crumbs",
+  "game",
 ]);
 export const VERSION_TAG = /^\d{1,4}\.\d{1,4}\.\d{1,4}$/;
 export const COMMIT_TAG = /^[0-9a-f]{7,40}$/;
@@ -298,6 +309,12 @@ export function errorReport(read, context = {}) {
   return r;
 }
 
+// A body's size in bytes as it goes (UTF-8), which the server measures.
+const byteSize = (text) =>
+  globalThis.TextEncoder
+    ? new TextEncoder().encode(text).length
+    : text.length * 3;
+
 const today = (ms) => new Date(ms).toISOString().slice(0, 10);
 
 function post(url, body) {
@@ -307,14 +324,14 @@ function post(url, body) {
     body,
     credentials: "omit",
     cache: "no-store",
-    keepalive: true,
+    keepalive: byteSize(body) <= KEEPALIVE_BYTES,
     referrerPolicy: "no-referrer",
   });
 }
 
 export class ErrorReporter {
   // { on, base: "/api", context: { version, commit, engine, mode, os, browser,
-  //   installed }, origin, storage, now, send(url, body), onReport(r) }
+  //   installed }, origin, storage, now, send(url, body), onReport(r), detail() }
   constructor({
     on = false,
     base = "/api",
@@ -324,6 +341,7 @@ export class ErrorReporter {
     now = Date.now,
     send = post,
     onReport = null,
+    detail = null,
   } = {}) {
     this.on = on;
     this.url = `${String(base).replace(/\/+$/, "")}/report`;
@@ -333,6 +351,8 @@ export class ErrorReporter {
     this.now = now;
     this.sendFn = send;
     this.onReport = onReport;
+    // () => { context?, crumbs?, game? }: version 2's detail (src/net/crumbs.js detail)
+    this.detail = detail;
     this.seen = new Set();
     this.sent = 0;
   }
@@ -362,9 +382,21 @@ export class ErrorReporter {
       const day = this.day();
       if (day.n >= PER_DAY) return null;
       const r = errorReport(read, this.context);
+      if (this.detail) {
+        let more = {};
+        try {
+          more = this.detail() ?? {};
+        } catch {
+          more = {};
+        }
+        r.v = 2;
+        for (const k of ["context", "crumbs", "game"])
+          if (more[k] !== undefined) r[k] = more[k];
+      }
       let body = JSON.stringify({ r });
-      if (body.length > ERROR_LIMITS.bytes) {
-        delete r.stack;
+      for (const k of ["game", "crumbs", "stack"]) {
+        if (byteSize(body) <= ERROR_LIMITS.bytes) break;
+        delete r[k];
         body = JSON.stringify({ r });
       }
       this.sent += 1;

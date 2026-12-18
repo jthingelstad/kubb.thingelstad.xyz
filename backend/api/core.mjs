@@ -33,7 +33,7 @@
 //   recordPush({ key, raw }) -> "kept" | "had"   the signed push as it came, gzipped, to
 //                           the games bucket under `key`, only when nothing is there
 //   keepReport({ t, report }), recordGame({ t, game })   as the rooms function kept them
-//   keepError({ t, error }) -> key   an error report, its logged fields as ASCII JSON,
+//   keepError({ t, error }) -> key   an error report, as checked, as ASCII JSON,
 //                           kept for good under errors/ (records.mjs); null: logged only
 //   backupReplay({ code, made, n, v, hash, data }) -> "kept" | "had"   a kept replay's
 //                           backup in the games bucket, a year (records.mjs)
@@ -252,8 +252,9 @@ export function createApi({
   // An error report from the web game or an Apple app (kind "error"): checked, counted
   // on the day's caps (reports#<day> | errors), and written to the log as one
   // `client-error` line (API.md "Logs"), its `front` the client that sent it (web, ios,
-  // tvos, visionos, android; unknown when it named none), then kept privately for good with
-  // exactly those fields (keepError; API.md "An error report"). A store that fails is
+  // tvos, visionos, android; unknown when it named none), then kept privately for good:
+  // those fields, and version 2's context, crumbs and game, which the line only counts
+  // (keepError; API.md "An error report"). A store that fails is
   // logged and the report still answers ok: its log line is written. Over a cap: 429
   // too-many, which the clients ignore.
   async function errorReport(req, msg) {
@@ -281,7 +282,13 @@ export function createApi({
       );
     const { kind, client, ...rest } = e;
     const fields = { ...rest, front: client ?? "unknown" };
-    log({ event: "client-error", ...fields });
+    // the log line stays small (Grafana's): version 2's detail is kept, and the line
+    // says only what of it came
+    const { context, crumbs, game, ...line } = fields;
+    if (context) line.screen = context.screen;
+    if (crumbs) line.crumbs = crumbs.length;
+    if (game) line.game = game.kind;
+    log({ event: "client-error", ...line });
     if (keepError) {
       try {
         await keepError({ t, error: asciiJson(fields) });

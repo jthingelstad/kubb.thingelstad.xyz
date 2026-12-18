@@ -28,6 +28,8 @@ import { readConfig, pitchCode, homeOf } from "./site/config.js";
 import { Engine } from "./engine/index.js";
 import { makeRegistry, majorMinor } from "./engine/registry.js";
 import { Game } from "./game/game.js";
+import { errorDetailOf } from "./game/error-game.js";
+import { crumb, setDetail } from "./net/crumbs.js";
 import { timedTune } from "./game/timed.js";
 import { LocalEmotes } from "./game/local-emotes.js";
 import { Sound } from "./game/sound.js";
@@ -246,7 +248,11 @@ const momentOff = testing && prefs.get("testMoment", null) === "off";
 const counted = [];
 if (config.mode !== "embed")
   startCounts(config.counts, {
-    onCount: testing ? (kind, name) => counted.push(`${kind}:${name}`) : null,
+    onCount: (kind, name) => {
+      // an error report's breadcrumbs (src/net/crumbs.js) are the counts' names too
+      crumb(kind === "screen" ? "screen" : "count", name);
+      if (testing) counted.push(`${kind}:${name}`);
+    },
   });
 const count = counter();
 // the page carries the loading card from its first paint (src/site/layout.mjs LOADING);
@@ -1113,6 +1119,8 @@ async function boot() {
     neighbours,
   });
   game.onError = fail;
+  // an error report carries the game at that moment, every name a placeholder
+  setDetail(() => errorDetailOf(game));
   // closing the tab mid-match asks first (src/game/leave-guard.js)
   guardLeave(() => inPlay(game));
   const howto = (onDone) => showHowto(ui, game, onDone);

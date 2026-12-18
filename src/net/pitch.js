@@ -181,6 +181,7 @@ const namesOn = () => socialOn("accounts") && socialOn("names");
 import { counter, sceneAction } from "./counts.js";
 import { knownFrom, momentSelf, momentSeries, seatProof } from "./badges.js";
 import { badgeList } from "./badge-list.js";
+import { crumb } from "./crumbs.js";
 import {
   engineHasBadges,
   badgesOnCard,
@@ -4844,6 +4845,7 @@ export class Pitch {
 
   onStatus() {
     const s = this.room.status;
+    crumb("net", s); // an error report's breadcrumb and connection (src/net/crumbs.js)
     this.openKey = null; // a new connection (or a new host) says it again
     // joined, the first time or after a drop that asked for the PIN again: the gate goes
     // (onReady covers only the first)

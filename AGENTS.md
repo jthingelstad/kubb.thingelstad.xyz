@@ -229,11 +229,16 @@ The game's own errors (the owner, 2026-12-04: our own small system, no vendor): 
 uncaught error or unhandled rejection on play.throwingwood.com goes once to the same
 `POST /api/report` as `kind: "error"` (`src/net/errors.js`, started first by
 `src/net/errors-boot.js`), at most 5 a page and 20 a day a device. The api writes it to
-its log as a `client-error` line for Grafana (30 days) and keeps the same fields privately
+its log as a `client-error` line for Grafana (30 days) and keeps the report privately
 for good under `errors/`, as it keeps a typed report (`npm run errors:pull`, `errors:show`: grouped by fingerprint,
-the most common first; API.md "An error report"). It carries the
+the most common first, web frames mapped to `src/` through the deploy's source maps;
+API.md "An error report"). It carries the
 message and stack (addresses cut to their path, no pitch code), the web's version and
-commit, the engine, the mode and the device in short fixed lists: never a name, member id,
+commit, the engine, the mode and the device in short fixed lists, and since web 3.2.15
+(version 2, Jamie 2026-12-18: enough for Claude to investigate from the report alone) the
+moment, the last 30 breadcrumbs and the game with every name, player id and member id a
+placeholder (`src/net/error-detail.js`, `src/net/crumbs.js`; `npm run errors:replay`
+plays it to the error): never a name, member id,
 the page's address, the user agent or anything typed. Only the deploy build on the game's
 host sends; locally a test reads `window.__kubbErrors`. The Apple apps send their errors to the same call
 (`client` `ios`, `tvos` or `visionos`), under the same rules and caps (API.md "An error

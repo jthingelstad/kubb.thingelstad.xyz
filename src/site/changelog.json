@@ -1,6 +1,15 @@
 [
   {
     "part": "web",
+    "version": "3.2.15",
+    "date": "2026-12-18",
+    "engine": "3.2.0",
+    "notes": [
+      "When the game hits an error of its own, its report now also says what led up to it: the last screens and buttons, and the match with every name replaced by Team A or Player A1. That is enough to play the match again to the moment it broke and fix it. The privacy page says exactly what goes."
+    ]
+  },
+  {
+    "part": "web",
     "version": "3.2.14",
     "date": "2026-12-18",
     "engine": "3.2.0",

@@ -180,6 +180,7 @@ import {
   reset as resetAutoRaise,
   step as stepAutoRaise,
 } from "./auto-raise.js";
+import { crumb } from "../net/crumbs.js";
 
 // The Kid line to draw from an aim view (engine 0.15's `kidY`), or null. It is on the
 // thrower's side of the middle, within 4 m of their line (`lineY`). Engine 0.15.0's wide
@@ -1161,6 +1162,8 @@ export class Game {
   // An action applied to the engine (here or elsewhere). Returns a match's
   // snapshot after it.
   track(action) {
+    // a breadcrumb for an error report: the action's type only (src/net/crumbs.js)
+    crumb("play", action?.type);
     const t = this.trail;
     if (!t) return null;
     if (t.kind === "practice") {

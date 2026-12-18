@@ -2051,6 +2051,15 @@ test("/privacy/: the game's error reports", () => {
     /Never your name, a pitch’s link, the page’s address or anything you type/,
   );
   assert.match(privacy, /kept for 30 days/);
+  // version 2 (API.md "An error report"): what led up to it, the game with placeholders
+  assert.match(
+    privacy,
+    /the last screens you opened and buttons you pressed \(by the game’s own name for each, never their words\)/,
+  );
+  assert.match(
+    privacy,
+    /every team and player name replaced by “Team A” or “Player A1”/,
+  );
   // the reports themselves are kept for good, like feedback (API.md "An error report";
   // Jamie, 2026-12-18: "keep them for good, like player reports"), and /support/ says so
   assert.match(
