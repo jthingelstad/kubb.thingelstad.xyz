@@ -230,7 +230,7 @@ uncaught error or unhandled rejection on play.throwingwood.com goes once to the 
 `POST /api/report` as `kind: "error"` (`src/net/errors.js`, started first by
 `src/net/errors-boot.js`), at most 5 a page and 20 a day a device. The api writes it to
 its log as a `client-error` line for Grafana (30 days) and keeps the same fields privately
-for a year under `errors/` (`npm run errors:pull`, `errors:show`: grouped by fingerprint,
+for good under `errors/`, as it keeps a typed report (`npm run errors:pull`, `errors:show`: grouped by fingerprint,
 the most common first; API.md "An error report"). It carries the
 message and stack (addresses cut to their path, no pitch code), the web's version and
 commit, the engine, the mode and the device in short fixed lists: never a name, member id,

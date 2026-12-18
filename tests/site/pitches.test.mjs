@@ -121,8 +121,9 @@ test("the pitches table and games bucket", () => {
   assert.equal(bucket.Properties.VersioningConfiguration, undefined);
   // kept for good, but for the retired dev Worker's pushes (games/dev/), test play,
   // 14 days: no longer written, kept until what is there has expired; and the kept
-  // replays' backups (replays/), a year and a day, as long as the table keeps a replay;
-  // the error reports (errors/), a year and a day
+  // replays' backups (replays/), a year and a day, as long as the table keeps a replay.
+  // The error reports (errors/) are kept for good, as the typed reports are (Jamie,
+  // 2026-12-18: "keep them for good, like player reports"): no rule names them.
   assert.deepEqual(bucket.Properties.LifecycleConfiguration, {
     Rules: [
       {
@@ -135,13 +136,6 @@ test("the pitches table and games bucket", () => {
         Id: "ReplayBackupsExpire",
         Status: "Enabled",
         Prefix: "replays/",
-        ExpirationInDays: 366,
-      },
-      // the clients' error reports (errors/), a year and a day (API.md "An error report")
-      {
-        Id: "ErrorReportsExpire",
-        Status: "Enabled",
-        Prefix: "errors/",
         ExpirationInDays: 366,
       },
     ],
@@ -458,7 +452,7 @@ test("alerts: no budget and no alarm at all; the games bucket keeps games and re
   const rules = R.GamesBucket.Properties.LifecycleConfiguration.Rules;
   assert.deepEqual(
     rules.map((r) => r.Prefix),
-    ["games/dev/", "replays/", "errors/"],
+    ["games/dev/", "replays/"],
   );
 });
 

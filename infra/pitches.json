@@ -179,12 +179,6 @@
               "Status": "Enabled",
               "Prefix": "replays/",
               "ExpirationInDays": 366
-            },
-            {
-              "Id": "ErrorReportsExpire",
-              "Status": "Enabled",
-              "Prefix": "errors/",
-              "ExpirationInDays": 366
             }
           ]
         },

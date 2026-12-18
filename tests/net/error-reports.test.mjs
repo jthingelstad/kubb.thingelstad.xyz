@@ -1,4 +1,4 @@
-// The clients' error reports kept a year (API.md "An error report"): the object the api
+// The clients' error reports, kept for good (API.md "An error report"): the object the api
 // keeps under errors/ (backend/api/records.mjs) and the tool that groups them by fault
 // (tools/errors.mjs). The call itself is tested in tests/api/api.test.mjs.
 import assert from "node:assert/strict";

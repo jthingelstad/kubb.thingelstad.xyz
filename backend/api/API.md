@@ -78,12 +78,12 @@ exactly these fields and no other (any other is `400 bad-message`): `source` (`e
 sent, is `web`, `ios`, `tvos` or `visionos`. At most 8 KB.
 Its `mode` is optional and no game goes with it. The function scrubs the message and stack again
 (every address cut to its path, a pitch's code taken out), writes one `client-error` line
-to the log ("Logs") and keeps the same fields, and nothing more, privately for a year:
+to the log ("Logs") and keeps the same fields, and nothing more, privately for good, as
+a typed report is kept (Jamie, 2026-12-18: "keep them for good, like player reports"):
 `{ t, error }` gzipped under `errors/<yyyy-mm-dd>/<ms>-<random>.json.gz` in the private
-games bucket (`keepError`, records.mjs), deleted by the bucket's lifecycle rule
-`ErrorReportsExpire` 366 days after it was written (the coordinating session, 2026-12-18,
-for Jamie's "I think they SHOULD be stored on the server so we can fix": an error older
-than a year is fixed or still coming in). What is kept is what the line logs: never a
+games bucket (`keepError`, records.mjs), with no lifecycle rule. (Web 3.2.13 shipped them
+with a one-year rule, `ErrorReportsExpire`; it was removed the same day, before any
+report was a day old.) What is kept is what the line logs: never a
 name, member id, address, pitch code or user agent. A write that fails is logged
 (`error keep`) and the report still answers `{ "ok": true }`. Each carries `fp`, its
 fingerprint (16 hex): a hash of the `client`, the message with every number (and `0x`
@@ -140,7 +140,7 @@ OS version, locale, a file path from the device or anything typed. Before sendin
 takes out of `message` and `stack` every URL's query and fragment and every pitch code
 (the web's `scrubMessage`, src/net/errors.js, is the reference); the function scrubs
 again (also every UUID, such as an app container's in a path, and a home directory's
-name) and adds `sig` and `fp`, and keeps it a year as the web's. The `client-error`
+name) and adds `sig` and `fp`, and keeps it for good as the web's. The `client-error`
 line's `front` is the `client`. An app sends
 each distinct error (its source, message and first frame) once a launch, at most 5 a
 launch and 20 a day a device (a count kept on the device by UTC day), never retries, only

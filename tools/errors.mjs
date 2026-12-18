@@ -1,4 +1,4 @@
-// The clients' error reports (kind "error", kept a year under errors/ in the pitches
+// The clients' error reports (kind "error", kept for good under errors/ in the pitches
 // stack's games bucket: backend/api/records.mjs, API.md "An error report"): fetch them
 // and read them grouped by fault, the most common first.
 //

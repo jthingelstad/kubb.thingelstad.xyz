@@ -68,7 +68,7 @@ export const LIMITS = Object.freeze({
   verifyWaitMs: 50_000,
   paint: PAINT_LIMITS, // a report's optional `paint` (src/net/paint.js, the one source)
   // The web game's error reports (kind "error"; src/net/errors.js, the one source of
-  // their shape): a whole one, its message and its stack. Logged, and kept a year
+  // their shape): a whole one, its message and its stack. Logged, and kept for good
   // under errors/ in the games bucket (records.mjs). The
   // day's caps are here, not the stack's parameters, so they hold from the code's deploy,
   // counted on reports#<day> | errors (a key the role's grant already covers).
