@@ -8,6 +8,7 @@ import {
   ERROR_LIMITS,
   PER_DAY,
   PER_PAGE,
+  STACK_LINES,
   STORE_KEY,
   errorReport,
   errorsEnabled,
@@ -262,7 +263,8 @@ test("cut to the limits", () => {
   const r = errorReport(readEvent(e));
   assert.ok([...r.message].length <= ERROR_LIMITS.messageChars);
   assert.ok([...r.stack].length <= ERROR_LIMITS.stackChars);
-  assert.equal(r.stack.split("\n").length, 20);
+  assert.equal(STACK_LINES, 60);
+  assert.equal(r.stack.split("\n").length, STACK_LINES);
 });
 
 test("the device in short fixed lists, the mode, where it is on", () => {

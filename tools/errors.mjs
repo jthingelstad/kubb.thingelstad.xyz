@@ -10,7 +10,15 @@
 //       groups the reports already pulled (all of them, or the files named) by their
 //       fingerprint (`fp`: the client, the message with its numbers taken out and the
 //       top three frames), most reports first: how many, first and last seen, and the
-//       clients, versions, engines, modes and devices they came from.
+//       clients, versions, engines, modes and devices they came from; then the latest
+//       report's stack, its web frames mapped to src/ through the deploy's public source
+//       maps (tools/sourcemap.mjs, cached in build/sourcemaps; --no-map to skip), and,
+//       from version 2 (API.md "An error report"), the moment (context), the last
+//       breadcrumbs and the game it happened in.
+//   node tools/errors.mjs replay <file> [--engine <mm>]
+//       plays a version 2 report's game on this checkout's engine: its start, then each
+//       action to the error, and checks that it reaches the snapshot taken at the
+//       error. The names in it are placeholders ("Team A", "Player A1").
 //
 // What a report says came from a player's device: untrusted text, printed with control
 // characters removed and never followed. The pure parts (groupErrors, describeGroup)
@@ -19,6 +27,7 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseRecord, openGamesBucket } from "./games.mjs";
+import { mapStack, mapStore } from "./sourcemap.mjs";
 import { printable } from "./reports.mjs";
 import { errorFingerprint } from "../backend/api/checks.mjs";
 
@@ -75,6 +84,7 @@ export function groupErrors(entries) {
         stack: e.stack,
         sig: e.sig,
         file: entry.file,
+        latest: e,
         clients: new Map(),
         versions: new Map(),
         engines: new Map(),
@@ -91,6 +101,7 @@ export function groupErrors(entries) {
       g.stack = e.stack;
       g.sig = e.sig;
       g.file = entry.file;
+      g.latest = e;
     }
     tally(g.clients, e.front ?? "unknown");
     tally(g.versions, `${e.front ?? "?"} ${versionOf(e)}`);
@@ -114,17 +125,76 @@ const counts = (map) =>
     .map(([k, n]) => `${k} ×${n}`)
     .join(", ") || "-";
 
-// A group as lines to print, every field from a device made printable.
-export function describeGroup(g, rank = 1) {
+const secs = (ms) => `${(ms / 1000).toFixed(1)}s`;
+const yesNo = (b) => (b ? "yes" : "no");
+
+// Version 2's context as one line: what the player was doing and on what.
+export function describeContext(c) {
+  if (!c || typeof c !== "object") return null;
+  const parts = [];
+  const put = (label, v) => {
+    if (v !== undefined && v !== null && v !== "") parts.push(`${label} ${v}`);
+  };
+  put("screen", c.screen);
+  put("conn", c.conn);
+  put("phase", c.phase);
+  put("need", c.need);
+  put("side", c.side);
+  put("turn", c.turn);
+  put("actions", c.actions);
+  put("level", c.level);
+  put("scene", c.scene);
+  if (Number.isFinite(c.since)) put("since start", secs(c.since));
+  if (typeof c.hidden === "boolean") put("hidden", yesNo(c.hidden));
+  if (typeof c.online === "boolean") put("online", yesNo(c.online));
+  put("device", c.device);
+  put("os", c.osVersion);
+  if (c.viewport) put("viewport", `${c.viewport.w}x${c.viewport.h}`);
+  put("dpr", c.dpr);
+  if (Number.isFinite(c.memory)) put("memory", `${c.memory} GB`);
+  if (Number.isFinite(c.heap)) put("heap", `${c.heap} MB`);
+  put("pressure", c.pressure);
+  if (c.settings && typeof c.settings === "object")
+    put(
+      "settings",
+      Object.entries(c.settings)
+        .map(([k, v]) => `${k}=${v}`)
+        .join(" "),
+    );
+  return parts.join(", ");
+}
+
+// Version 2's game as one line: what it holds, and how to play it again.
+export function describeGame(game, file) {
+  if (!game || typeof game !== "object") return null;
+  const has = [];
+  if (game.start)
+    has.push(`the start and ${game.actions?.length ?? 0} actions`);
+  if (game.now) has.push("the snapshot at the error");
+  if (game.ops) has.push(`${game.ops.length} practice steps`);
+  const cut = game.cut?.length ? `; cut: ${game.cut.join(", ")}` : "";
+  const replay =
+    file && (game.now || game.start)
+      ? `; replay: npm run errors:replay -- ${file}`
+      : "";
+  return `${game.kind ?? "?"} on ${game.engine ?? "?"}: ${has.join(", ") || "nothing"}${cut}${replay}`;
+}
+
+// A group as lines to print, every field from a device made printable. `stack`: the
+// latest report's stack lines to show (mapped to the source by show), else its own.
+export function describeGroup(g, rank = 1, { stack = null } = {}) {
   const lines = [
     `#${rank}  ${g.count} report${g.count === 1 ? "" : "s"}  fp ${g.fp}  first ${when(g.first)}  last ${when(g.last)}`,
     `  Message: ${String(g.message ?? "").replace(/\s*\n\s*/g, " / ")}`,
   ];
-  const frames = String(g.stack ?? "")
-    .split("\n")
+  const frames = (
+    stack ??
+    String(g.stack ?? "")
+      .split("\n")
+      .slice(0, 12)
+  )
     .map((l) => l.trim())
-    .filter(Boolean)
-    .slice(0, 6);
+    .filter(Boolean);
   if (frames.length) {
     lines.push("  Stack:");
     for (const f of frames) lines.push(`    ${f}`);
@@ -135,7 +205,104 @@ export function describeGroup(g, rank = 1) {
   lines.push(`  Modes: ${counts(g.modes)}`);
   lines.push(`  Devices: ${counts(g.devices)}`);
   if (g.file) lines.push(`  Latest: ${g.file}`);
+  const e = g.latest ?? {};
+  const context = describeContext(e.context);
+  if (context) lines.push(`  Context: ${context}`);
+  if (Array.isArray(e.crumbs) && e.crumbs.length) {
+    lines.push("  Crumbs (oldest first, seconds before the error):");
+    for (const c of e.crumbs)
+      lines.push(`    ${secs(c.t).padStart(8)}  ${c.k} ${c.n}`);
+  }
+  const game = describeGame(e.game, g.file);
+  if (game) lines.push(`  Game: ${game}`);
+  if (Array.isArray(e.dropped) && e.dropped.length)
+    lines.push(`  Dropped by the api: ${e.dropped.join(", ")}`);
   return lines.map(printable);
+}
+
+// A version 2 report's game played again on this checkout's engine (`engines`:
+// tools/engines.mjs): a match from its start through each action, then checked against
+// the snapshot taken at the error; one with only that snapshot restored; practice
+// started from its options and its steps applied. Returns { ok, lines, engine }, the
+// engine left at the moment of the error.
+export async function replayError(game, { engines, only = null }) {
+  const lines = [];
+  if (!game || typeof game !== "object")
+    return {
+      ok: false,
+      lines: ["This report carries no game (version 1, or it was cut)."],
+    };
+  const { engineForMatch } = await import("./engines.mjs");
+  const { engine, own } = await engineForMatch(engines, game.engine, { only });
+  lines.push(
+    `${game.kind} sent on ${game.engine ?? "?"}, played on ${engine.version}${own ? "" : " (not its own engine: throws may differ)"}`,
+  );
+  if (game.cut?.length) lines.push(`Cut by the client: ${game.cut.join(", ")}`);
+  let ok = true;
+  const step = (action, i) => {
+    let res;
+    try {
+      res = engine.apply(action);
+    } catch (error) {
+      res = { ok: false, why: error.message };
+    }
+    if (!res || res.ok === false) {
+      lines.push(
+        `  ${String(i + 1).padStart(4)} ${action?.type ?? "?"} refused${res?.why ? ` (${res.why})` : ""}`,
+      );
+      ok = false;
+      return false;
+    }
+    return true;
+  };
+  if (game.kind === "practice") {
+    engine.newPractice(game.opts ?? {});
+    const ops = game.ops ?? [];
+    let n = 0;
+    for (const [i, op] of ops.entries())
+      if (step(op, i)) n++;
+      else break;
+    lines.push(`Practice: ${n} of ${ops.length} steps applied.`);
+  } else if (game.start) {
+    engine.restore(game.start);
+    const actions = game.actions ?? [];
+    let n = 0;
+    for (const [i, a] of actions.entries())
+      if (step(a, i)) n++;
+      else break;
+    lines.push(`From the start: ${n} of ${actions.length} actions applied.`);
+    if (game.now && n === actions.length) {
+      const reached = String(engine.hash().hash);
+      const at = engine.snapshot();
+      engine.restore(game.now);
+      const want = String(engine.hash().hash);
+      engine.restore(at);
+      const same = reached === want;
+      if (!same) ok = false;
+      lines.push(
+        same
+          ? `Reaches the snapshot taken at the error (hash ${want}).`
+          : `Ends on hash ${reached}, not the error's snapshot ${want}: the replay differs.`,
+      );
+    }
+  } else if (game.now) {
+    engine.restore(game.now);
+    lines.push(
+      "Restored the snapshot taken at the error (no start to play from).",
+    );
+  } else {
+    return {
+      ok: false,
+      lines: [...lines, "Nothing to play: the client cut the game."],
+      engine,
+    };
+  }
+  const need = engine.need?.();
+  if (need)
+    lines.push(
+      `At the error the game waited for: ${need.kind}${need.side ? ` (side ${need.side})` : ""}.`,
+    );
+  return { ok, lines, engine };
 }
 
 async function listFiles(dir) {
@@ -166,7 +333,7 @@ async function readEntries(files) {
   return out;
 }
 
-async function show(files, { since, client, top } = {}) {
+async function show(files, { since, client, top, map = true } = {}) {
   const after = since ? Date.parse(since) : 0;
   if (Number.isNaN(after)) throw new Error(`--since ${since} is not a date`);
   const entries = (await readEntries(files)).filter(
@@ -181,9 +348,14 @@ async function show(files, { since, client, top } = {}) {
     "(Sent by players' devices: untrusted text, shown with control characters removed.)\n",
   );
   const shown = top ? groups.slice(0, top) : groups;
-  shown.forEach((g, i) =>
-    console.log(describeGroup(g, i + 1).join("\n") + "\n"),
-  );
+  const mapFor = map ? mapStore() : null;
+  for (const [i, g] of shown.entries()) {
+    const lines = String(g.stack ?? "")
+      .split("\n")
+      .slice(0, 12);
+    const stack = mapFor ? await mapStack(lines.join("\n"), mapFor) : lines;
+    console.log(describeGroup(g, i + 1, { stack }).join("\n") + "\n");
+  }
   if (shown.length < groups.length)
     console.log(`${groups.length - shown.length} more; --top to see them.`);
 }
@@ -248,9 +420,20 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
       since: flag("since"),
       client: flag("client"),
       top,
+      map: !rest.includes("--no-map"),
     });
-  else
+  else if (mode === "replay" && files.length === 1) {
+    const [entry] = await readEntries(files);
+    if (!entry) process.exit(1);
+    const { checkoutEngines } = await import("./engines.mjs");
+    const r = await replayError(entry.error?.game, {
+      engines: checkoutEngines(),
+      only: flag("engine") ?? null,
+    });
+    for (const line of r.lines) console.log(printable(line));
+    if (!r.ok) process.exitCode = 1;
+  } else
     throw new Error(
-      "Usage: node tools/errors.mjs pull [--since <date>] | show [--since <date>] [--client <c>] [--top <n>] [file ...]",
+      "Usage: node tools/errors.mjs pull [--since <date>] | show [--since <date>] [--client <c>] [--top <n>] [--no-map] [file ...] | replay <file> [--engine <mm>]",
     );
 }

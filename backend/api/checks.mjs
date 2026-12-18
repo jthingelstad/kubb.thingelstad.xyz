@@ -20,6 +20,12 @@ import {
   firstFrame,
   scrubMessage,
 } from "../../src/net/errors.js";
+import {
+  DETAIL_VERSION,
+  contextProblem,
+  crumbsProblem,
+  gameProblem,
+} from "../../src/net/error-detail.js";
 
 export const LIMITS = Object.freeze({
   bodyBytes: 300 * 1024, // a whole request body from a player (not a push)
@@ -76,7 +82,7 @@ export const LIMITS = Object.freeze({
   errorMessageChars: ERROR_LIMITS.messageChars,
   errorStackChars: ERROR_LIMITS.stackChars,
   errorsPerDay: 2000,
-  errorBytesPerDay: 8 * 1024 * 1024,
+  errorBytesPerDay: 256 * 1024 * 1024,
 });
 
 // The header CloudFront adds to every request it forwards to the api origin, carrying
@@ -237,9 +243,12 @@ export function checkReport(msg, bytes, limits = LIMITS) {
   return { ...r, kind };
 }
 
-// An error report from the web game or an Apple app: { r: { kind: "error", source,
+// An error report from the web game or an app: { r: { kind: "error", source,
 // message, stack?, version?, commit?, build?, engine?, client?, mode?, os?, browser?,
-// installed? } } and no other field (src/net/errors.js says what each is). `client`,
+// installed?, v?, context?, crumbs?, game? } } and no other field (src/net/errors.js
+// says what each is; the last four, version 2, src/net/error-detail.js). A `context`,
+// `crumbs` or `game` that is not as the game makes it (a name that is no placeholder,
+// a field the game has not) is left out and named in `dropped`. `client`,
 // when sent, is one of ERROR_CLIENTS; an app's (ios, tvos, visionos) carries no
 // `browser`, `installed` or `commit`. Returns what is logged and kept: the same fields,
 // the message and stack scrubbed again (no query, fragment or pitch code), `sig`, a
@@ -294,6 +303,22 @@ export function checkErrorReport(msg, bytes, limits = LIMITS) {
   checkTags(r);
   const out = { ...r, message: scrubMessage(r.message) };
   if (r.stack !== undefined) out.stack = scrubMessage(r.stack);
+  // version 2's detail (src/net/error-detail.js): a part that is not as the game makes
+  // it is left out, never kept, and the error is kept without it
+  if (r.v !== undefined && r.v !== DETAIL_VERSION)
+    fail("bad-message", `The error report's \`v\` is ${DETAIL_VERSION}.`);
+  const dropped = [];
+  const part = (k, problem) => {
+    if (r[k] === undefined) return;
+    if (problem(r[k])) {
+      delete out[k];
+      dropped.push(k);
+    }
+  };
+  part("context", contextProblem);
+  part("crumbs", crumbsProblem);
+  part("game", gameProblem);
+  if (dropped.length) out.dropped = dropped;
   out.sig = createHash("sha256")
     .update(`${out.source}|${out.message}|${firstFrame(out.stack)}`)
     .digest("hex")
