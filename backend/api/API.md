@@ -1175,9 +1175,10 @@ type: "A GIFT FROM THROWING WOOD", or "GIFTS FROM THROWING WOOD" for more than o
   LATER (quiet) and OPEN THE SHOP (the go button).
 - **One emote** (one the catalog knows): its still in a baton frame, "A new emote", its
   name with its tier, the `message` (and "+N chips" under the name when chips came with
-  it, and the balance), then LATER and ADD TO FAVORITES, which opens the Locker and stars
-  it there; with eight favorites already (the free eight until chosen) the Locker says
-  to take one off first.
+  it, and the balance), then LATER and SEE IT IN THE LOCKER, which opens the Locker on
+  the emote's own card (it plays, marked owned; its close leaves the Locker). It stars
+  nothing: every player starts with the free eight as the favorites, the most there can
+  be.
 - **Several:** "While you were away" and a row each (the chip or the emote's still; the
   amount or the emote's name; the title and message, muted), the balance, then LATER and
   OPEN THE SHOP.

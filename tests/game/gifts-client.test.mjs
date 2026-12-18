@@ -2,8 +2,8 @@
 // api on this machine (tools/pitch-dev.mjs with badges on and its own gifts): a
 // signed-in player opening the home gets the card once, focus on its go button; Escape
 // is LATER and marks it seen, so the next load has none; a guest never gets one. On a
-// phone, an emote gift's ADD TO FAVORITES opens the Locker, where eight favorites
-// already (the free eight) are left as they are and the Locker says so. Skipped with
+// phone, an emote gift's SEE IT IN THE LOCKER opens the Locker on the emote's card,
+// marked owned. Skipped with
 // a notice when Playwright's Chromium is not installed.
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
@@ -11,7 +11,6 @@ import fs from "node:fs";
 import { chromium } from "playwright";
 import { serve, VIEWPORTS, played, signedOutAsk } from "./browser.mjs";
 import { startPitchServer } from "../../tools/pitch-dev.mjs";
-import { EMOTES_TEXT } from "../../src/ui/emotes.js";
 
 let available = false;
 try {
@@ -185,7 +184,7 @@ browserTest(
 );
 
 browserTest(
-  "an emote gift on a phone: the card fits, ADD TO FAVORITES opens the Locker",
+  "an emote gift on a phone: the card fits, SEE IT IN THE LOCKER opens its card",
   async () => {
     gifts = [EMOTE_GIFT()];
     const page = await newPage(VIEWPORTS.portrait);
@@ -201,21 +200,22 @@ browserTest(
     assert.match(words, /A thank-you for testing\./);
     assert.equal(
       await page.locator("[data-test=gift-go]").innerText(),
-      "ADD TO FAVORITES",
+      "SEE IT IN THE LOCKER",
     );
     const box = await card.boundingBox();
     assert.ok(box.x >= 0 && box.x + box.width <= 390, JSON.stringify(box));
     assert.ok(box.y >= 0 && box.y + box.height <= 844, JSON.stringify(box));
     await page.click("[data-test=gift-go]");
     await card.waitFor({ state: "detached" });
-    // the Locker, with the free eight as the favorites: left as they are
-    await page.waitForFunction(
-      (said) =>
-        document.querySelector("[data-test=emote-shop-said]")?.textContent ===
-        said,
-      EMOTES_TEXT.favFull,
-      { timeout: 15000 },
-    );
+    // the Locker, on the gift's own card, marked owned
+    const shown = page.locator("[data-test=emote-buy]");
+    await shown.waitFor({ timeout: 15000 });
+    await page.locator("[data-test=emote-buy-owned]").waitFor();
+    assert.equal(await page.locator("[data-test=emote-buy-yes]").count(), 0);
+    // its close leaves the Locker
+    await page.click("[data-test=emote-buy-close]");
+    await shown.waitFor({ state: "detached" });
+    await page.locator("[data-test=locker-shop]").waitFor();
     await until(() => page.seen.length > 0);
     assert.deepEqual(page.seen, [["test-emote"]]);
     assert.deepEqual(page.errors, []);

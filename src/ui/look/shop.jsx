@@ -283,7 +283,8 @@ export function EmoteCard({
 // The keyboard and the card (as the lobby's cards, src/ui/lobby.jsx): an opened card
 // takes the focus on its close button, the page under it inert; closed, the focus goes
 // back to the tile that opened it, or, when that tile went (bought out of the Shop),
-// to the first tile left.
+// to the first tile left. A card the Locker opened on by itself (the gift card's SEE
+// IT IN THE LOCKER) names its emote's tile by `sel`, its tile in Your emotes.
 export function useCardFocus(root, open, opener) {
   useLayoutEffect(() => {
     const el = root.current;
@@ -300,7 +301,9 @@ export function useCardFocus(root, open, opener) {
     if (!lost) return;
     const tile =
       (back.el?.isConnected ? back.el : null) ??
-      el.querySelector(`.lk-shop-tile[data-emote="${back.id}"]`) ??
+      [...el.querySelectorAll(back.sel ?? ".lk-shop-tile")].find(
+        (t) => t.dataset?.emote === back.id,
+      ) ??
       el.querySelector(".lk-shop-tile");
     tile?.focus?.();
   }, [open]);

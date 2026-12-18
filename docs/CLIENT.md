@@ -1847,9 +1847,10 @@ the account is heard, and shows the gifts not yet seen in one card over the home
 (`src/ui/look/gift.jsx`) once the chips call has answered (so the Locker's tab, and the
 go button, are known) and nothing else is over it (`whenQuiet`: the opening, another
 dialog, Your games). One gift of chips, one emote, or several in a list; LATER and the
-one go button, OPEN THE SHOP (the Locker on its shop, `openLockerTab`'s `shop`) or ADD
-TO FAVORITES (the Locker, the emote starred by its own model once its answer shows it
-owned: `starWhenOwned`). Either, Escape or a tap on the dim marks every gift shown
+one go button, OPEN THE SHOP (the Locker on its shop, `openLockerTab`'s `shop`) or SEE
+IT IN THE LOCKER (the Locker on the emote's own card, `openLockerTab`'s `show`, once
+the catalog and the player's emotes are in; its close leaves the Locker, the focus on
+the emote in Your emotes). Either, Escape or a tap on the dim marks every gift shown
 seen. Focus moves to the go button and Tab stays in the card; it goes back where it was.
 `tests/ui/gift.test.mjs` and `tests/game/gifts-client.test.mjs` hold it.
 

@@ -14,8 +14,11 @@
 // The rules are src/net/emotes.js's and src/ui/emotes.js lockerModel's (saving the
 // favorites, buying); docs/EMOTES.md.
 //
-//   openLockerTab(host, { api, chips, mostUsed, badgeName, sound, shop, onChanged, onClose })
+//   openLockerTab(host, { api, chips, mostUsed, badgeName, sound, shop, show, onChanged, onClose })
 //     shop      open on the whole shop (the gift card's OPEN THE SHOP, src/ui/look/gift.jsx)
+//     show      an emote id to open on its card, once the catalog and your emotes are in
+//               (the gift card's SEE IT IN THE LOCKER): it plays, marked OWNED, and its
+//               close leaves the Locker
 //     chips     account/chips's answer, or null
 //     mostUsed  the account's most used emotes ([{ id, count }]), or null
 //     sound     the game's Sound (src/game/sound.js) for the card's emote sounds, or null
@@ -239,15 +242,26 @@ export function Locker({
   muted = null,
   reducedMotion = reduced,
   startShop = false,
+  startCard = null,
 }) {
   useModel(model);
   const [shop, setShop] = useState(startShop);
-  const [open, setOpen] = useState(null);
+  const [open, setOpen] = useState(startCard);
+  const startedCard = useRef(false);
   const root = useRef(null);
   const opener = useRef(null);
   const preview = usePreview(model, sound, sounds, reducedMotion);
-  useCardFocus(root, open, opener);
   const ready = model.cat && model.mine;
+  // the card is there once the catalog and your emotes are; one the Locker opened on by
+  // itself (startCard) closes back to its emote's tile in Your emotes
+  const cardOpen = ready && open ? open : null;
+  const startingCard =
+    !!cardOpen && cardOpen === startCard && !startedCard.current;
+  if (startingCard) {
+    startedCard.current = true;
+    opener.current = { id: startCard, sel: ".lk-emote" };
+  }
+  useCardFocus(root, cardOpen, opener);
   const waiting = model.failed ? (
     <BigButton kind="go" onClick={model.retry} test="locker-retry">
       TRY AGAIN
@@ -291,6 +305,8 @@ export function Locker({
       sound.setMuted?.(!!off);
     sound?.unlock?.();
   };
+  // the gift card's tap a moment ago is the gesture that lets its sound start
+  if (startingCard) unlock();
   const onOpen = (id, el) => {
     unlock();
     opener.current = { id, el };
@@ -425,6 +441,7 @@ export function openLockerTab(
     muted = null,
     reducedMotion = reduced,
     shop = false,
+    show = null,
     onChanged = null,
     onClose = null,
   },
@@ -444,6 +461,7 @@ export function openLockerTab(
       muted={muted}
       reducedMotion={reducedMotion}
       startShop={shop}
+      startCard={show}
     />
   );
   const screen = mountScreen(host, draw());
