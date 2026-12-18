@@ -31,6 +31,7 @@
 // logs an address, a token, a code or an account id. The `product` lines it writes
 // (account-start, account-verify, account-delete) carry only how it went.
 
+import { errorLine } from "../log.mjs";
 import { closed, closeGate, openGate } from "./social-writes.mjs";
 import {
   createHash,
@@ -297,13 +298,7 @@ export function createAccounts({
   if (!["observe", "enforce"].includes(turnstileMode))
     throw new Error("TURNSTILE_MODE is observe or enforce");
   const seconds = () => Math.floor(now() / 1000);
-  const failed = (where, error) =>
-    log({
-      event: "error",
-      error: where,
-      name: error?.name,
-      message: error?.message,
-    });
+  const failed = (where, error) => log(errorLine(where, error));
   // tags (tags.mjs, API.md "Tags"): an account's, a lasting pitch's, a kept game's
   const tags = createTags({ store, now });
   // emotes (emotes.mjs, API.md "Emotes"): bought with chips, so only where chips are

@@ -1,5 +1,6 @@
 // Receives signed pitch events and records them in the pitch and match stores.
 // The router supplies the original bytes and serializes the acknowledgement.
+import { errorLine } from "../log.mjs";
 import { ApiError, asciiJson } from "./checks.mjs";
 import { servedEmotes } from "./emotes.mjs";
 import {
@@ -86,12 +87,7 @@ export function createPushReceiver({
           record = await watch.record(p.body);
         } catch (error) {
           failed = true;
-          log({
-            event: "error",
-            error: "record",
-            name: error?.name,
-            message: error?.message,
-          });
+          log(errorLine("record", error));
         }
       if (failed)
         throw new ApiError(
@@ -130,12 +126,7 @@ export function createPushReceiver({
         try {
           sent = await watch.lobby(p.body);
         } catch (error) {
-          log({
-            event: "error",
-            error: "watch",
-            name: error?.name,
-            message: error?.message,
-          });
+          log(errorLine("watch", error));
         }
       log(
         pushLine(p, scope, {
@@ -185,12 +176,7 @@ export function createPushReceiver({
         try {
           await watch.opened({ pitch: p.pitch, made: p.made });
         } catch (error) {
-          log({
-            event: "error",
-            error: "opened",
-            name: error?.name,
-            message: error?.message,
-          });
+          log(errorLine("opened", error));
         }
     } else if (p.topic !== "keep") {
       if (!recordPush)
@@ -335,12 +321,7 @@ export function createPushReceiver({
       );
       if (ok) return "ok";
     } catch (error) {
-      log({
-        event: "error",
-        error: "push count",
-        name: error?.name,
-        message: error?.message,
-      });
+      log(errorLine("push count", error));
       return "ok";
     }
     return final ? "later" : "full";

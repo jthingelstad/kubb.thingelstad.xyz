@@ -149,6 +149,36 @@ test("not ours: other origins, extensions, Script error., ResizeObserver, resour
   assert.equal(r.capture({ type: "error" }), null);
   assert.equal(sent.length, 0);
   assert.equal(ours({ message: "m", stack: "", file: "" }, ORIGIN), true);
+  // a script written into the page itself (a wallet extension's, iOS Safari,
+  // 2026-12-06): its file is the page, never one of the game's script files
+  assert.equal(
+    ours(
+      {
+        message:
+          "TypeError: undefined is not an object (evaluating 'window.ethereum.selectedAddress = undefined')",
+        stack: `global code@${ORIGIN}/p/abcdefgh23:1:16`,
+        file: `${ORIGIN}/p/abcdefgh23`,
+      },
+      ORIGIN,
+    ),
+    false,
+  );
+  assert.equal(
+    ours({ message: "m", stack: "", file: `${ORIGIN}/` }, ORIGIN),
+    false,
+  );
+  // the game's own script files are its own, with or without a query
+  assert.equal(
+    ours(
+      { message: "m", stack: "", file: `${ORIGIN}/assets/main-AB12.js` },
+      ORIGIN,
+    ),
+    true,
+  );
+  assert.equal(
+    ours({ message: "m", stack: "", file: `${ORIGIN}/js/pwa.js?v=2` }, ORIGIN),
+    true,
+  );
 });
 
 test("off: nothing is sent, but a test hook still sees it; a throwing send is swallowed", async () => {

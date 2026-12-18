@@ -206,11 +206,12 @@ test("web api: an api that throws answers 500 failed as JSON, and logs an error 
     }),
   );
   const [line] = lines.map((l) => (typeof l === "string" ? JSON.parse(l) : l));
-  assert.deepEqual(line, {
-    event: "error",
-    error: "unhandled",
-    name: "TypeError",
-  });
+  // where, and what: the error's name, message and the first frames of its stack
+  assert.equal(line.event, "error");
+  assert.equal(line.error, "unhandled");
+  assert.equal(line.name, "TypeError");
+  assert.equal(line.message, "boom");
+  assert.match(line.stack, /^at /);
 });
 
 test("web api: toRequest without a query, and endpoints", () => {

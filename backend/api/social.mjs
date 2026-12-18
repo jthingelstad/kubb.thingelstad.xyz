@@ -13,6 +13,7 @@
 // Nothing here logs an account id, a pitch code, a device token or a name. A push names
 // a pitch and how many players are on it, never a player.
 
+import { errorLine } from "../log.mjs";
 import { groups, batches } from "./row-groups.mjs";
 import { createHash, randomInt, timingSafeEqual } from "node:crypto";
 import {
@@ -2501,13 +2502,7 @@ export function createWatch({
   did = () => {},
 }) {
   const seconds = () => Math.floor(now() / 1000);
-  const failed = (where, error) =>
-    log({
-      event: "error",
-      error: where,
-      name: error?.name,
-      message: error?.message,
-    });
+  const failed = (where, error) => log(errorLine(where, error));
   const tags = createTags({ store, now });
 
   // People came to a pitch's lobby: each watcher not on it, not pushed about this pitch
