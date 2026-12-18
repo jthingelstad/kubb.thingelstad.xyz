@@ -5,6 +5,7 @@
 // allows none. The game page carries its settings as a JSON data block, which
 // is data, not script; small helpers live in public/js/.
 import {
+  ANDROID_PREVIEW,
   HOST,
   ORIGIN,
   OWNER,
@@ -125,6 +126,7 @@ export const NAV = [
 // support text, where the App Store listing's Support URL points too.
 export const footNav = () => [
   { href: "/ios/", label: "iPhone, iPad, TV and Vision Pro" },
+  { href: "/#on-android", label: `Android ${ANDROID_PREVIEW.label}` },
   { href: "/playdate/", label: "Playdate" },
   { href: "/kubb/", label: "What is kubb" },
   { href: "/rules/", label: "Rules" },
@@ -159,7 +161,7 @@ export function footer(release = null, path = "") {
       )}</ul>${release ? `<p class="foot__release" data-release>Version ${esc(release)}</p>` : ""}</nav>
     <p>Made by
       <a class="h-card" href="${OWNER.url}" rel="me author"><img class="u-photo" src="${OWNER.avatar}" alt="" width="28" height="28"><span class="p-name">${esc(OWNER.name)}</span><data class="u-url" value="${OWNER.url}"></data><data class="p-note" value="${esc(OWNER.note)}"></data></a>.
-      Throw wood in your browser, on iPhone, iPad, Apple TV and Apple Vision Pro, or on <a href="/playdate/">Playdate</a>. Jamie’s other projects are on <a href="${ref("https://thingelstad.xyz/", "footer")}">Things I’ve built</a>. He also writes the <a href="${ref(WEEKLY.url, "footer")}">${esc(WEEKLY.name)}</a>, a weekly email of links and ideas.
+      Throw wood in your browser, on iPhone, iPad, Android (preview), Apple TV and Apple Vision Pro, or on <a href="/playdate/">Playdate</a>. Jamie’s other projects are on <a href="${ref("https://thingelstad.xyz/", "footer")}">Things I’ve built</a>. He also writes the <a href="${ref(WEEKLY.url, "footer")}">${esc(WEEKLY.name)}</a>, a weekly email of links and ideas.
     </p>
     <p class="foot__small">Playdate is a trademark of Panic Inc. This game is not made by Panic. iPhone, iPad, Apple TV and Apple Vision Pro are trademarks of Apple Inc., and App Store is its service mark.</p>
   </div>

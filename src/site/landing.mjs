@@ -17,6 +17,8 @@ import { signup } from "./newsletter.mjs";
 import { homeData, iosData } from "./structured.mjs";
 import { ONLINE_NOTE } from "./versions.mjs";
 import {
+  ANDROID_PREVIEW,
+  ANDROID_REPO,
   APP_STORE_BADGE,
   APP_STORE_ID,
   APP_STORE_URL,
@@ -208,6 +210,7 @@ function hero(base) {
         <div class="actions__row">
           ${playNow(base)}
           ${storeLink()}
+          <a class="button hero__android" href="#on-android">Android <span>${ANDROID_PREVIEW.label}</span></a>
         </div>
       </div>
       ${BUILDING}
@@ -228,6 +231,7 @@ function facts(inStore = {}) {
   const apps = [
     "iPhone",
     "iPad",
+    "Android (preview)",
     tv && "Apple TV",
     vision && "Vision Pro",
   ].filter(Boolean);
@@ -347,6 +351,8 @@ const ICON = {
   web: '<rect x="6" y="10" width="52" height="38" rx="4"/><path d="M6 19h52"/><circle cx="12" cy="14.5" r="1.4"/><circle cx="17" cy="14.5" r="1.4"/><path d="M24 54h16M32 48v6"/>',
   iphone:
     '<rect x="20" y="6" width="24" height="52" rx="6"/><path d="M29 11h6"/>',
+  android:
+    '<rect x="18" y="6" width="28" height="52" rx="5"/><circle cx="32" cy="11" r="1.5" fill="currentColor" stroke="none"/><path d="M27 53h10"/>',
   ipad: '<rect x="12" y="6" width="40" height="52" rx="5"/><circle cx="32" cy="53" r="1.6"/>',
   tv: '<rect x="4" y="10" width="56" height="34" rx="3"/><path d="M22 54h20M32 44v10"/>',
   vision:
@@ -420,6 +426,12 @@ export function platforms(config = {}, inStore = {}) {
   <h2 class="display platforms__title" id="platforms-title">Phones, laptops and TVs play together</h2>
   <p class="section__lede">Your iPhone, your cousin’s laptop, the Apple TV in the living room: one match.</p>
   <ul class="platform__list">
+    <li class="platform platform--preview" id="on-android">
+      ${icon("android")}
+      <h3 class="platform__title">Android <span class="platform__tag">${ANDROID_PREVIEW.label}</span></h3>
+      <p>Play a Backyard game or practice offline. You’ll need a 64-bit device running Android 10 or newer. ${external(ANDROID_PREVIEW.instructions, "How to install")}</p>
+      <p class="platform__go"><a class="button" href="${ANDROID_PREVIEW.apk}" rel="noopener">Download APK (${ANDROID_PREVIEW.size})</a></p>
+    </li>
     ${list
       .map(
         (p) => `<li class="platform" id="on-${p.id}">
@@ -544,7 +556,7 @@ ${signup({ size: "big" })}`;
     path: "/",
     title: SITE_TITLE,
     description:
-      "Kubb, the Swedish lawn game, free in your browser. Send friends a link and play together, or play a bot. Also on iPhone, iPad, Apple TV and Apple Vision Pro.",
+      "Play kubb free in your browser with friends or a bot. Also on iPhone, iPad, Apple TV and Apple Vision Pro. Try the Android preview.",
     body,
     bodyClass: "landing",
     tinylytics,
@@ -958,7 +970,7 @@ ${piecesSection(config.pieces)}
 </section>
 <section class="frame prose" aria-labelledby="open">
   <h2 class="display" id="open">Open source</h2>
-  <p>The engine is open source under the MIT license, on GitHub as ${external(ENGINE_REPO, "kubb-engine")}. So are ${external(WEB_REPO, "the web game")}, ${external(IOS_REPO, "the iPhone app")} and ${external(PLAYDATE_REPO, "the Playdate game")}.</p>
+  <p>The engine is open source under the MIT license, on GitHub as ${external(ENGINE_REPO, "kubb-engine")}. So are ${external(WEB_REPO, "the web game")}, ${external(IOS_REPO, "the iPhone app")}, ${external(ANDROID_REPO, "the Android app")} and ${external(PLAYDATE_REPO, "the Playdate game")}.</p>
   <p>Jamie wrote about building the game and its engine in his newsletter: <a href="${ref(WEEKLY_BUILD_ISSUE, "engine")}">Weekly Thing 356, Throwing Wood</a>.</p>
 </section>
 ${signup()}`;

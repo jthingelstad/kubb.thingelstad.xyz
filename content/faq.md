@@ -10,11 +10,11 @@ lede: What people ask about the game. For help with something that went wrong, t
 
 ### Is it free?
 
-Yes. The game is free to play in your browser, the [iPhone and iPad app](/ios/) is free on the App Store, and the [Playdate](/playdate/) test build is free. An account is optional. There are no ads, and nothing is ever sold.
+Yes. Play free in your browser, on [iPhone and iPad](/ios/), with the [Android preview](/#on-android) or with the [Playdate](/playdate/) test build. An account is optional. There are no ads, and nothing is ever sold.
 
 ### Do I need to download anything?
 
-Not on a computer or a phone's browser. The game runs in the browser, with nothing to install and no account needed. On iPhone and iPad there is also the app.
+Not on a computer or a phone's browser. The game runs in the browser, with nothing to install and no account needed. You can also install the [iPhone and iPad app](/ios/) or the [Android preview](/#on-android).
 
 ### Which rules does it use?
 
@@ -30,7 +30,7 @@ Yes. The iPhone and iPad app joins the same pitches as the browser. The app need
 
 ### Can I play on Android or a computer?
 
-Yes, in the browser. Any up-to-date browser on a phone, a tablet or a computer plays the whole game, with a finger, a mouse or the keyboard.
+Yes. On a 64-bit device running Android 10 or newer, you can [download the Android preview](/#on-android) as an APK from GitHub. You can also play the whole game in any up-to-date browser on a phone, tablet or computer.
 
 ### How good are the bots?
 
@@ -48,11 +48,11 @@ There are nine scenes, from a park and a beach to an indoor court, snow and Mars
 
 ### Who makes it?
 
-Jamie Thingelstad, in his spare time. It began as a game for the Playdate and grew into the web and the iPhone app.
+Jamie Thingelstad, in his spare time. It began as a game for the Playdate and grew into the web game and the iPhone and Android apps.
 
 ### Is it open source?
 
-Yes. The engine, the web game, the iPhone app and the Playdate game are all on GitHub under the MIT license. [The Kubb Engine](/engine/) links to each.
+Yes. The engine, the web game, the iPhone and Android apps and the Playdate game are all on GitHub under the MIT license. [The Kubb Engine](/engine/) links to each.
 
 ### What does the game keep about me?
 
