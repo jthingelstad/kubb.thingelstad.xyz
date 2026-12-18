@@ -137,6 +137,24 @@ test("a match's names, player ids and member ids become placeholders, and it sti
   assert.match(r.lines.join("\n"), /Reaches the snapshot taken at the error/);
 });
 
+test("a practice replays its RESET and BATONS or KUBBS steps through their own methods", async () => {
+  const game = {
+    kind: "practice",
+    engine: (await Engine.create({ sources })).version,
+    opts: { level: "club", drill: false },
+    ops: [
+      { type: "drill", on: true },
+      { type: "reset" },
+      { type: "drill", on: false },
+      { type: "reset" },
+    ],
+  };
+  assert.equal(gameProblem(game), null);
+  const r = await replayError(game, { engines: checkoutEngines() });
+  assert.ok(r.ok, r.lines.join("\n"));
+  assert.match(r.lines.join("\n"), /Practice: 4 of 4 steps applied/);
+});
+
 test("a name left inside other text (the score sheet's lines) is swapped as a word, and a part that still holds one is cut", () => {
   const swaps = [
     ["Oak Owls", "Team B"],
