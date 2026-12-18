@@ -204,7 +204,14 @@ const negated = (add) =>
 
 // What a match's pay is read from (chips.mjs matchChips): two records that agree on these
 // pay the same.
-const PAY_FIELDS = ["result", "resigned", "opponent", "standing", "beta"];
+const PAY_FIELDS = [
+  "result",
+  "resigned",
+  "opponent",
+  "standing",
+  "beta",
+  "earlyResign",
+];
 export const samePay = (a, b) =>
   PAY_FIELDS.every((f) => (a?.[f] ?? null) === (b?.[f] ?? null));
 

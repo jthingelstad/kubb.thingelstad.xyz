@@ -1132,9 +1132,10 @@ for (const kind of ["memory", "dynamo"]) {
     s.advance(1000);
     assert.equal((await send({ origin: null })).status, 200);
     // newest first: a beginner bot's win (the fake's) is 15, and 3 more from
-    // TestFlight; the next two add the run of wins (5, 10) and no bonus
+    // TestFlight; the next two add the run of wins (5, then 5 again: at most the
+    // win's own against a Beginner Bot) and no bonus
     assert.deepEqual(await matchPays(s.store, a.id), [
-      [25, null],
+      [20, null],
       [20, null],
       [18, 3],
     ]);
