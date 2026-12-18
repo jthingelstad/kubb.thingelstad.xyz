@@ -156,7 +156,9 @@ test("a gift that does not pass is said, each problem", () => {
   assert.equal(bad({ from: "Christmas" }).length, 1);
   assert.equal(bad({ from: "2026-12-25" }).length, 1); // no time, no zone
   assert.equal(bad({ until: XMAS.from }).length, 1);
-  assert.equal(bad({ until: "2027-02-01T00:00:00Z" }).length, 1); // over 31 days
+  // Christmas to the end of January (Jamie, 2026-12-18) fits; over 62 days does not
+  assert.deepEqual(bad({ until: "2027-02-01T06:00:00Z" }), []);
+  assert.equal(bad({ until: "2027-02-26T00:00:00Z" }).length, 1);
   assert.equal(bad({ who: "everyone" }).length, 1);
   assert.equal(bad({ extra: 1 }).length, 1);
   assert.equal(giftsProblems([XMAS, XMAS]).length, 1);
