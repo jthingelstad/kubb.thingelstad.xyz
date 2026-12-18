@@ -38,8 +38,34 @@ const FILTER_NAMES = [
   "new",
 ];
 
-const FRONTS = ["web", "ios", "android", "other", "unknown"];
+// The program that sent a request or played a seat: the web, the iPhone and iPad app,
+// the Android app, the Apple TV and the Vision Pro apps, another tag, or none said.
+const FRONTS = [
+  "web",
+  "ios",
+  "android",
+  "tvos",
+  "visionos",
+  "other",
+  "unknown",
+];
 const front = oneOf(FRONTS);
+// How many of a match's seats, or of its watchers, were on each front: { web: 2,
+// ios: 1 }, only fronts with one or more. Counts, never who.
+const fronts = (max) => (x) => {
+  if (!isObject(x)) return null;
+  const out = {};
+  for (const f of FRONTS) {
+    const n = x[f];
+    if (n === undefined) continue;
+    if (!Number.isSafeInteger(n) || n < 1 || n > max) return null;
+    out[f] = n;
+  }
+  return Object.keys(out).length &&
+    Object.keys(x).length === Object.keys(out).length
+    ? out
+    : null;
+};
 
 // action -> { field: its check }. A check returns the value to log, or null to drop it.
 export const PRODUCT_FIELDS = Object.freeze({
@@ -56,12 +82,16 @@ export const PRODUCT_FIELDS = Object.freeze({
     computers: count(12),
     level: word, // the computers' level; "mixed" when they play at several
     rematch: flag,
+    apps: fronts(12), // the people's seats by front: { web: 1, ios: 1 }
+    watching: fronts(100), // the watchers connected as it started, by front
   },
   // a match on a pitch ended and its replay was kept (its `keep` push, the first time)
   "match-over": {
     engine,
     actions: count(100_000),
     minutes: count(100_000),
+    apps: fronts(12), // the people's seats by front, as it ended
+    watching: fronts(100), // the watchers connected as it ended, by front
   },
   // a match on one device, against or between computers, was kept (`game`)
   game: {
@@ -178,12 +208,29 @@ export function productLine(action, fields = {}) {
 
 // ---------- reading the small facts out of what was sent ----------
 
-// The program that sent a request: "web", "ios", another tag ("other") or none.
+// The program that sent a request: "web", "ios", "android", "tvos", "visionos", another
+// tag ("other") or none ("unknown").
+const NAMED = ["web", "ios", "android", "tvos", "visionos"];
 export function frontOf(client) {
-  if (client === undefined || client === null) return "unknown";
-  return client === "web" || client === "ios" || client === "android"
-    ? client
-    : "other";
+  if (client === undefined || client === null || client === "unknown")
+    return "unknown";
+  return NAMED.includes(client) ? client : "other";
+}
+
+// A pitch push's counts by client tag ({ web: 2, "some-tag": 1, unknown: 1 }, server 39)
+// as counts by front: every tag through frontOf, at most `max` in all. Null for anything
+// that is not such counts, so the field is left out.
+export function frontsOf(counts, max = 100) {
+  if (!isObject(counts)) return null;
+  const out = {};
+  let total = 0;
+  for (const [tag, n] of Object.entries(counts)) {
+    if (!Number.isSafeInteger(n) || n < 1) return null;
+    total += n;
+    const f = frontOf(tag);
+    out[f] = (out[f] ?? 0) + n;
+  }
+  return total > 0 && total <= max ? out : null;
 }
 
 // An engine version as its major.minor ("1.0.0" and "1.0" are both "1.0"), or null.
@@ -225,7 +272,7 @@ function levelOf(match, seatLevels, side) {
 // `meta.cpu` names a side nobody is on, which the match's computer plays. The
 // match's own `computer` level is in the setup either way, so it is read only for
 // the computers that take it.
-export function startFacts(meta, n) {
+export function startFacts(meta, n, body = {}) {
   const setup = isObject(meta?.setup) ? meta.setup : {};
   const a = seats(setup.teams?.A);
   const b = seats(setup.teams?.B);
@@ -247,6 +294,9 @@ export function startFacts(meta, n) {
       side !== null,
     ),
     rematch: Number.isSafeInteger(n) ? n > 1 : null,
+    // which apps (server 39): absent from an older pitch server, so no field
+    apps: frontsOf(body?.apps, 12),
+    watching: frontsOf(body?.watching, 100),
   };
 }
 
@@ -257,6 +307,8 @@ export function overFacts(body) {
     engine: engineOf(body?.meta?.engine),
     actions: Array.isArray(body?.log) ? body.log.length : null,
     minutes: Number.isFinite(ms) && ms >= 0 ? Math.round(ms / 60_000) : null,
+    apps: frontsOf(body?.apps, 12),
+    watching: frontsOf(body?.watching, 100),
   };
 }
 

@@ -2214,8 +2214,8 @@ list. Adding a field is a decision made there.
 | `action`         | When                                               | Fields                                                                                                                                         |
 | ---------------- | -------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
 | `pitch-open`     | a pitch was made (its `open`, the first time)      | none                                                                                                                                           |
-| `match-start`    | a match started on a pitch (its `start`, once)     | `engine`, `scene`, `opening`, `raising`, `sides` ("2v1"), `people`, `computers`, `level`, `rematch`                                            |
-| `match-over`     | a pitch's match ended and was kept (`keep`, once)  | `engine`, `actions`, `minutes`                                                                                                                 |
+| `match-start`    | a match started on a pitch (its `start`, once)     | `engine`, `scene`, `opening`, `raising`, `sides` ("2v1"), `people`, `computers`, `level`, `rematch`, `apps`, `watching`                        |
+| `match-over`     | a pitch's match ended and was kept (`keep`, once)  | `engine`, `actions`, `minutes`, `apps`, `watching`                                                                                             |
 | `game`           | a match on one device was kept (`game`)            | `mode`, `front`, `engine`, `scene`, `level`, `outcome` (`finished`, `left`), `how`, `winner` (`player`, `computer`), `actions`                 |
 | `report`         | a report was kept                                  | `kind`, `mode`, `front`, `engine`                                                                                                              |
 | `share`          | a match against the computer was shared, or not    | `front`, `engine`, `outcome` (`shared`, `again`, `refused`), `why`                                                                             |
@@ -2237,7 +2237,15 @@ list. Adding a field is a decision made there.
 | `chips-gift`     | a gift was settled for an account ("Gifts")        | `gift` (its id), `outcome` (`paid`; `already`, another call paid it first; `ineligible`, once an instance; `failed`), `chips` (paid, else 0)   |
 
 `engine` is a major.minor, `front` the program that sent it (`web`, `ios`, `android`,
-`other`: the Apple TV and Vision Pro apps among them, `unknown`). `people` are the people seated and `computers` the computers playing: each
+`tvos`, `visionos`, `other` for any other tag, `unknown` when it named none; the Apple
+TV and Vision Pro have been their own since 2026-12-18, `other` before). A pitch's
+match lines say which apps it was on (pitch server 39), as counts by the same fronts,
+only those with one or more: `apps` the people's seats (`{ "web": 2, "ios": 1 }`, adding
+up to the people seated), `watching` the members connected with no seat in it
+(observers, and an Apple TV hosting), each as the match started (`match-start`) or
+ended (`match-over`). A seat whose app joined without saying is the tag on its own
+actions, else `unknown`; a line from before server 39 has neither field. Counts, never
+a seat or who. `people` are the people seated and `computers` the computers playing: each
 computer player in a team, and one more when a whole side is the computer's. `level` is
 the level those computers play at (`mixed` when they play at several, absent when no
 computer plays; a match that names none plays at `club`). A push sent again counts nothing twice. The account lines never carry an address, a token, a code, an account id, a name, a city or a network: they count sign-ins, not who signs in. What these lines cannot count: practice (never sent), a match against the

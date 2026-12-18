@@ -408,6 +408,9 @@ export class PitchClient {
       role: this.role,
       me: this.me,
       create: this.role === "player",
+      // the app this is, for the pitch's counts of which apps a match is played and
+      // watched on (PROTOCOL.md section 5 "join", `c`; server 39)
+      c: "web",
     };
     m.rev = this.rev;
     const emotes = this.rev >= REVISION_CARDS && this.emotesOn();

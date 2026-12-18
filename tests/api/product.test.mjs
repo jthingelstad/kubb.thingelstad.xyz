@@ -30,8 +30,10 @@ test("the whole list: every action and the fields it may carry", () => {
         "computers",
         "level",
         "rematch",
+        "apps",
+        "watching",
       ],
-      "match-over": ["engine", "actions", "minutes"],
+      "match-over": ["engine", "actions", "minutes", "apps", "watching"],
       game: [
         "mode",
         "front",
@@ -150,8 +152,14 @@ test("productLine: only the listed fields, only as the plain values they take", 
 test("frontOf and engineOf: the program and the engine's major.minor", () => {
   assert.equal(frontOf("web"), "web");
   assert.equal(frontOf("ios"), "ios");
+  assert.equal(frontOf("android"), "android");
+  // the Apple TV and the Vision Pro are their own (Jamie, 2026-12-18)
+  assert.equal(frontOf("tvos"), "tvos");
+  assert.equal(frontOf("visionos"), "visionos");
   assert.equal(frontOf("playdate"), "other");
   assert.equal(frontOf(undefined), "unknown");
+  assert.equal(frontOf(null), "unknown");
+  assert.equal(frontOf("unknown"), "unknown");
   assert.equal(engineOf("1.0.0"), "1.0");
   assert.equal(engineOf("0.18"), "0.18");
   assert.equal(engineOf("1.0.0+engines"), "1.0");
@@ -208,6 +216,9 @@ test("startFacts: a match's start, with its people and computers counted and no 
     computers: 1,
     level: "pro",
     rematch: true,
+    // which apps: a pitch server from before server 39 says nothing
+    apps: null,
+    watching: null,
   });
   const line = JSON.stringify(productLine("match-start", facts));
   for (const word of ["Maple", "Birch", "Cedar", "Larch", "m-1", "m-2", "cpu:"])
@@ -278,6 +289,57 @@ test("startFacts: the level is the computers that play, wherever they sit", () =
   ]);
 });
 
+test("which apps: a pitch push's counts by client tag become counts by front", () => {
+  const facts = startFacts({ players: PLAYERS }, 1, {
+    apps: { web: 1, ios: 1 },
+    watching: { tvos: 1, playdate: 1, "some-tag": 2, unknown: 1 },
+  });
+  assert.deepEqual(facts.apps, { web: 1, ios: 1 });
+  assert.deepEqual(facts.watching, { tvos: 1, other: 3, unknown: 1 });
+  const line = productLine("match-start", facts);
+  assert.deepEqual(line.apps, { web: 1, ios: 1 });
+  assert.deepEqual(line.watching, { tvos: 1, other: 3, unknown: 1 });
+  // a pitch server from before server 39 says nothing: no field
+  const before = productLine(
+    "match-start",
+    startFacts({ players: PLAYERS }, 1),
+  );
+  assert.equal("apps" in before, false);
+  assert.equal("watching" in before, false);
+  // anything that is not such counts is dropped, never logged as sent
+  for (const bad of [
+    "web",
+    [1, 2],
+    { web: 0 },
+    { web: -1 },
+    { web: 1.5 },
+    { web: "2" },
+    { web: 13 },
+  ])
+    assert.equal(
+      "apps" in productLine("match-over", overFacts({ apps: bad })),
+      false,
+      JSON.stringify(bad),
+    );
+  // productLine itself takes only fronts it knows, with a count each
+  assert.equal(
+    "apps" in productLine("match-over", { apps: { "bold-birch": 1 } }),
+    false,
+  );
+  assert.deepEqual(
+    productLine("match-over", {
+      apps: { android: 2, visionos: 1 },
+      watching: { tvos: 1 },
+    }),
+    {
+      event: "product",
+      action: "match-over",
+      apps: { android: 2, visionos: 1 },
+      watching: { tvos: 1 },
+    },
+  );
+});
+
 test("overFacts and gameFacts: how long, how it ended, who won as player or computer", () => {
   assert.deepEqual(
     overFacts({
@@ -286,12 +348,14 @@ test("overFacts and gameFacts: how long, how it ended, who won as player or comp
       meta: { engine: "1.0.0" },
       log: [{}, {}, {}],
     }),
-    { engine: "1.0", actions: 3, minutes: 15 },
+    { engine: "1.0", actions: 3, minutes: 15, apps: null, watching: null },
   );
   assert.deepEqual(overFacts({ at: 5, started: 10 }), {
     engine: null,
     actions: null,
     minutes: null,
+    apps: null,
+    watching: null,
   });
   const g = {
     mode: "solo",
