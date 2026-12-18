@@ -1119,8 +1119,6 @@ async function boot() {
     neighbours,
   });
   game.onError = fail;
-  // an error report carries the game at that moment, every name a placeholder
-  setDetail(() => errorDetailOf(game));
   // closing the tab mid-match asks first (src/game/leave-guard.js)
   guardLeave(() => inPlay(game));
   const howto = (onDone) => showHowto(ui, game, onDone);
@@ -1138,6 +1136,14 @@ async function boot() {
   const asked =
     mode !== "pitch" ? sceneFromQuery(location.search, MATCH_OPTIONS) : null;
   let pitch = null;
+  // an error report carries the game at that moment, every name a placeholder, and
+  // the match's tags (never a player's)
+  setDetail(() =>
+    errorDetailOf(game, {
+      pitchTag: pitch?.pitchTag?.() ?? null,
+      gameTag: pitch?.gameTag?.() ?? null,
+    }),
+  );
   // Feedback goes to the api: none in this build, no SEND FEEDBACK.
   const report = apiUrl()
     ? () =>

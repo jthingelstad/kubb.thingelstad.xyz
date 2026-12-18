@@ -15,7 +15,10 @@ const parse = (text) => {
   }
 };
 
-export function errorDetailOf(game) {
+// tags: the match's tags from where they are known (main.js): `pitchTag` and `gameTag`
+// on a pitch (src/net/pitch.js); a solo match's own `gameTag` is its trail's, once the
+// api kept it (src/net/record.js). Never a player's tag.
+export function errorDetailOf(game, tags = {}) {
   const context = {};
   const trail = game?.trail ?? null;
   try {
@@ -50,6 +53,10 @@ export function errorDetailOf(game) {
       for (const k of ["wind", "surface", "set", "opening", "maxTurns"])
         if (opts[k] !== undefined) put(k, opts[k]);
     if (Object.keys(settings).length) context.settings = settings;
+    const gameTag =
+      tags.gameTag ?? (trail?.kind === "match" ? trail.tag : null);
+    if (typeof tags.pitchTag === "string") context.pitchTag = tags.pitchTag;
+    if (typeof gameTag === "string") context.gameTag = gameTag;
   } catch {
     // a game that will not say is a smaller context
   }

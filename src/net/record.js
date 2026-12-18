@@ -22,6 +22,7 @@
 // then the first snapshot and the actions (the options, with the seed, stay).
 import { apiCall, asciiJson } from "./api.js";
 import { CLIENT } from "./sync.js";
+import { readTag } from "./tags.js";
 import { luaFor } from "../site/config.js";
 
 // Kept in step with backend/api/checks.mjs LIMITS (tests/net/record.test.mjs checks).
@@ -135,6 +136,9 @@ export async function sendGame({
   credentials = "omit",
   forAccount,
   onReward,
+  // the tag the api gave the match it kept (`{ ok, tag }`, a signed-in match): for an
+  // error report's `gameTag` (src/game/error-game.js)
+  onTag,
 }) {
   const answer = await apiCall({
     base: url,
@@ -144,6 +148,7 @@ export async function sendGame({
     ...(fetch ? { fetch } : {}),
   });
   onReward?.(answer.reward);
+  if (typeof answer?.tag === "string") onTag?.(answer.tag);
   return true;
 }
 
@@ -175,7 +180,10 @@ export function recordMatch({
     const message = gameMessage(record);
     if (forAccount) message.forAccount = forAccount;
     onMessage?.(message);
-    return resendGame({ url, message, send, credentials });
+    const onTag = (t) => {
+      if (readTag(t) === t) trail.tag = t;
+    };
+    return resendGame({ url, message, send, credentials, onTag });
   } catch (err) {
     console.warn("The match was not recorded:", err);
     return Promise.resolve(false);
@@ -189,13 +197,14 @@ export function resendGame({
   message,
   send = sendGame,
   credentials = "omit",
+  onTag = undefined,
 }) {
   try {
     if (!url || !message) return Promise.resolve(false);
     return Promise.resolve()
       .then(() =>
-        send(
-          message.forAccount
+        send({
+          ...(message.forAccount
             ? {
                 url,
                 message,
@@ -204,8 +213,9 @@ export function resendGame({
               }
             : credentials === "omit"
               ? { url, message }
-              : { url, message, credentials },
-        ),
+              : { url, message, credentials }),
+          ...(onTag ? { onTag } : {}),
+        }),
       )
       .then(
         () => true,

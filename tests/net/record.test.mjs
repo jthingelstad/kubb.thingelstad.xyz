@@ -392,3 +392,34 @@ test("keys and text of a kept match", () => {
   const text = gameText({ t: T0, game: '{"mode":"solo"}' });
   assert.deepEqual(JSON.parse(text), { t: T0, game: { mode: "solo" } });
 });
+
+test("a signed-in match the api kept keeps its tag on the trail, for an error report", async () => {
+  const { errorDetailOf } = await import("../../src/game/error-game.js");
+  const game = await playedMatch();
+  // what sendGame hands on: the answer's tag, only in its one form
+  const send = async ({ onTag }) => {
+    onTag?.("#2B9CDXYZ");
+    return true;
+  };
+  const opts = { game, mode: "solo", config, url: "ws://x", send };
+  assert.equal(await recordMatch(opts), true);
+  assert.equal(game.trail.tag, "#2B9CDXYZ");
+  assert.equal(errorDetailOf(game).context.gameTag, "#2B9CDXYZ");
+  // a pitch's tags come from the pitch; a word in another form never stands in
+  const pitched = errorDetailOf(game, {
+    pitchTag: "#K7QM3RXT",
+    gameTag: "#3C9CDXYZ",
+  }).context;
+  assert.deepEqual(
+    [pitched.pitchTag, pitched.gameTag],
+    ["#K7QM3RXT", "#3C9CDXYZ"],
+  );
+  const other = {
+    ...game,
+    trail: { ...game.trail, recorded: false, tag: undefined },
+  };
+  const sloppy = async ({ onTag }) => (onTag?.("2b9cdxyz"), true);
+  assert.equal(await recordMatch({ ...opts, game: other, send: sloppy }), true);
+  assert.equal(other.trail.tag, undefined);
+  assert.equal(errorDetailOf(other).context.gameTag, undefined);
+});

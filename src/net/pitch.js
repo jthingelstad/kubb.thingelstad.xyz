@@ -2310,6 +2310,17 @@ export class Pitch {
     return readTag(t) === t ? t : null;
   }
 
+  // The tag of the game on screen once the api has kept it (a replay's `tag`, else the
+  // pitch's games line for the last game), or null while it is being played: for an
+  // error report (src/game/error-game.js), the game's own tag, never a player's.
+  gameTag() {
+    const n = this.replay?.data?.n ?? this.local?.n;
+    const t =
+      this.replay?.data?.tag ??
+      (n ? this.pitchGames?.find?.((l) => l.n === n)?.tag : null);
+    return readTag(t) === t ? t : null;
+  }
+
   // What the pitch goes by: its name, else its tag, else null.
   pitchTitle() {
     return this.pitchName() ?? this.pitchTag();
