@@ -147,6 +147,60 @@ test("refused: a cut log, an engine not carried or before badges", async () => {
   });
 });
 
+// The engine failing (a Lua error, out of memory) is no verdict on the match: the job
+// answers engine-error, which the api's device check asks again and which never takes
+// pay back, and the error is logged with its message (API.md "Paid at once, checked
+// after"). Only the engine's own answer refuses.
+test("an engine that throws answers engine-error and logs why, never a refusal", async () => {
+  const call = Engine.prototype.call;
+  const lines = [];
+  const jobs = [
+    [
+      { facts: { game, date: "2026-12-09", where: "device" } },
+      "badges.facts",
+      "badges facts",
+    ],
+    [
+      { facts: { game, date: "2026-12-09", where: "device" } },
+      "checkStart",
+      "badges start",
+    ],
+  ];
+  try {
+    for (const [job, method, where] of jobs) {
+      lines.length = 0;
+      Engine.prototype.call = function (m, args) {
+        if (m === method) throw new Error(`not enough memory in ${m}`);
+        return call.call(this, m, args);
+      };
+      const out = await runBadges({
+        job,
+        sources,
+        engine: ENGINE,
+        engines: [MINOR],
+        log: (l) => lines.push(l),
+      });
+      assert.deepEqual(out, { ok: false, why: "engine-error" }, method);
+      assert.equal(lines.length, 1, method);
+      assert.equal(lines[0].event, "error");
+      assert.equal(lines[0].error, where);
+      assert.equal(lines[0].message, `not enough memory in ${method}`);
+    }
+  } finally {
+    Engine.prototype.call = call;
+  }
+  // and the engine's own refusal stays a refusal
+  const cut = await run({
+    facts: {
+      game: { ...game, actions: game.actions.slice(0, 5) },
+      date: "2026-12-09",
+      where: "device",
+    },
+  });
+  assert.equal(cut.ok, false);
+  assert.notEqual(cut.why, "engine-error");
+});
+
 test("the reel function's badges event answers and logs no name", async () => {
   const logs = [];
   const log = console.log;

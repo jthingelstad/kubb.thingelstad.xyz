@@ -26,6 +26,7 @@ import { Engine } from "../../src/engine/index.js";
 import { useRoomEngine } from "../../src/net/lobby.js";
 import { carriedLookup } from "./carried.mjs";
 import { hasBadges, majorMinor } from "./tag.mjs";
+import { errorLine, logLine } from "../log.mjs";
 
 const no = (why) => ({ ok: false, why });
 
@@ -51,7 +52,7 @@ async function withEngine(own, fn) {
   }
 }
 
-async function facts(job, lookup, engines) {
+async function facts(job, lookup, engines, log) {
   let r = job.replay ?? null;
   if (typeof r === "string") {
     try {
@@ -103,11 +104,15 @@ async function facts(job, lookup, engines) {
     // match played again from its start (the api's device check)
     const finalOnly = !!fin && !r && !g;
     if (typeof inputs.start === "string" && !finalOnly) {
+      // the engine's answer refuses; its own failure (a Lua error, out of memory) is no
+      // verdict on the match: engine-error, which a device check asks again and which
+      // never takes pay back (API.md "Paid at once, checked after")
       let ok = false;
       try {
         ok = e.call("checkStart", { start: inputs.start })?.ok === true;
-      } catch {
-        ok = false;
+      } catch (error) {
+        log(errorLine("badges start", error));
+        return no("engine-error");
       }
       if (!ok) return no("does-not-replay");
     }
@@ -122,8 +127,9 @@ async function facts(job, lookup, engines) {
         where: job.where,
         ...(job.series ? { series: job.series } : {}),
       });
-    } catch {
-      return no("does-not-replay");
+    } catch (error) {
+      log(errorLine("badges facts", error));
+      return no("engine-error");
     }
     if (out?.ok !== true) return no(String(out?.why ?? "does-not-replay"));
     return {
@@ -165,14 +171,16 @@ export async function runBadges({
   sources,
   engine,
   engines = [],
+  log = logLine,
 }) {
   const lookup = carriedLookup({ carried, engine, sources });
   try {
     if (job?.facts && typeof job.facts === "object")
-      return await facts(job.facts, lookup, engines);
+      return await facts(job.facts, lookup, engines, log);
     if (job?.count && typeof job.count === "object")
       return await count(job.count, lookup, engines);
-  } catch {
+  } catch (error) {
+    log(errorLine("badges job", error));
     return no("engine-error");
   }
   return no("shape");
