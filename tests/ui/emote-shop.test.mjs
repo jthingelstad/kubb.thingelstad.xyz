@@ -840,6 +840,53 @@ test("Escape closes the card, and the focus goes back to the tile", async () => 
   }
 });
 
+test("from the gift card: a kept answer from before the gift is asked again, and BUY is never offered", async () => {
+  const root = document.createElement("div");
+  const gift = RAW.emotes.find(
+    (e) => !e.defaultAvailable && e.tier === "club",
+  ).id;
+  const before = { owned: [...FREE], fav: [], prices: PRICES, used: {} };
+  const after = { ...before, owned: [...FREE, gift] };
+  const asks = [];
+  const api = {
+    // the first ask is the kept answer, from before the gift was paid
+    mine: async ({ cached } = {}) => {
+      asks.push(cached);
+      return asks.length === 1 ? before : after;
+    },
+  };
+  const { catalog, sounds } = playable();
+  const shop = openShop(root, { api, catalog, sounds, show: gift });
+  await settle();
+  await settle();
+  await settle();
+  // asked once more, of the api itself
+  assert.deepEqual(asks, [true, false]);
+  assert.equal(!!byTest(root, "emote-buy"), true, "emote-buy");
+  assert.equal(!!byTest(root, "emote-buy-owned"), true, "emote-buy-owned");
+  assert.equal(!!byTest(root, "emote-buy-yes"), false, "emote-buy-yes");
+  assert.equal(!!byTest(root, "emote-buy-short"), false, "emote-buy-short");
+  shop.close("tab");
+  // still not owned after that: no card, the Locker as it is, asked no more
+  const root2 = document.createElement("div");
+  const asks2 = [];
+  const never = openShop(root2, {
+    api: {
+      mine: async ({ cached } = {}) => (asks2.push(cached), before),
+    },
+    catalog,
+    sounds,
+    show: gift,
+  });
+  await settle();
+  await settle();
+  await settle();
+  assert.deepEqual(asks2, [true, false]);
+  assert.equal(!!byTest(root2, "emote-buy"), false, "emote-buy");
+  assert.equal(!!byTest(root2, "locker-shop"), true, "locker-shop");
+  never.close("tab");
+});
+
 test("emotePreview: a newer play replaces the one before, and its address is let go", async () => {
   const { catalog, heard, sounds } = playable();
   const p = emotePreview({ catalog, sounds, reducedMotion: () => false });

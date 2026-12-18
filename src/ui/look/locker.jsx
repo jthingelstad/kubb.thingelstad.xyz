@@ -25,7 +25,13 @@
 //     muted     () -> the sound setting now (Settings, opened over the Locker, may change
 //               it): read again before each play
 //   -> { el, close(why), update({ chips, mostUsed }) }
-import { useEffect, useMemo, useRef, useState } from "preact/hooks";
+import {
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "preact/hooks";
 import {
   CHIP_COUNTER,
   CHIP_ICON,
@@ -253,8 +259,22 @@ export function Locker({
   const preview = usePreview(model, sound, sounds, reducedMotion);
   const ready = model.cat && model.mine;
   // the card is there once the catalog and your emotes are; one the Locker opened on by
-  // itself (startCard) closes back to its emote's tile in Your emotes
-  const cardOpen = ready && open ? open : null;
+  // itself (startCard, a gift) once your emotes show it owned, so it never offers BUY
+  // for what was given: a kept answer from before the gift is asked again of the api,
+  // once (below). It closes back to its emote's tile in Your emotes.
+  const startOwned = !!startCard && !!ready && model.owns(startCard);
+  const cardOpen =
+    ready && open && (open !== startCard || startedCard.current || startOwned)
+      ? open
+      : null;
+  const asked = useRef(false);
+  useLayoutEffect(() => {
+    if (!startCard || !ready || open !== startCard) return;
+    if (startOwned || asked.current) return;
+    if (startedCard.current) return;
+    asked.current = true;
+    model.refresh?.();
+  });
   const startingCard =
     !!cardOpen && cardOpen === startCard && !startedCard.current;
   if (startingCard) {
@@ -296,7 +316,7 @@ export function Locker({
   };
   // the day's chips drawn again only when what they say changes
   const chipsKey = chips ? JSON.stringify(chips) : "";
-  const shown = ready && open ? model.cat.byId.get(open) : null;
+  const shown = cardOpen ? model.cat.byId.get(cardOpen) : null;
   // a tap is the gesture that lets the browser start the card's sound; the sound
   // setting is read again first (turned off, what plays stops)
   const unlock = () => {

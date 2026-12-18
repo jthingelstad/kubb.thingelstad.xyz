@@ -711,8 +711,9 @@ export function lockerModel({
   const owns = (id) => !!cat && !!mine && mineOf(cat, mine).owned.has(id);
 
   // the kept answer at once (src/net/read-cache.js); a newer one redraws, unless a
-  // save or a purchase on this page has answered since
-  function load() {
+  // save or a purchase on this page has answered since. fresh: the api's answer, not
+  // the kept one (the gift card's emote, paid since the kept answer was)
+  function load({ fresh = false } = {}) {
     failed = false;
     said = "";
     const firstAsk = ++mineFrom;
@@ -721,7 +722,7 @@ export function lockerModel({
     Promise.all([
       catalog.load(),
       api.mine({
-        cached: true,
+        cached: !fresh,
         onFresh: (m) => {
           if (!m || stopped || mineFrom !== firstAsk || wantFav) return;
           latest = m;
@@ -749,7 +750,8 @@ export function lockerModel({
   }
   load();
   return {
-    retry: load,
+    retry: () => load(),
+    refresh: () => load({ fresh: true }),
     get cat() {
       return cat;
     },
