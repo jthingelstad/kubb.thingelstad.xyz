@@ -127,6 +127,8 @@ test("a finished match is sent whole, kept under games/browser/ and replays", as
   // Planet Kubb Notation 2's position lines (engine 0.13.1 on): "@a ..." and "*a ..."
   assert.match(record.file, /^[@*][ab] /m, "the file keeps the positions");
   assert.match(record.name, /^2026-11-16-0905-north-v-south\.txt$/);
+  // the last snapshot, which the api pays a solo match's badges from at once
+  assert.equal(record.final, game.engine.snapshot());
   const text = asciiJson(record);
   for (const word of ["userAgent", "member", "conn", "ip"])
     assert.ok(!text.includes(`"${word}"`), `no ${word}`);
@@ -164,7 +166,7 @@ test("a replay stops judging at the first action that goes another way", async (
   assert.equal(browserMatch({ t: T0, game: { ...record, start: "-" } }), null);
 });
 
-test("an oversized match drops the hashes, then the file, then its history", () => {
+test("an oversized match drops the last snapshot, the hashes, the file, then its history", () => {
   const record = {
     mode: "solo",
     options: { seed: 1 },
@@ -195,6 +197,15 @@ test("an oversized match drops the hashes, then the file, then its history", () 
   );
   assert.equal(long.g.actions.length, 4);
   assert.deepEqual(long.g.dropped, ["late-actions"]);
+  // a last snapshot goes first: the badges then wait for the full check
+  const withFinal = { ...record, final: "f".repeat(2000) };
+  const big = asciiJson(gameMessage(withFinal)).length;
+  const noFinal = gameMessage(withFinal, {
+    limits: { ...GAME_LIMITS, bytes: big - 10 },
+  });
+  assert.deepEqual(noFinal.g.dropped, ["final"]);
+  assert.equal(noFinal.g.final, null);
+  assert.ok(noFinal.g.hashes, "the hashes stay");
 });
 
 test("the server refuses what is not a recordable match", async () => {
@@ -210,6 +221,7 @@ test("the server refuses what is not a recordable match", async () => {
   await refused({ ...g, actions: "x" }, "bad-message");
   await refused({ ...g, hashes: [1, 2] }, "bad-message");
   await refused({ ...g, file: 3 }, "bad-message");
+  await refused({ ...g, final: { snap: 1 } }, "bad-message");
   await refused(undefined, "bad-message");
   assert.equal(h.kept.size, 0);
 

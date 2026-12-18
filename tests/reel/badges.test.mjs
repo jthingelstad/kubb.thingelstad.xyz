@@ -11,6 +11,8 @@ import { runBadges } from "../../backend/reels/badges.mjs";
 import { badgesHandler } from "../../backend/reels/handler.mjs";
 import { hasBadges } from "../../backend/reels/tag.mjs";
 import engineInfo from "../../vendor/engine.json" with { type: "json" };
+import { Engine } from "../../src/engine/index.js";
+import { useRoomEngine } from "../../src/net/lobby.js";
 
 const sources = bundleLua();
 const ENGINE = engineInfo.tag.replace(/^v/, "");
@@ -26,6 +28,13 @@ const game = {
   actions: SOLO.log.map((x) => x.a),
 };
 
+// the fixture's facts from its whole replay, played once for the tests that read them
+let fullOnce = null;
+const fullFacts = () =>
+  (fullOnce ??= run({
+    facts: { game, date: "2026-12-09", where: "device" },
+  }));
+
 test("badges begin with engine 2.1", () => {
   assert.equal(hasBadges("2.1"), true);
   assert.equal(hasBadges("2.10"), true);
@@ -37,9 +46,7 @@ test("badges begin with engine 2.1", () => {
 
 test("a match on one device: each seat's facts, and the person's badges counted", async () => {
   assert.equal(MINOR, "3.2");
-  const out = await run({
-    facts: { game, date: "2026-12-09", where: "device" },
-  });
+  const out = await fullFacts();
   assert.equal(out.ok, true, out.why);
   assert.equal(out.match.where, "device");
   assert.equal(out.match.season, "2026-12");
@@ -68,6 +75,48 @@ test("a match on one device: each seat's facts, and the person's badges counted"
   assert.equal(played.count, 1);
   assert.equal(played.level, "beginner");
   assert.equal(counted.counts[1].levels, 0);
+});
+
+// A device match paid at once (API.md "Badges", "Paid at once, checked after"): its last
+// snapshot alone gives the same match and seats as playing it from its start (all but
+// `behind`, which no pay reads), in a fraction of the time; a snapshot of a match not
+// over is refused.
+test("a match's last snapshot gives the facts its whole replay gives", async () => {
+  const e = await Engine.create({ sources });
+  useRoomEngine(e);
+  e.call("replayLoad", { start: SOLO.start, log: SOLO.log });
+  e.call("replayFinish", {});
+  const snap = e.snapshot();
+  const date = "2026-12-09";
+  const full = await fullFacts();
+  const fast = await run({
+    facts: { final: { engine: ENGINE, snap }, date, where: "device" },
+  });
+  assert.equal(fast.ok, true, fast.why);
+  const drop = ({ behind: _b, ...rest }) => rest;
+  assert.deepEqual(drop(fast.match), drop(full.match));
+  assert.deepEqual(fast.seats.map(drop), full.seats.map(drop));
+  // a match not over, an engine not carried, a snapshot that is not one
+  const start = await run({
+    facts: {
+      final: { engine: ENGINE, snap: SOLO.start },
+      date,
+      where: "device",
+    },
+  });
+  assert.equal(start.ok, false);
+  assert.deepEqual(
+    await run({
+      facts: { final: { engine: "1.13.13", snap }, date, where: "device" },
+    }),
+    { ok: false, why: "engine" },
+  );
+  assert.deepEqual(
+    await run({
+      facts: { final: { engine: ENGINE, snap: 7 }, date, where: "device" },
+    }),
+    { ok: false, why: "shape" },
+  );
 });
 
 test("refused: a cut log, an engine not carried or before badges", async () => {

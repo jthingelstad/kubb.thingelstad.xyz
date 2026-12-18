@@ -25,6 +25,7 @@ import {
 } from "../../backend/api/badges.mjs";
 import { NAMES } from "../../backend/pitch-server/names.mjs";
 import { readCard } from "../../backend/pitch-server/card.mjs";
+import { memoryRecords } from "../../backend/api/records.mjs";
 import { fakeDynamo } from "./fake-dynamo.mjs";
 
 const T0 = Date.UTC(2026, 11, 9, 18, 0, 0);
@@ -46,14 +47,18 @@ const SNAP = JSON.stringify({ save: { game: { winner: "A", turn: 9 } } });
 
 // The engine's jobs, faked: a match's seats (A1 and B1 people, B2 a bot), and a count
 // that adds up `played` and `double` with levels at 1, 2 and 3 (Club from 2), unless
-// `rule.low` makes every level Beginner (a rule changed for the worse).
+// `rule.low` makes every level Beginner (a rule changed for the worse). `rule.flip`
+// makes B the winner of a match played from its start (a device that said A won).
 function fakeEngine() {
   const jobs = [];
-  const rule = { low: false, facts: null };
+  const rule = { low: false, facts: null, flip: false, finalWhy: null };
   const runBadges = async (job) => {
     jobs.push(job);
     if (job.facts) {
       if (rule.facts) return rule.facts;
+      if (rule.finalWhy && job.facts.final)
+        return { ok: false, why: rule.finalWhy };
+      const won = rule.flip && !job.facts.final ? "B" : "A";
       const base = {
         date: job.facts.date,
         season: "2026-12",
@@ -72,19 +77,19 @@ function fakeEngine() {
         name: "Someone",
         key: `member-${side}${seat}`,
         bot: false,
-        result: side === "A" ? "won" : "lost",
+        result: side === won ? "won" : "lost",
         doubles: 1,
         throws: 10,
         field: 6,
         base: 1,
         triples: 0,
-        king: side === "A",
+        king: side === won,
         ...extra,
       });
       return {
         ok: true,
         engine: "2.1.0",
-        match: { ...base, winner: "A" },
+        match: { ...base, winner: won },
         seats:
           job.facts.where === "device"
             ? [seat("A", 1), seat("B", 1, { bot: true, level: "club" })]
@@ -133,6 +138,9 @@ function setup({
   // the push function's Watch a pitch (its games log at keep), or off
   watch = false,
   combined = false,
+  // a device match paid at once, checked after (API.md "Badges"): the recordings kept in
+  // memory and the push function's checks queued in `checks`; "down" fails every ask
+  checks = false,
 } = {}) {
   let t = T0;
   const now = () => t;
@@ -146,6 +154,21 @@ function setup({
   const pitches = memoryStore({ now });
   const engine = fakeEngine();
   const games = [];
+  const records = memoryRecords();
+  const asked = [];
+  const deviceChecks = checks
+    ? {
+        recordGame: async (entry) => {
+          games.push(entry);
+          return records.recordGame(entry);
+        },
+        readGame: records.readGame,
+        startDeviceCheck: async (job) => {
+          if (checks === "down") throw new Error("lambda unavailable");
+          asked.push(job);
+        },
+      }
+    : {};
   const api = createApi({
     store: pitches,
     origins: [ORIGIN],
@@ -177,6 +200,7 @@ function setup({
     },
     badges: badges ? { store, runBadges: engine.runBadges } : null,
     ...(watch ? { watch: { store, apns: null } } : {}),
+    ...deviceChecks,
   });
   let ip = 0;
   async function call(
@@ -282,6 +306,8 @@ function setup({
     engine,
     games,
     lines,
+    records,
+    asked,
     advance: (ms) => (t += ms),
   };
 }
@@ -1405,3 +1431,239 @@ test("when verification returns facts there is no second facts job", async () =>
   assert.equal(s.engine.jobs.filter((job) => job.facts).length, 1);
   assert.equal((await rows(s.store, a.id, "match#")).length, 1);
 });
+
+// A device match that says how it ended (`final`, its last snapshot) is paid at once from
+// it and checked after on the push function (API.md "Badges", "Paid at once, checked
+// after"): the end card waits for no replay; an honest match is counted once checked; a
+// refused one gives its row and its pay back; a check that cannot run is asked again and
+// never takes anything back.
+for (const kind of ["memory", "dynamo"]) {
+  const fastSetup = async (opts = {}) => {
+    const s = setup({ kind, checks: true, ...opts });
+    s.advance(CHIPS_FROM);
+    const a = await s.signIn("anna@example.com");
+    const send = (over = {}) =>
+      s.call("POST", "/game", {
+        cookie: a.cookie,
+        body: {
+          forAccount: a.id,
+          g: {
+            mode: "solo",
+            engine: "2.1.0",
+            start: "{}",
+            actions: [{ type: "throw" }],
+            hashes: ["1"],
+            options: {},
+            final: SNAP,
+            ...over,
+          },
+        },
+      });
+    const held = async () =>
+      (await s.store.get(`acct#${a.id}`, "chips"))?.balance ?? 0;
+    // what the account had before (a first badge's chips): the matches' pay on top
+    const base = await held();
+    const balance = async () => (await held()) - base;
+    const events = (event) =>
+      s.lines.filter(
+        (l) => l.event === event && (event !== "badges" || l.kind),
+      );
+    return { s, a, send, balance, events, base };
+  };
+
+  test(`${kind}: a device match with its last snapshot is paid at once and counted once checked`, async () => {
+    const { s, a, send, balance, events, base } = await fastSetup();
+    const res = await send();
+    assert.equal(res.status, 200, JSON.stringify(res.json));
+    // paid in the request from the last snapshot alone: one facts job, no replay
+    const facts = s.engine.jobs.filter((j) => j.facts);
+    assert.equal(facts.length, 1);
+    assert.deepEqual(facts[0].facts.final, { engine: "2.1.0", snap: SNAP });
+    assert.equal(facts[0].facts.game, undefined);
+    assert.equal(s.engine.jobs.filter((j) => j.count).length, 0);
+    assert.equal(res.json.reward.amount, 15);
+    assert.equal(res.json.reward.balance, (await balance()) + base);
+    assert.match(res.json.tag, /^#/);
+    const [row] = await rows(s.store, a.id, "match#device#");
+    assert.equal(row.unchecked, true);
+    assert.match(row.ledger, /^chips#/);
+    assert.deepEqual(
+      events("badges").map((l) => [l.kind, l.badges]),
+      [["device-fast", "kept"]],
+    );
+    assert.ok(Number.isFinite(events("badges")[0].ms));
+    // the check asked for, with no personal data beyond the account it is for
+    assert.equal(s.asked.length, 1);
+    assert.deepEqual(Object.keys(s.asked[0]).sort(), [
+      "acct",
+      "beta",
+      "record",
+      "t",
+      "tries",
+    ]);
+    assert.match(s.asked[0].record, /^games\/browser\//);
+    // the badges wait for it: an unchecked match counts for nothing
+    const counted = async () =>
+      (
+        await s.call("GET", "/account/badges", { cookie: a.cookie })
+      ).json.badges.filter((b) => b.id === "played");
+    assert.deepEqual(await counted(), []);
+    // the check: played from its start, agrees, counted; the pay as it was
+    const out = await s.api.deviceCheck(s.asked[0]);
+    assert.deepEqual(out, { deviceCheck: "ok" });
+    const replay = s.engine.jobs.filter((j) => j.facts).at(-1).facts;
+    assert.deepEqual(replay.game.actions, [{ type: "throw" }]);
+    const [checked] = await rows(s.store, a.id, "match#device#");
+    assert.equal(checked.unchecked, undefined);
+    assert.equal(checked.ledger, row.ledger);
+    assert.deepEqual(await matchPays(s.store, a.id), [[15, null]]);
+    assert.equal((await counted())[0].count, 1);
+    const count = s.engine.jobs.filter((j) => j.count);
+    assert.equal(count.length, 1);
+    assert.equal(count[0].count.players[0].length, 1);
+    const line = events("device-check").at(-1);
+    assert.equal(line.check, "ok");
+    assert.equal(line.engine, "2.1");
+    assert.equal(line.actions, 1);
+    assert.equal(line.tries, 1);
+    assert.ok(!JSON.stringify(s.lines).includes(a.id), "logs never say who");
+    // asked twice (Lambda's retry): nothing more
+    const had = await balance();
+    assert.deepEqual(await s.api.deviceCheck(s.asked[0]), {
+      deviceCheck: "had",
+    });
+    assert.equal(await balance(), had);
+  });
+
+  test(`${kind}: a device match the check refuses gives back its row, its pay and its season`, async () => {
+    const { s, a, send, balance, events } = await fastSetup();
+    const before = await balance();
+    assert.equal((await send()).status, 200);
+    assert.equal(await balance(), before + 15);
+    const [row] = await rows(s.store, a.id, "match#device#");
+    const season = await s.store.get(
+      `acct#${a.id}`,
+      `season#${row.rec.season}`,
+    );
+    assert.equal(season.matches, 1);
+    s.engine.rule.facts = { ok: false, why: "does-not-replay" };
+    assert.deepEqual(await s.api.deviceCheck(s.asked[0]), {
+      deviceCheck: "refused",
+    });
+    assert.equal((await rows(s.store, a.id, "match#")).length, 0);
+    assert.equal(await balance(), before);
+    assert.deepEqual(await matchPays(s.store, a.id), []);
+    const after = await s.store.get(`acct#${a.id}`, `season#${row.rec.season}`);
+    assert.equal(after.matches, 0);
+    assert.equal(after.won, 0);
+    const chips = await s.store.get(`acct#${a.id}`, "chips");
+    assert.equal(chips.streak, 0);
+    const line = events("device-check").at(-1);
+    assert.deepEqual(
+      [line.check, line.why, line.reversed, line.amount],
+      ["refused", "does-not-replay", true, 15],
+    );
+    assert.deepEqual(
+      events("chips")
+        .filter((l) => l.chips === "reversed")
+        .map((l) => l.amount),
+      [15],
+    );
+  });
+
+  test(`${kind}: a device match whose replay differs on the result is paid what it earned`, async () => {
+    const { s, a, send, balance, events } = await fastSetup();
+    assert.equal((await send()).status, 200);
+    assert.equal(await balance(), 15);
+    s.engine.rule.flip = true;
+    assert.deepEqual(await s.api.deviceCheck(s.asked[0]), {
+      deviceCheck: "differs",
+    });
+    const [row] = await rows(s.store, a.id, "match#device#");
+    assert.equal(row.rec.result, "lost");
+    assert.equal(row.unchecked, undefined);
+    const [[paid]] = await matchPays(s.store, a.id);
+    assert.ok(paid < 15, `a loss pays less than the win claimed (${paid})`);
+    const line = events("device-check").at(-1);
+    assert.deepEqual(
+      [line.check, line.reversed, line.amount],
+      ["differs", true, 15],
+    );
+  });
+
+  test(`${kind}: a check that cannot run is asked again, then given up, never taking pay back`, async () => {
+    const { s, a, send, balance, events } = await fastSetup();
+    assert.equal((await send()).status, 200);
+    s.engine.rule.facts = { ok: false, why: "engine-error" };
+    let job = s.asked[0];
+    for (let i = 1; i < 10; i++) {
+      assert.deepEqual(await s.api.deviceCheck(job), { deviceCheck: "busy" });
+      job = s.asked.at(-1);
+      assert.equal(job.tries, i + 1);
+    }
+    assert.deepEqual(await s.api.deviceCheck(job), { deviceCheck: "gave-up" });
+    assert.equal(s.asked.length, 10);
+    assert.equal(await balance(), 15);
+    const [row] = await rows(s.store, a.id, "match#device#");
+    assert.equal(row.unchecked, true);
+    const line = events("device-check").at(-1);
+    assert.deepEqual(
+      [line.check, line.why, line.tries],
+      ["gave-up", "engine-error", 10],
+    );
+    // a recording not there: asked again too
+    const lost = await s.api.deviceCheck({
+      ...s.asked[0],
+      record: "games/browser/none",
+    });
+    assert.deepEqual(lost, { deviceCheck: "busy" });
+    assert.equal(events("device-check").at(-1).why, "no-record");
+  });
+
+  test(`${kind}: a check that cannot be asked for is made in the request`, async () => {
+    const { s, a, send, balance, events } = await fastSetup({ checks: "down" });
+    const res = await send();
+    assert.equal(res.status, 200);
+    assert.equal(res.json.reward.amount, 15);
+    const [row] = await rows(s.store, a.id, "match#device#");
+    assert.equal(row.unchecked, undefined);
+    assert.equal(s.engine.jobs.filter((j) => j.count).length, 1);
+    assert.deepEqual(await matchPays(s.store, a.id), [[15, null]]);
+    const line = events("device-check").at(-1);
+    assert.deepEqual([line.check, line.inline], ["ok", true]);
+    assert.ok(
+      s.lines.some(
+        (l) =>
+          l.event === "error" && /device check ask/.test(JSON.stringify(l)),
+      ),
+    );
+  });
+
+  test(`${kind}: a device match with no last snapshot, or one the engine cannot read, is played again first`, async () => {
+    const { s, a, send, events } = await fastSetup();
+    assert.equal((await send({ final: null })).status, 200);
+    assert.equal(s.asked.length, 0);
+    assert.deepEqual(
+      events("badges").map((l) => l.kind),
+      ["device"],
+    );
+    let [row] = await rows(s.store, a.id, "match#device#");
+    assert.equal(row.unchecked, undefined);
+    // the reel function refusing the snapshot: the long way, in the request
+    s.advance(1000);
+    s.engine.rule.finalWhy = "shape";
+    assert.equal((await send({ start: '{"n":2}' })).status, 200);
+    assert.deepEqual(
+      events("badges").map((l) => [l.kind, l.badges]),
+      [
+        ["device", "kept"],
+        ["device-fast", "final-shape"],
+        ["device", "kept"],
+      ],
+    );
+    assert.equal(s.asked.length, 0);
+    const kept = await rows(s.store, a.id, "match#device#");
+    assert.equal(kept.length, 2);
+    assert.ok(kept.every((r) => r.unchecked === undefined));
+  });
+}

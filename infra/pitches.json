@@ -330,6 +330,14 @@
                   ]
                 },
                 {
+                  "Sid": "CheckDeviceGames",
+                  "Effect": "Allow",
+                  "Action": "s3:GetObject",
+                  "Resource": {
+                    "Fn::Sub": "${GamesBucket.Arn}/games/browser/*"
+                  }
+                },
+                {
                   "Sid": "PushSecret",
                   "Effect": "Allow",
                   "Action": "secretsmanager:GetSecretValue",
@@ -353,7 +361,8 @@
                         "acct#*",
                         "device#*",
                         "tag#*",
-                        "list#*"
+                        "list#*",
+                        "first#*"
                       ]
                     }
                   }
@@ -601,6 +610,20 @@
                     },
                     { "Ref": "AWS::NoValue" }
                   ]
+                },
+                {
+                  "Fn::If": [
+                    "HasReels",
+                    {
+                      "Sid": "DeviceChecks",
+                      "Effect": "Allow",
+                      "Action": "lambda:InvokeFunction",
+                      "Resource": {
+                        "Fn::Sub": "arn:${AWS::Partition}:lambda:${AWS::Region}:${AWS::AccountId}:function:throwing-wood-api"
+                      }
+                    },
+                    { "Ref": "AWS::NoValue" }
+                  ]
                 }
               ]
             }
@@ -649,6 +672,7 @@
             "TURNSTILE_MODE": { "Ref": "TurnstileMode" },
             "SIGNIN_ORIGIN": "https://play.throwingwood.com",
             "CARD_KEY_ARN": { "Ref": "CardKey" },
+            "CHECK_FUNCTION": "throwing-wood-api",
             "NODE_OPTIONS": "--enable-source-maps",
             "API_ROUTES": "site"
           }
@@ -818,6 +842,20 @@
                     },
                     { "Ref": "AWS::NoValue" }
                   ]
+                },
+                {
+                  "Fn::If": [
+                    "HasReels",
+                    {
+                      "Sid": "DeviceChecks",
+                      "Effect": "Allow",
+                      "Action": "lambda:InvokeFunction",
+                      "Resource": {
+                        "Fn::Sub": "arn:${AWS::Partition}:lambda:${AWS::Region}:${AWS::AccountId}:function:throwing-wood-api"
+                      }
+                    },
+                    { "Ref": "AWS::NoValue" }
+                  ]
                 }
               ]
             }
@@ -885,6 +923,7 @@
             "TURNSTILE_MODE": { "Ref": "TurnstileMode" },
             "SIGNIN_ORIGIN": "https://play.throwingwood.com",
             "CARD_KEY_ARN": { "Ref": "CardKey" },
+            "CHECK_FUNCTION": "throwing-wood-api",
             "API_ROUTES": "site"
           },
           "TelemetryConfig": {
