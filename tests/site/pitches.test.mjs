@@ -121,7 +121,8 @@ test("the pitches table and games bucket", () => {
   assert.equal(bucket.Properties.VersioningConfiguration, undefined);
   // kept for good, but for the retired dev Worker's pushes (games/dev/), test play,
   // 14 days: no longer written, kept until what is there has expired; and the kept
-  // replays' backups (replays/), a year and a day, as long as the table keeps a replay
+  // replays' backups (replays/), a year and a day, as long as the table keeps a replay;
+  // the error reports (errors/), a year and a day
   assert.deepEqual(bucket.Properties.LifecycleConfiguration, {
     Rules: [
       {
@@ -134,6 +135,13 @@ test("the pitches table and games bucket", () => {
         Id: "ReplayBackupsExpire",
         Status: "Enabled",
         Prefix: "replays/",
+        ExpirationInDays: 366,
+      },
+      // the clients' error reports (errors/), a year and a day (API.md "An error report")
+      {
+        Id: "ErrorReportsExpire",
+        Status: "Enabled",
+        Prefix: "errors/",
         ExpirationInDays: 366,
       },
     ],
@@ -194,11 +202,23 @@ test("the client function runs behind the edge and can only archive client recor
     JSON.stringify(policy),
     /PushSecret|games\/pitch|games\/dev/,
   );
-  assert.deepEqual(policy.find((s) => s.Sid === "RecordGames").Resource, [
+  const writes = [
     { "Fn::Sub": "${GamesBucket.Arn}/games/browser/*" },
     { "Fn::Sub": "${GamesBucket.Arn}/reports/*" },
+    { "Fn::Sub": "${GamesBucket.Arn}/errors/*" },
     { "Fn::Sub": "${GamesBucket.Arn}/replays/*" },
-  ]);
+  ];
+  assert.deepEqual(
+    policy.find((s) => s.Sid === "RecordGames").Resource,
+    writes,
+  );
+  // the Web Function that replaces it writes the same
+  assert.deepEqual(
+    R.WebApiRole.Properties.Policies[0].PolicyDocument.Statement.find(
+      (s) => s.Sid === "RecordGames",
+    ).Resource,
+    writes,
+  );
   // a one-device match read back for its score sheet (API.md "A game's score
   // sheet"): those recordings alone, and only read
   const read = policy.find((s) => s.Sid === "ReadGames");
@@ -438,7 +458,7 @@ test("alerts: no budget and no alarm at all; the games bucket keeps games and re
   const rules = R.GamesBucket.Properties.LifecycleConfiguration.Rules;
   assert.deepEqual(
     rules.map((r) => r.Prefix),
-    ["games/dev/", "replays/"],
+    ["games/dev/", "replays/", "errors/"],
   );
 });
 

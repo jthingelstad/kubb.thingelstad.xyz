@@ -2051,4 +2051,11 @@ test("/privacy/: the game's error reports", () => {
     /Never your name, a pitch’s link, the page’s address or anything you type/,
   );
   assert.match(privacy, /kept for 30 days/);
+  // the reports themselves are kept a year (API.md "An error report")
+  assert.match(
+    privacy,
+    /each report is also kept privately for a year, so I can see which errors come up most and fix them\. Nothing in a report says who sent it\./,
+  );
+  assert.match(privacy, /are kept privately for a year in the same way/);
+  assert.match(privacy, /the error reports below for a year/);
 });

@@ -155,9 +155,9 @@ function privacy({ tinylytics, config = {} }) {
   <p>The website counts visits with Tinylytics, a small, privacy-minded counter. There are no advertising trackers. The game’s own pages, at play.throwingwood.com, are not counted as visits: they count only as the next section says. Embedded replays count nothing.</p>
   <p>The iPhone app asks this website, a few times a day, which version of the game is the newest, so it can tell you when there is an update. The question carries nothing about you, and nothing is kept about it.</p>
   <p>The foot of each page here has my photo beside my name. Your browser loads it from Micro.blog, where it is kept, as it would any picture on the web. The game’s own pages don’t show it.</p>
-  <p>The site’s hosting keeps a log of requests without IP addresses, for two years. The game server keeps error logs for 30 days.</p>
-  <p>When the game in your browser runs into an error of its own, it tells the game server, so I can fix it: the error’s message and where in the game’s code it happened, the game’s version, the part of the game you were in (such as practice or a match against a bot) and the kind of device and browser (such as iPhone and Safari). Never your name, a pitch’s link, the page’s address or anything you type. A browser sends at most a few a day. They go into those error logs, kept for 30 days.</p>
-  <p>The apps for iPhone, iPad, Apple TV and Apple Vision Pro tell the game server about their own errors in the same way: the error and where in the app’s code it happened, the app’s and the game engine’s versions, the kind of device (such as iPhone or Apple TV) and the part of the game you were in. On an iPhone or iPad, if the app crashed, it says so the next time it opens: only what kind of crash it was, never what was on the screen. Never your name, a pitch’s link or anything you type. An app sends at most a few a day, and they go into the same error logs, kept for 30 days.</p>
+  <p>The site’s hosting keeps a log of requests without IP addresses, for two years. The game server keeps error logs for 30 days, and the error reports below for a year.</p>
+  <p>When the game in your browser runs into an error of its own, it tells the game server, so I can fix it: the error’s message and where in the game’s code it happened, the game’s version, the part of the game you were in (such as practice or a match against a bot) and the kind of device and browser (such as iPhone and Safari). Never your name, a pitch’s link, the page’s address or anything you type. A browser sends at most a few a day. They go into those error logs, kept for 30 days, and each report is also kept privately for a year, so I can see which errors come up most and fix them. Nothing in a report says who sent it.</p>
+  <p>The apps for iPhone, iPad, Apple TV and Apple Vision Pro tell the game server about their own errors in the same way: the error and where in the app’s code it happened, the app’s and the game engine’s versions, the kind of device (such as iPhone or Apple TV) and the part of the game you were in. On an iPhone or iPad, if the app crashed, it says so the next time it opens: only what kind of crash it was, never what was on the screen. Never your name, a pitch’s link or anything you type. An app sends at most a few a day. They go into the same error logs, kept for 30 days, and are kept privately for a year in the same way.</p>
 </section>
 <section class="frame prose" aria-labelledby="app-counts">
   <h2 class="display" id="app-counts">Counting in the game</h2>
@@ -179,7 +179,7 @@ function privacy({ tinylytics, config = {} }) {
   <h2 class="display" id="ask">Questions, or taking a match out</h2>
   <p>If you want a match taken out of the records, or have a question, <a href="https://www.thingelstad.com/contact/">get in touch</a>. Send the pitch’s link if you have it, and I’ll remove its records.</p>
   <p>If the game starts keeping something new, this page will say so first.</p>
-  <p class="foot__small">Last updated 12 December 2026.</p>
+  <p class="foot__small">Last updated 18 December 2026.</p>
 </section>`;
   return page({
     path: "/privacy/",

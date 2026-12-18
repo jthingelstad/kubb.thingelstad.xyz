@@ -179,6 +179,12 @@
               "Status": "Enabled",
               "Prefix": "replays/",
               "ExpirationInDays": 366
+            },
+            {
+              "Id": "ErrorReportsExpire",
+              "Status": "Enabled",
+              "Prefix": "errors/",
+              "ExpirationInDays": 366
             }
           ]
         },
@@ -532,6 +538,7 @@
                   "Resource": [
                     { "Fn::Sub": "${GamesBucket.Arn}/games/browser/*" },
                     { "Fn::Sub": "${GamesBucket.Arn}/reports/*" },
+                    { "Fn::Sub": "${GamesBucket.Arn}/errors/*" },
                     { "Fn::Sub": "${GamesBucket.Arn}/replays/*" }
                   ]
                 },
@@ -761,6 +768,7 @@
                   "Resource": [
                     { "Fn::Sub": "${GamesBucket.Arn}/games/browser/*" },
                     { "Fn::Sub": "${GamesBucket.Arn}/reports/*" },
+                    { "Fn::Sub": "${GamesBucket.Arn}/errors/*" },
                     { "Fn::Sub": "${GamesBucket.Arn}/replays/*" }
                   ]
                 },

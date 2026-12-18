@@ -118,6 +118,7 @@ function harness(kind = "memory", over = {}) {
     store,
     recordPush: records.recordPush,
     keepReport: records.keepReport,
+    keepError: records.keepError,
     recordGame: records.recordGame,
     backupReplay: records.backupReplay,
     startVerify: async (job) => verifies.push(job),
@@ -2288,17 +2289,34 @@ const ERROR_REPORT = {
   installed: false,
 };
 const clientErrors = (logs) => logs.filter((l) => l.event === "client-error");
+// the error reports kept (API.md "An error report"): { key, t, error } in the order sent
+const keptErrors = (records) =>
+  [...records.kept]
+    .filter(([key]) => key.startsWith("errors/"))
+    .map(([key, text]) => ({ key, ...JSON.parse(String(text)) }))
+    .sort((a, b) => a.key.localeCompare(b.key));
 
 for (const kind of STORES)
-  test(`${kind}: an error report is logged, never stored, and capped a day`, async () => {
+  test(`${kind}: an error report is logged, kept with exactly its logged fields, and capped a day`, async () => {
     const h = harness(kind, {
       limits: { ...LIMITS, errorsPerDay: 2, errorBytesPerDay: 1 << 20 },
     });
     const ok = await h.post("/report", { r: ERROR_REPORT });
     assert.equal(ok.status, 200);
     assert.deepEqual(ok.json, { ok: true });
-    assert.equal(h.records.kept.size, 0, "nothing stored");
     const [line] = clientErrors(h.logs);
+    // kept under errors/<day>/ with the line's fields and nothing more
+    const [kept] = keptErrors(h.records);
+    assert.equal(h.records.kept.size, 1, "the error alone");
+    assert.match(
+      kept.key,
+      /^errors\/\d{4}-\d{2}-\d{2}\/\d{13}-[2-9a-hjkmnp-z]{8}\.json\.gz$/,
+    );
+    assert.equal(kept.t, T0);
+    const { event, ...logged } = line;
+    assert.equal(event, "client-error");
+    assert.deepEqual(kept.error, logged);
+    assert.match(line.fp, /^[0-9a-f]{16}$/);
     assert.equal(line.source, "error");
     assert.equal(line.message, ERROR_REPORT.message);
     assert.equal(line.front, "web");
@@ -2321,9 +2339,33 @@ for (const kind of STORES)
       ).status,
       200,
     );
+    assert.equal(
+      keptErrors(h.records).length,
+      2,
+      "nothing over the cap is kept",
+    );
     h.tick(24 * 3600 * 1000);
     assert.equal((await h.post("/report", { r: ERROR_REPORT })).status, 200);
+    assert.equal(keptErrors(h.records).length, 3);
   });
+
+test("an error report whose store fails is still logged and answered ok", async () => {
+  const failing = [];
+  const h = harness("memory", {
+    keepError: async () => {
+      throw new Error("AccessDenied");
+    },
+    log: (e) => failing.push(e),
+  });
+  const ok = await h.post("/report", { r: ERROR_REPORT });
+  assert.equal(ok.status, 200);
+  assert.deepEqual(ok.json, { ok: true });
+  assert.equal(clientErrors(failing).length, 1);
+  assert.ok(
+    failing.some((l) => l.event === "error" && /error keep/.test(l.error)),
+    JSON.stringify(failing),
+  );
+});
 
 test("an error report: only its own fields, in their shapes, and scrubbed again", async () => {
   const h = harness();
@@ -2357,6 +2399,7 @@ test("an error report: only its own fields, in their shapes, and scrubbed again"
   );
   await bad({ ...ERROR_REPORT, stack: "x".repeat(LIMITS.errorBytes) }, 413);
   assert.equal(clientErrors(h.logs).length, 0, "nothing refused is logged");
+  assert.equal(keptErrors(h.records).length, 0, "nothing refused is kept");
   // the least it takes
   assert.equal(
     (
@@ -2402,7 +2445,7 @@ const APP_ERROR = {
 };
 
 for (const kind of STORES)
-  test(`${kind}: an app's error report is logged like the web's, its front its platform`, async () => {
+  test(`${kind}: an app's error report is logged and kept like the web's, its front its platform`, async () => {
     const h = harness(kind, {
       limits: { ...LIMITS, errorsPerDay: 4, errorBytesPerDay: 1 << 20 },
     });
@@ -2417,8 +2460,13 @@ for (const kind of STORES)
       assert.equal(ok.status, 200, JSON.stringify(ok.json));
       assert.deepEqual(ok.json, { ok: true });
     }
-    assert.equal(h.records.kept.size, 0, "nothing stored");
     const lines = clientErrors(h.logs);
+    assert.deepEqual(
+      keptErrors(h.records)
+        .map((k) => k.error.front)
+        .sort(),
+      ["android", "ios", "tvos", "visionos"],
+    );
     assert.deepEqual(
       lines.map((l) => l.front),
       ["ios", "tvos", "visionos", "android"],
@@ -2479,6 +2527,7 @@ test("an app's error report: the web's privacy rules, and nothing only a browser
     413,
   );
   assert.equal(clientErrors(h.logs).length, 0, "nothing refused is logged");
+  assert.equal(keptErrors(h.records).length, 0, "nothing refused is kept");
   // the web's report is as before; the least an app sends
   assert.equal((await h.post("/report", { r: ERROR_REPORT })).status, 200);
   assert.equal(
@@ -2593,4 +2642,63 @@ test("seat accounts that are not the pitch's shape are dropped, the push still t
     A: ["AbCdEfGhIjKlMnOp"],
     B: [],
   });
+});
+
+test("an error's fingerprint: one fault across builds, hosts and numbers; apart by client", async () => {
+  const h = harness();
+  const send = async (r) => {
+    assert.equal((await h.post("/report", { r })).status, 200);
+    return clientErrors(h.logs).at(-1).fp;
+  };
+  // esbuild names a bundle `[name]-[hash]`, eight capitals and digits
+  const WEB = {
+    ...ERROR_REPORT,
+    stack:
+      "TypeError: x is undefined\n    at f (https://play.throwingwood.com/assets/main-AB12CD34.js:12:34)",
+  };
+  const web = await send(WEB);
+  // another build (bundle hash, line and column), the website's host, another version
+  assert.equal(
+    await send({
+      ...WEB,
+      version: "1.31.0",
+      commit: "abcdef1",
+      stack:
+        "TypeError: x is undefined\n    at f (https://throwingwood.com/assets/main-ZX98QW76.js:99:1)",
+    }),
+    web,
+  );
+  assert.equal(await send({ ...WEB, os: "android", browser: "chrome" }), web);
+  // numbers in the message
+  const a = await send({ ...APP_ERROR, message: "Index 12 out of range 0x1f" });
+  assert.equal(
+    await send({
+      ...APP_ERROR,
+      message: "Index 40 out of range 0x2a",
+      build: "566",
+    }),
+    a,
+  );
+  // another message, another frame, another client: another fingerprint
+  assert.notEqual(
+    await send({ ...WEB, message: "TypeError: y is undefined" }),
+    web,
+  );
+  assert.notEqual(
+    await send({
+      ...ERROR_REPORT,
+      stack:
+        "TypeError: x is undefined\n    at g (https://play.throwingwood.com/assets/game-AB12CD34.js:12:34)",
+    }),
+    web,
+  );
+  assert.notEqual(
+    await send({
+      ...APP_ERROR,
+      client: "tvos",
+      os: "tvos",
+      message: "Index 12 out of range 0x1f",
+    }),
+    a,
+  );
 });

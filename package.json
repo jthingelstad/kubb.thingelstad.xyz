@@ -1,6 +1,6 @@
 {
   "name": "kubb.thingelstad.xyz",
-  "version": "3.2.12",
+  "version": "3.2.13",
   "private": true,
   "type": "module",
   "description": "Kubb: Throwing Wood on the web, the multiplayer game at throwingwood.com.",
@@ -33,6 +33,8 @@
     "reports:pull": "node tools/reports.mjs pull",
     "reports:show": "node tools/reports.mjs show",
     "reports:replay": "node tools/reports.mjs replay",
+    "errors:pull": "node tools/errors.mjs pull",
+    "errors:show": "node tools/errors.mjs show",
     "infra:plan": "node tools/infra.mjs plan",
     "infra:apply": "node tools/infra.mjs apply",
     "deploy": "node tools/deploy.mjs"
