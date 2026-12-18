@@ -5,7 +5,7 @@
 // URL's event.
 import { LIMITS } from "./checks.mjs";
 import { viewerIp } from "./handler.mjs";
-import { logLine } from "../log.mjs";
+import { errorLine, logLine } from "../log.mjs";
 
 // The most a request's body may carry: a Lambda function URL's own limit (6 MB), which
 // the site api had before; core holds each route to its own, smaller limit.
@@ -108,7 +108,7 @@ export function webHandler(api, { limit = BODY_LIMIT, now = Date.now } = {}) {
       const out = await api.handle(toRequest(req, body));
       send(res, out.status, out.headers ?? {}, out.body ?? "");
     } catch (error) {
-      logLine({ event: "error", error: "unhandled", name: error?.name });
+      logLine(errorLine("unhandled", error));
       if (res.headersSent) return res.end();
       send(
         res,

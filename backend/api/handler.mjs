@@ -79,7 +79,7 @@ import {
   s3Replays,
   s3Reports,
 } from "./records.mjs";
-import { logLine } from "../log.mjs";
+import { errorLine, logLine } from "../log.mjs";
 import { liveReader } from "./pitch-list.mjs";
 import { parseEngines } from "../reels/tag.mjs";
 
@@ -111,7 +111,7 @@ export function cachedSecret({
       value = (await read()) || null;
     } catch (error) {
       value = null;
-      logLine({ event: "error", error: what, name: error?.name });
+      logLine(errorLine(what, error));
     }
     nextRead = now() + (value === null ? retryMs : refreshMs);
     return value;
@@ -382,13 +382,24 @@ export const toResult = (res) => {
 
 // A function URL's event, or (the push function's own, never from its URL, which
 // sends only HTTP events) { verify: { pitch, made, n } }, answered by the api's verify,
-// or { deviceCheck: { acct, record, beta, t, tries } }, by its deviceCheck.
-export function makeHandler(api) {
+// or { deviceCheck: { acct, record, beta, t, tries } }, by its deviceCheck. A job that
+// throws writes its error line (no `verify` or `device-check` line says why) and throws
+// again, so Lambda tries it again as an asynchronous call is tried.
+export function makeHandler(api, log = logLine) {
+  const job = async (where, run) => {
+    try {
+      return await run();
+    } catch (error) {
+      log(errorLine(where, error));
+      throw error;
+    }
+  };
   return async (event) => {
     const own = event && typeof event === "object" && !event.requestContext;
-    if (own && "verify" in event) return api.verify(event.verify);
+    if (own && "verify" in event)
+      return job("verify job", () => api.verify(event.verify));
     if (own && "deviceCheck" in event)
-      return api.deviceCheck(event.deviceCheck);
+      return job("device-check job", () => api.deviceCheck(event.deviceCheck));
     return toResult(await api.handle(fromEvent(event)));
   };
 }

@@ -6,7 +6,7 @@
 import { createServer } from "node:http";
 import { apiFromEnv } from "./handler.mjs";
 import { endpointOf, webHandler } from "./web.mjs";
-import { logLine } from "../log.mjs";
+import { errorLine, logLine } from "../log.mjs";
 
 const serve = webHandler(apiFromEnv(process.env));
 const endpoint = process.env.AWS_LAMBDA_HTTP_ENDPOINT || "127.0.0.1:8798";
@@ -23,3 +23,14 @@ const stop = () => {
 };
 process.on("SIGTERM", stop);
 process.on("SIGINT", stop);
+// The last word on an error nothing caught: its error line, rather than Node's text on
+// stderr. A promise nobody waited on is logged and the server goes on; an exception
+// thrown past every handler leaves the process in a state nobody knows, so it ends
+// (Lambda starts another environment).
+process.on("unhandledRejection", (reason) =>
+  logLine(errorLine("unhandled rejection", reason)),
+);
+process.on("uncaughtException", (error) => {
+  logLine(errorLine("uncaught exception", error));
+  process.exit(1);
+});

@@ -104,7 +104,7 @@ import { CheckUnavailable, createBadges, deviceMatchKey } from "./badges.mjs";
 import { matchInfo } from "./push.mjs";
 import { createPushReceiver } from "./push-receiver.mjs";
 import { engineOf, frontOf, gameFacts, productLine } from "./product.mjs";
-import { logLine } from "../log.mjs";
+import { errorLine, logLine } from "../log.mjs";
 import { majorMinor } from "../reels/tag.mjs";
 import { resultOfKept } from "./kept.mjs";
 import { deviceGameTarget, pitchGameTarget } from "./tags.mjs";
@@ -172,13 +172,7 @@ export function createApi({
     const line = productLine(action, fields);
     if (line) log(line);
   };
-  const failed = (where, error) =>
-    log({
-      event: "error",
-      error: where,
-      name: error?.name,
-      message: error?.message,
-    });
+  const failed = (where, error) => log(errorLine(where, error));
   // badges (badges.mjs): off unless the function is configured for them (BADGES=on)
   const badger = badges
     ? createBadges({

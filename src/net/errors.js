@@ -244,15 +244,24 @@ export function readEvent(event) {
 }
 
 // Whether an error is the game's own: not from another origin (an extension, an
-// injected script), not the cross-origin "Script error.", not ResizeObserver's notice.
+// injected script), not the cross-origin "Script error.", not ResizeObserver's notice,
+// and not from a script written into the page itself. The game's code is only ever in
+// its own script files (the CSP allows no inline script), so an error whose file is a
+// page of ours, not a script, is a script someone else put there: a wallet extension's
+// `window.ethereum` (two reports from iOS Safari, 2026-12-06).
 export function ours({ message, stack, file }, origin) {
   if (/^Script error\.?$/i.test(message.trim()) && !stack) return false;
   if (/ResizeObserver loop/.test(message)) return false;
   if (/(^|[\s(@])[a-z-]*extension:\/\//i.test(stack)) return false;
   if (/[a-z-]*extension:\/\//i.test(file)) return false;
   if (file && origin && !file.startsWith(origin)) return false;
+  if (file && !scriptFile(file)) return false;
   return true;
 }
+
+// Whether an address is a script file (its path, without query or fragment, ends in
+// .js or .mjs), not a page.
+const scriptFile = (url) => /\.m?js$/i.test(String(url).split(/[?#]/)[0]);
 
 // The report's `r` for a read event and the page's context.
 // `context.codes` are this page's own pitch codes (its /p/<code>), taken out wherever
