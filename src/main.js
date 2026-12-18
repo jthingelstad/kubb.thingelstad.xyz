@@ -131,6 +131,8 @@ import { openYouTab } from "./ui/look/you.jsx";
 import { openSettingsTab } from "./ui/look/settings.jsx";
 import { openBadgesTab } from "./ui/look/badges.jsx";
 import { openLockerTab } from "./ui/look/locker.jsx";
+import { openGiftCard, starWhenOwned, whenQuiet } from "./ui/look/gift.jsx";
+import { newsApi, giftsOf } from "./net/news.js";
 import { tabsFor } from "./ui/look/bars.jsx";
 import { WIDE_QUERY } from "./ui/wide.js";
 import { makePitchCode } from "./net/pitch-client.js";
@@ -747,7 +749,9 @@ async function bootHome() {
         tab = openBadgesTab(host, { list, mine, onClose });
         return tab;
       },
-      locker: async (host, { onClose }) => {
+      // shop: open on the whole shop; star: an emote to put in the favorites (both
+      // from the gift card)
+      locker: async (host, { onClose, shop = false, star = null }) => {
         const eng = await engineReady.catch(() => null);
         let defs = null;
         try {
@@ -761,6 +765,7 @@ async function bootHome() {
         );
         locker = openLockerTab(host, {
           api: emotesApi({ base: apiUrl() }),
+          shop,
           sound: lockerSound(),
           muted: () => !!prefs.get("muted", false),
           chips: earned,
@@ -782,6 +787,7 @@ async function bootHome() {
             loadChips();
           },
         });
+        if (star) starWhenOwned(locker.model, star);
         return locker;
       },
     },
@@ -810,6 +816,7 @@ async function bootHome() {
       tabs: tabsNow(),
     });
   let chipsAsked = 0;
+  let chipsHeard = false; // the chips call has answered (or failed): the tabs are known
   async function loadChips() {
     const asked = ++chipsAsked;
     if (!account || !socialOn("badges")) {
@@ -833,9 +840,64 @@ async function bootHome() {
       /* no answer: the bars show no chips */
     }
     if (asked === chipsAsked) {
+      chipsHeard = true;
       showWho();
       locker?.update({ chips: earned });
     }
+  }
+  // The gift card (web 3.2; src/ui/look/gift.jsx, API.md "Gifts"): the gifts of chips
+  // and emotes paid to the account and not seen yet, asked once a load once the account
+  // is heard, shown over the home once nothing else is over it (the opening, a sheet,
+  // Your games). Either button marks every gift shown seen, on every device; OPEN THE
+  // SHOP opens the Locker on the shop, ADD TO FAVORITES the Locker with the emote starred.
+  let giftsAsked = false;
+  async function offerGifts() {
+    if (giftsAsked || !account || !socialOn("badges") || !apiUrl()) return;
+    giftsAsked = true;
+    const whose = account.id;
+    const api = newsApi({ base: apiUrl() });
+    let answer = null;
+    try {
+      answer = await api.mine();
+    } catch {
+      return; /* no answer: the gifts wait for the next load */
+    }
+    const gifts = giftsOf(answer);
+    if (!gifts.length || account?.id !== whose) return;
+    const cat = gifts.some((g) => g.emote)
+      ? await emoteCatalog()
+          .load()
+          .catch(() => null)
+      : null;
+    // once the chips call has answered, so the Locker's tab, and so the go button, is
+    // known
+    const shown = await whenQuiet(
+      () =>
+        chipsHeard &&
+        location.hash !== "#games" &&
+        ["play", "pitches"].includes(shell.tab()),
+      { stop: () => account?.id !== whose },
+    );
+    if (!shown) return;
+    const lockerOn = tabsNow().includes("locker");
+    openGiftCard(ui, {
+      gifts,
+      balance: Number.isFinite(answer?.balance) ? answer.balance : null,
+      cat,
+      shop: lockerOn,
+      favorites: lockerOn,
+      onChoose: (why, view) => {
+        api
+          .seen(view.ids)
+          .then(() => loadChips())
+          .catch(() => {
+            /* not marked: the card shows again on the next load */
+          });
+        if (why === "shop") shell.show("locker", { shop: true });
+        else if (why === "favorites")
+          shell.show("locker", { star: view.items[0].emote.id });
+      },
+    });
   }
   const backyard = () => ({
     line: backyardLine(solo, (id) => sceneName(id) ?? id),
@@ -862,6 +924,7 @@ async function bootHome() {
       loadChips();
       knowAccount();
       if (account) prefetchTabs();
+      offerGifts();
     };
     // The You and Badges tabs' answers, asked once the home has drawn and the
     // browser is idle, one after another, so a tab opens on them at once

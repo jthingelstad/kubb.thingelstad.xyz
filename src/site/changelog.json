@@ -1,6 +1,15 @@
 [
   {
     "part": "web",
+    "version": "3.2.12",
+    "date": "2026-12-18",
+    "engine": "3.2.0",
+    "notes": [
+      "When Throwing Wood gives you chips or an emote, a card shows it the next time you open the game, with a way straight to the Shop."
+    ]
+  },
+  {
+    "part": "web",
     "version": "3.2.11",
     "date": "2026-12-18",
     "engine": "3.2.0",

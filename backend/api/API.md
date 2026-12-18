@@ -1117,6 +1117,31 @@ message, at, seen }], waiting }`, `waiting` the account's own gifts not yet paid
   Deleting an account deletes its gift rows with its other rows.
 - The log says which gift and how it went (`chips-gift`), never who ("Logs").
 
+### The gift screen
+
+What the web shows (web 3.2.12, `src/ui/look/gift.jsx`, docs/CLIENT.md "Gifts"); the
+apps show the same. Signed in, the home asks `account/news` once as it opens and, when
+it has gifts, shows one card over the home once nothing else is over it (the opening, a
+sheet), never during a match; a guest never sees it. A paper card (3 px ink line, 8 px
+corners, 5 px ink shadow) over the page dimmed with ink at 45%, a wood band in label
+type: "A GIFT FROM THROWING WOOD", or "GIFTS FROM THROWING WOOD" for more than one.
+
+- **One gift of chips:** the chip on a baton disc, the gift's `title`, "+1,000 chips"
+  (display type, 48), its `message`, a baton row "YOUR CHIPS" with the `balance`, then
+  LATER (quiet) and OPEN THE SHOP (the go button).
+- **One emote** (one the catalog knows): its still in a baton frame, "A new emote", its
+  name with its tier, the `message` (and "+N chips" under the name when chips came with
+  it, and the balance), then LATER and ADD TO FAVORITES, which opens the Locker and stars
+  it there; with eight favorites already (the free eight until chosen) the Locker says
+  to take one off first.
+- **Several:** "While you were away" and a row each (the chip or the emote's still; the
+  amount or the emote's name; the title and message, muted), the balance, then LATER and
+  OPEN THE SHOP.
+
+Either button, Escape (LATER) or a tap on the dim posts `account/news/seen` with every
+id the card showed, so no device shows them again. Where the Shop is not there, the go
+button is GOT IT.
+
 ### On this machine
 
 The local api stand-in (`npm run dev`, port 8798, or `node tools/pitch-dev.mjs

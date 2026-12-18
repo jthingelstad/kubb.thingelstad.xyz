@@ -20,6 +20,7 @@ import {
 } from "../../src/ui/emotes.js";
 import { NEW_IN_SHOP, openLockerTab } from "../../src/ui/look/locker.jsx";
 import { setFrames } from "../../src/ui/motion.js";
+import { starWhenOwned } from "../../src/ui/look/gift.jsx";
 
 // a count (src/ui/motion.js) runs its frames at once here, so a balance reads its end
 let clock = 0;
@@ -967,4 +968,58 @@ test("a missing catalog leaves a retryable Locker", async () => {
   model.retry();
   await settle();
   assert.ok(model.cat && model.mine && !model.failed);
+});
+
+test("from the gift card: the Locker opens on the shop, or stars the emote given", async () => {
+  const root = document.createElement("div");
+  let mine = {
+    owned: [...FREE],
+    fav: [],
+    prices: PRICES,
+    balance: 1000,
+    used: {},
+  };
+  const saved = [];
+  const api = {
+    mine: async () => mine,
+    buy: async () => mine,
+    setFav: async (fav) => {
+      saved.push(fav);
+      return (mine = { ...mine, fav });
+    },
+  };
+  // OPEN THE SHOP: the whole shop at once, its back button to the Locker
+  const shop = openShop(root, { api, catalog: catalogOf(), shop: true });
+  await settle();
+  await settle();
+  assert.ok(byTest(root, "locker-back"));
+  assert.equal(byTest(root, "locker-shop"), null);
+  await tab(root, "locker");
+  assert.ok(byTest(root, "locker-shop"));
+  shop.close("tab");
+  // ADD TO FAVORITES: the gift is owned; with the free eight as the favorites the list
+  // is full, so nothing is saved and the Locker says to take one off first
+  const gift = RAW.emotes.find(
+    (e) => !e.defaultAvailable && e.tier === "club",
+  ).id;
+  mine = { ...mine, owned: [...FREE, gift] };
+  const full = openShop(root, { api, catalog: catalogOf() });
+  starWhenOwned(full.model, gift);
+  await settle();
+  await settle();
+  assert.deepEqual(saved, []);
+  assert.equal(
+    byTest(root, "emote-shop-said").textContent,
+    EMOTES_TEXT.favFull,
+  );
+  full.close("tab");
+  // with room, it goes at the end of the favorites, saved at once
+  mine = { ...mine, fav: FREE.slice(0, 3) };
+  const room = openShop(root, { api, catalog: catalogOf() });
+  starWhenOwned(room.model, gift);
+  await settle();
+  await settle();
+  assert.deepEqual(saved, [[...FREE.slice(0, 3), gift]]);
+  assert.deepEqual(favIds(root), [...FREE.slice(0, 3), gift]);
+  room.close("tab");
 });

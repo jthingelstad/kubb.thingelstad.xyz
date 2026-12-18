@@ -14,7 +14,8 @@
 // The rules are src/net/emotes.js's and src/ui/emotes.js lockerModel's (saving the
 // favorites, buying); docs/EMOTES.md.
 //
-//   openLockerTab(host, { api, chips, mostUsed, badgeName, sound, onChanged, onClose })
+//   openLockerTab(host, { api, chips, mostUsed, badgeName, sound, shop, onChanged, onClose })
+//     shop      open on the whole shop (the gift card's OPEN THE SHOP, src/ui/look/gift.jsx)
 //     chips     account/chips's answer, or null
 //     mostUsed  the account's most used emotes ([{ id, count }]), or null
 //     sound     the game's Sound (src/game/sound.js) for the card's emote sounds, or null
@@ -237,9 +238,10 @@ export function Locker({
   sounds = null,
   muted = null,
   reducedMotion = reduced,
+  startShop = false,
 }) {
   useModel(model);
-  const [shop, setShop] = useState(false);
+  const [shop, setShop] = useState(startShop);
   const [open, setOpen] = useState(null);
   const root = useRef(null);
   const opener = useRef(null);
@@ -422,6 +424,7 @@ export function openLockerTab(
     sounds = null,
     muted = null,
     reducedMotion = reduced,
+    shop = false,
     onChanged = null,
     onClose = null,
   },
@@ -440,6 +443,7 @@ export function openLockerTab(
       sounds={sounds}
       muted={muted}
       reducedMotion={reducedMotion}
+      startShop={shop}
     />
   );
   const screen = mountScreen(host, draw());
