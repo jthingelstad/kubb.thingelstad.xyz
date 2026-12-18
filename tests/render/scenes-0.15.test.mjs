@@ -752,7 +752,7 @@ test("kept options go through the scene; a kept Kid computer stays Kid", () => {
     set: "minnesota",
   });
   assert.equal(soloOptions({ computer: "kid" }).computer, "kid");
-  assert.equal(soloOptions({ computer: "toddler" }).computer, "club");
+  assert.equal(soloOptions({ computer: "toddler" }).computer, "beginner");
 });
 
 test("the Kid line is drawn on the thrower's side only (the wide view's Team B keeps an unturned kidY)", async () => {

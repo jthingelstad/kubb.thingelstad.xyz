@@ -38,5 +38,5 @@ test("the solo card's older level becomes its computer level", () => {
   assert.deepEqual(soloOptions({ level: "pro", computer: "beginner" }), {
     computer: "beginner",
   });
-  assert.deepEqual(soloOptions(null), { computer: "club" });
+  assert.deepEqual(soloOptions(null), { computer: "beginner" });
 });
