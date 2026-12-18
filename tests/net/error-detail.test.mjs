@@ -30,6 +30,7 @@ import {
   crumbsProblem,
   fitGame,
   gameProblem,
+  leaks,
   placeholderGame,
   placeholderSwaps,
   swapTokens,
@@ -61,23 +62,22 @@ const NAMES = [
 
 // A match against the computer with typed-looking names and a member id, played
 // `steps` actions in, its trail as src/game/game.js keeps it.
-async function matchTrail({ steps = 14 } = {}) {
+const TEAMS = {
+  A: {
+    name: "Mighty Moose",
+    players: [{ name: "Gerda Fjord", key: "m_7f3a9c" }, { name: "Ole Ask" }],
+  },
+  B: { name: "Oak Owls", players: [{ name: "Bot Bjorn" }] },
+};
+
+async function matchTrail({ steps = 14, teams = TEAMS } = {}) {
   const engine = await Engine.create({ sources });
   engine.newMatch({
     seed: 11,
     cpu: "both",
     start: { year: 2026, month: 11, day: 16, hour: 9, min: 5 },
     maxTurns: 3,
-    teams: {
-      A: {
-        name: "Mighty Moose",
-        players: [
-          { name: "Gerda Fjord", key: "m_7f3a9c" },
-          { name: "Ole Ask" },
-        ],
-      },
-      B: { name: "Oak Owls", players: [{ name: "Bot Bjorn" }] },
-    },
+    teams,
   });
   const trail = {
     kind: "match",
@@ -153,6 +153,34 @@ test("a practice replays its RESET and BATONS or KUBBS steps through their own m
   const r = await replayError(game, { engines: checkoutEngines() });
   assert.ok(r.ok, r.lines.join("\n"));
   assert.match(r.lines.join("\n"), /Practice: 4 of 4 steps applied/);
+});
+
+test("a name that is also the engine's own word (a player called Turn) is swapped only where a player stands, and never breaks the snapshot", async () => {
+  const sw = [
+    ["Turn", "Player A1"],
+    ["turn", "paa"],
+  ];
+  const text =
+    '{"save":{"game":{"turn":2,"phase":"turn","inkast":{"turn":1},"teams":{"A":{"players":[{"id":"turn","name":"Turn"}]}}},"order":{"ids":["turn"]},"text":"Turn throws"}}';
+  const out = swapTokens(text, sw);
+  assert.equal(
+    out,
+    '{"save":{"game":{"turn":2,"phase":"turn","inkast":{"paa":1},"teams":{"A":{"players":[{"id":"paa","name":"Player A1"}]}}},"order":{"ids":["paa"]},"text":"Player A1 throws"}}',
+  );
+  // the engine's own "turn" is still there, so the leak check cuts the part: safe, never broken
+  assert.ok(leaks(out, sw));
+  // a real match with that player: whatever is sent restores on the engine
+  const { engine, trail } = await matchTrail({
+    teams: {
+      A: { name: "Mighty Moose", players: [{ name: "Turn" }] },
+      B: { name: "Oak Owls", players: [{ name: "Bot Bjorn" }] },
+    },
+  });
+  const game = placeholderGame({ trail, engine: engine.version });
+  for (const part of [game?.now, game?.start].filter(Boolean)) {
+    const fresh = await Engine.create({ sources });
+    assert.doesNotThrow(() => fresh.restore(part));
+  }
 });
 
 test("a name left inside other text (the score sheet's lines) is swapped as a word, and a part that still holds one is cut", () => {

@@ -210,22 +210,44 @@ export function placeholderSwaps(snapshots) {
   return swaps;
 }
 
-// JSON text with every name, player id and member id swapped for its placeholder, and
-// nothing else touched: numbers keep their exact text (the engine reads a snapshot as it
-// was written). First every string that is exactly one (a key or a value), then each
-// one standing as a whole word inside a longer string (a line of the score sheet:
-// "Oak Owls resigned: Mighty Moose wins").
 const WORD = "[\\p{L}\\p{N}_]";
 const escapeRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 const longestFirst = (swaps) =>
   [...swaps].sort((a, b) => b[0].length - a[0].length);
+
+// Where the engine's JSON holds a player's name or id (its snapshot, and session/namecheck.lua
+// for the log): a whole string under one of these keys, or in a list under one; and the
+// keys of these objects, which are player ids. Anywhere else a string that equals an id is
+// the engine's own word (a player typed "Turn" has the id `turn`, and the snapshot a `turn`
+// of its own: Codex on throwingwood-ios#339), so it is never swapped there; the leak check
+// then cuts that part rather than send one that no longer restores.
+const IDENTITY_VALUES = new Set([
+  "id",
+  "key",
+  "name",
+  "player",
+  "inkaster",
+  "lastThrower",
+  "lastTosser",
+  "inkBy",
+  "ids",
+  "deal",
+  "inkastOrder",
+]);
+const IDENTITY_OBJECTS = new Set(["inkast", "inkastAt"]);
+
+// JSON text with every name, player id and member id swapped for its placeholder where the
+// engine keeps one (IDENTITY_VALUES, IDENTITY_OBJECTS), and each name standing as a whole
+// word inside any other string (a line of the score sheet: "Oak Owls resigned: Mighty
+// Moose wins"). Nothing else is touched: numbers keep their text, so the hash holds.
 export function swapTokens(text, swaps) {
-  let out = String(text);
+  const src = String(text);
   const ordered = longestFirst(swaps);
-  for (const [from, to] of ordered)
-    out = out.split(JSON.stringify(from)).join(JSON.stringify(to));
+  const exact = new Map(
+    ordered.map(([from, to]) => [JSON.stringify(from), JSON.stringify(to)]),
+  );
   const inner = ordered
-    .filter(([from]) => from.length >= 2)
+    .filter(([from, to]) => from.length >= 2 && PLACEHOLDER_NAME.test(to))
     .map(([from, to]) => [
       new RegExp(
         `(?<!${WORD})${escapeRe(JSON.stringify(from).slice(1, -1))}(?!${WORD})`,
@@ -233,10 +255,51 @@ export function swapTokens(text, swaps) {
       ),
       JSON.stringify(to).slice(1, -1),
     ]);
-  if (!inner.length) return out;
-  return out.replace(/"(?:[^"\\]|\\.)*"/g, (lit) =>
-    inner.reduce((t, [re, to]) => t.replace(re, to), lit),
-  );
+  const words = (lit) => inner.reduce((t, [re, to]) => t.replace(re, to), lit);
+  const stack = []; // { obj, at: the key it stands under, key: the last key read, wantKey }
+  const under = (top) => (top ? (top.obj ? top.key : top.at) : null);
+  let out = "";
+  let i = 0;
+  while (i < src.length) {
+    const c = src[i];
+    if (c === '"') {
+      let j = i + 1;
+      while (j < src.length && src[j] !== '"') j += src[j] === "\\" ? 2 : 1;
+      const raw = src.slice(i, j + 1);
+      const top = stack[stack.length - 1];
+      if (top?.obj && top.wantKey) {
+        out +=
+          IDENTITY_OBJECTS.has(top.at) && exact.has(raw) ? exact.get(raw) : raw;
+        try {
+          top.key = JSON.parse(raw);
+        } catch {
+          top.key = null;
+        }
+        top.wantKey = false;
+      } else if (IDENTITY_VALUES.has(under(top)) && exact.has(raw)) {
+        out += exact.get(raw);
+      } else {
+        out += words(raw);
+      }
+      i = j + 1;
+      continue;
+    }
+    if (c === "{" || c === "[")
+      stack.push({
+        obj: c === "{",
+        at: under(stack[stack.length - 1]),
+        key: null,
+        wantKey: c === "{",
+      });
+    else if (c === "}" || c === "]") stack.pop();
+    else if (c === ",") {
+      const top = stack[stack.length - 1];
+      if (top?.obj) top.wantKey = true;
+    }
+    out += c;
+    i++;
+  }
+  return out;
 }
 
 // Every string in JSON text, keys too, as parsed (escapes read).
