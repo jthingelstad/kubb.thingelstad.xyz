@@ -792,6 +792,13 @@ the engine says what they are worth.
   `match#device#<id>`, the engine run with `where: "device"`: such a match earns
   Throws and Matches only. `<id>` is the first 32 hex of the SHA-256 of the engine, the
   start and the actions, so the same match sent twice is kept, and earns, once.
+  The `game` call answers only after the `facts` job, then the `count` job: the match
+  played again on the reel function is about 85 ms an action (measured 2026-12-18: 31
+  actions 1.8 s, 102 actions 4.8 s, 158 actions 13.7 s; the checks, `checkCpu` and
+  `checkThrows`, are about a twentieth of it, the engine's creation 0.1 s, a cold start
+  0.15 s), and `count` about 0.15 s. The device's `reward` and its end card's badge row
+  wait for that answer. A match whose replay outlasts the request (the site api's 30
+  seconds, near 350 actions) is not kept: each send of it waits as long again.
 - **Never taken away.** A badge's level is kept in `badge#<id>` and only ever goes up: a
   count that comes out lower (a rule changed, a match taken out) leaves a level shown
   where it was.

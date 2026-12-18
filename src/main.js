@@ -112,6 +112,7 @@ import {
 import { preloadGame } from "./net/preload.js";
 import {
   badgesOnCard,
+  factsAhead,
   engineHasBadges,
   runBadgeMoment,
 } from "./game/badge-flow.js";
@@ -1512,11 +1513,19 @@ function startSolo(
           extras.chips = matchPayment(reward);
           if (extras.chips) extras.card?.setChips(extras.chips);
         });
+        // the match's facts begun now, on this page's engine, while the api keeps the
+        // match: the row waits for the longer of the two, not one after the other
+        const inputs = soloInputs(trail);
+        const facts = factsAhead({
+          call: badges.call,
+          inputs,
+          where: "device",
+        });
         badgesOnCard(
           async ({ open }) => {
             const self = await baseline;
             if (!self) return null;
-            return soloMoment(badges, trail, () => message, open, self);
+            return soloMoment(badges, inputs, facts, () => message, open, self);
           },
           (changes, list, me) => {
             if (me.guest) return strip();
@@ -1656,19 +1665,21 @@ function startSolo(
   // match again, with the cookie, for the api to count).
   // Guest or not comes from the account (profileSignedIn), never from a badges call that
   // failed: a call that fails twice shows no moment (momentSelf).
-  const soloMoment = async (b, trail, message, open, self) => {
+  const soloInputs = (trail) => ({
+    start: trail.start,
+    log: trail.actions.map((a, i) => ({
+      a,
+      h: trail.hashes?.[i] ?? undefined,
+    })),
+  });
+  const soloMoment = async (b, inputs, facts, message, open, self) => {
     const { guest, mine } = self;
     return runBadgeMoment({
       root: ui,
       call: b.call,
       open,
-      inputs: {
-        start: trail.start,
-        log: trail.actions.map((a, i) => ({
-          a,
-          h: trail.hashes?.[i] ?? undefined,
-        })),
-      },
+      inputs,
+      facts,
       where: "device",
       players: [
         {

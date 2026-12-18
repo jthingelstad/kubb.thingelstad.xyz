@@ -12,9 +12,10 @@
 //                                       a card's `badges`
 //   await momentSelf(b, signedIn)       { guest, mine } for the person on this device, or
 //                                       null when it cannot be told (no moment then)
-//   await badgeMoment({ call, inputs, where, date, players })
+//   await badgeMoment({ call, inputs, where, date, players, facts? })
 //       -> [{ side, seat, name, me, guest, king, changes, after }]
-//       the match's facts on its own engine (`call(method, args)`, maybe a worker's),
+//       the match's facts on its own engine (`call(method, args)`, maybe a worker's;
+//       `facts`, the answer of that call begun earlier, when given: factsAhead),
 //       each person seat's badges before (`players[i].known`, {} for a guest) and after
 //       this match, and what changed (badges.diff). Bots sit out.
 //
@@ -164,8 +165,17 @@ export function momentSeries(docSeries, n, win) {
   return { of: sr.of, games: games.slice(-7) };
 }
 
-export async function badgeMoment({ call, inputs, where, date, players = [] }) {
-  const facts = await call("badges.facts", { ...inputs, where, date });
+export async function badgeMoment({
+  call,
+  inputs,
+  where,
+  date,
+  players = [],
+  facts: ahead = null,
+}) {
+  // the match played again: the slow part, maybe begun already (factsAhead)
+  const facts = await (ahead ??
+    call("badges.facts", { ...inputs, where, date }));
   if (facts?.ok !== true) return [];
   const list = await call("badges.list", {});
   const defs = new Map((list?.badges ?? []).map((d) => [d.id, d]));
