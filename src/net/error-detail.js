@@ -77,6 +77,9 @@ const oneOf = (list) => (v) => list.includes(v);
 const token = (re) => (v) => typeof v === "string" && re.test(v);
 
 // Every field `context` may carry, and what it may hold.
+// A tag in its one form (src/net/tags.js TAG_RULES): "#" and 8 of its alphabet.
+const MATCH_TAG = /^#[23456789ABCDEFGHJKMNPQRSTVWXYZ]{8}$/;
+
 export const CONTEXT_FIELDS = Object.freeze({
   since: int(0, 1e11), // ms since the page loaded or the app launched
   hidden: bool, // the page or app was in the background
@@ -104,6 +107,11 @@ export const CONTEXT_FIELDS = Object.freeze({
   memory: num(0, 4096), // the device's memory, GB, where it says
   heap: int(0, 1e6), // the page's or app's memory in use, MB, where known
   pressure: oneOf(PRESSURES), // the OS's memory warning, where known
+  // The match's tags (API.md "Tags"), never a player's: the pitch's, on any pitch; the
+  // game's once the api keeps it (a pitch's game, or a signed-in match after `game`
+  // answered { ok, tag }). errors:show looks the game's up for its replay.
+  pitchTag: token(MATCH_TAG),
+  gameTag: token(MATCH_TAG),
 });
 
 function settingsProblem(v) {
