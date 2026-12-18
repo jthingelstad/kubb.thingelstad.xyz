@@ -283,6 +283,12 @@ body.game {
 }
 .strip-label {
   grid-area: label;
+  /* The label spans both columns; sized by its words, a long one ("SLOW MOTION",
+     "Beginner Bot · TURN 2 · BATON 2 OF 4 · 2 FIELD KUBBS", or "YOUR THROW FOR ..."
+     on a shared pitch) made the grid widen MENU's column and narrow the plate, so the
+     names were cut ("Faithf…", "Bri…") and the pips crowded "vs" (3.2 QA,
+     2026-12-18). It takes the rail's width and wraps in it instead. */
+  contain: inline-size;
   display: flex;
   flex-wrap: wrap;
   align-items: flex-start;
