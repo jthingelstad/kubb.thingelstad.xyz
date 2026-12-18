@@ -79,6 +79,32 @@ test("a Shop purchase names the emote and takes the chips away", () => {
   assert.equal(rows[2], "Matches badge, Club+50");
 });
 
+test("a gift says it is a gift, and the emote that came with it", () => {
+  const el = chipsSection(
+    {
+      balance: 1000,
+      today: { paid: 0, of: 5 },
+      recent: [
+        {
+          kind: "gift",
+          amount: 1000,
+          gift: "christmas-2026",
+          emote: "crying-baton",
+        },
+        { kind: "gift", amount: 250, gift: "sorry-1", emote: null },
+      ],
+    },
+    {
+      badgeName: () => null,
+      emoteName: (id) => (id === "crying-baton" ? "Crying Baton" : null),
+    },
+  );
+  const rows = allByTest(el, "chips-payment").map((r) => r.textContent);
+  assert.equal(rows[0], "A gift+1,000With Crying Baton");
+  assert.equal(rows[1], "A gift+250");
+  assert.doesNotMatch(rows.join(" "), /badge/);
+});
+
 test("the balance, the run and the payments with what each was for", () => {
   const el = chipsSection(
     {

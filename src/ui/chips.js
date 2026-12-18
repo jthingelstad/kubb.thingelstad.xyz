@@ -46,6 +46,8 @@ export const CHIPS_TEXT = {
   lost: (who) => `Played ${who}`,
   badge: (name, level) => `${name} badge, ${level}`,
   bought: (name) => `Bought ${name}`,
+  gift: "A gift",
+  giftEmote: (name) => `With ${name}`,
   earned: (n) => `+${count(n)}`,
   spent: (n) => `\u2212${count(n)}`,
   empty: "Play a match to earn your first chips.",
@@ -114,6 +116,10 @@ function paymentRow(p, badgeName, emoteName) {
   } else if (p.kind === "emote") {
     // a purchase in the Shop: the amount is negative (backend/api/API.md "Chips")
     name = T.bought(emoteName(p.emote) ?? "an emote");
+  } else if (p.kind === "gift") {
+    // chips (and an emote) given rather than earned (backend/api/API.md "Gifts")
+    name = T.gift;
+    if (p.emote) line = T.giftEmote(emoteName(p.emote) ?? "an emote");
   } else {
     const level = LEVEL_NAMES[p.level] ?? String(p.level ?? "");
     name = T.badge(badgeName(p.badge) ?? String(p.badge ?? ""), level);
