@@ -14,6 +14,7 @@ export const LOG_EVENTS = Object.freeze({
   leave: "log", // a socket closed: { pitch, sockets }
   wipe: "log", // a pitch was wiped, idle or by the dev op: { pitch }
   abandoned: "log", // a running match nobody of it was on, ended by the pitch: { pitch, n, seq }
+  "own-away": "log", // a player back on another device, its own away member gave up its place: { pitch }
   refused: "log", // a connection refused, by the Worker or the pitch: { status, why }
   "push-recovered": "log", // a push got through after failing: { pitch, k, topic, tries }
   "push-failed": "warn", // a push was not taken: { pitch, k, topic, status, tries }
@@ -25,7 +26,27 @@ export const LOG_EVENTS = Object.freeze({
   "record-failed": "warn", // the api did not answer the pitch's record read (the pitch opens without it): { pitch, status }
   "lobby-failed": "warn", // a Watch a pitch `lobby` push was not taken (never retried): { pitch, status, message? }
   "alarm-failed": "error", // the alarm could not be set or cleared: { pitch, message }
+  exception: "error", // an error nothing caught, in the Worker or a pitch: { where, pitch?, name, message }
 });
+
+// Runs `run` and, when it throws, writes the `exception` line and throws again: the
+// runtime then does what it does with an uncaught error (an alarm is tried again, a
+// request is answered 500), and the log says why. Workers Logs keeps only the lines
+// the code writes (`invocationLogs` is off), so without this an uncaught error leaves
+// a count in Cloudflare's analytics and no cause.
+export async function caught(env, where, fields, run, out = console) {
+  try {
+    return await run();
+  } catch (err) {
+    say(
+      env,
+      "exception",
+      { where, ...fields, name: err?.name, message: short(err) },
+      out,
+    );
+    throw err;
+  }
+}
 
 export function say(env, event, fields = {}, out = console) {
   const level = LOG_EVENTS[event];
