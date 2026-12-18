@@ -18,8 +18,8 @@
 //                                                 the scrubbed fields its `client-error`
 //                                                 log line carries and nothing more (no
 //                                                 name, member id, address, pitch code or
-//                                                 user agent), a year (the bucket's
-//                                                 lifecycle rule; API.md "An error report")
+//                                                 user agent), for good, like a report
+//                                                 (API.md "An error report")
 //   replays/<code>/<made>/<n>.json.gz             a backup of every kept replay, a year
 //                                                 (the bucket's lifecycle rule): a pitch's
 //                                                 match from its `keep` push, a shared

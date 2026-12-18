@@ -155,9 +155,9 @@ function privacy({ tinylytics, config = {} }) {
   <p>The website counts visits with Tinylytics, a small, privacy-minded counter. There are no advertising trackers. The game’s own pages, at play.throwingwood.com, are not counted as visits: they count only as the next section says. Embedded replays count nothing.</p>
   <p>The iPhone app asks this website, a few times a day, which version of the game is the newest, so it can tell you when there is an update. The question carries nothing about you, and nothing is kept about it.</p>
   <p>The foot of each page here has my photo beside my name. Your browser loads it from Micro.blog, where it is kept, as it would any picture on the web. The game’s own pages don’t show it.</p>
-  <p>The site’s hosting keeps a log of requests without IP addresses, for two years. The game server keeps error logs for 30 days, and the error reports below for a year.</p>
-  <p>When the game in your browser runs into an error of its own, it tells the game server, so I can fix it: the error’s message and where in the game’s code it happened, the game’s version, the part of the game you were in (such as practice or a match against a bot) and the kind of device and browser (such as iPhone and Safari). Never your name, a pitch’s link, the page’s address or anything you type. A browser sends at most a few a day. They go into those error logs, kept for 30 days, and each report is also kept privately for a year, so I can see which errors come up most and fix them. Nothing in a report says who sent it.</p>
-  <p>The apps for iPhone, iPad, Apple TV and Apple Vision Pro tell the game server about their own errors in the same way: the error and where in the app’s code it happened, the app’s and the game engine’s versions, the kind of device (such as iPhone or Apple TV) and the part of the game you were in. On an iPhone or iPad, if the app crashed, it says so the next time it opens: only what kind of crash it was, never what was on the screen. Never your name, a pitch’s link or anything you type. An app sends at most a few a day. They go into the same error logs, kept for 30 days, and are kept privately for a year in the same way.</p>
+  <p>The site’s hosting keeps a log of requests without IP addresses, for two years. The game server keeps error logs for 30 days, and keeps the error reports below for good.</p>
+  <p>When the game in your browser runs into an error of its own, it tells the game server, so I can fix it: the error’s message and where in the game’s code it happened, the game’s version, the part of the game you were in (such as practice or a match against a bot) and the kind of device and browser (such as iPhone and Safari). Never your name, a pitch’s link, the page’s address or anything you type. A browser sends at most a few a day. They go into those error logs, kept for 30 days, and each report is also kept privately for good, like feedback, so I can see which errors come up most and fix them. Nothing in a report says who sent it.</p>
+  <p>The apps for iPhone, iPad, Apple TV and Apple Vision Pro tell the game server about their own errors in the same way: the error and where in the app’s code it happened, the app’s and the game engine’s versions, the kind of device (such as iPhone or Apple TV) and the part of the game you were in. On an iPhone or iPad, if the app crashed, it says so the next time it opens: only what kind of crash it was, never what was on the screen. Never your name, a pitch’s link or anything you type. An app sends at most a few a day. They go into the same error logs, kept for 30 days, and are kept privately for good in the same way.</p>
 </section>
 <section class="frame prose" aria-labelledby="app-counts">
   <h2 class="display" id="app-counts">Counting in the game</h2>
@@ -210,6 +210,8 @@ function privacy({ tinylytics, config = {} }) {
 //   account", "Questions, or taking a match out"). SIGN IN, DELETE ACCOUNT and
 //   DOWNLOAD MY DATA are the web's words (src/ui/account.js) and the iPhone's
 //   (throwingwood-ios Account.swift: SIGN IN on home's masthead, the account card).
+// - The game's error reports: AGENTS.md "Reports", kept for good as /privacy/ says
+//   ("Visiting the website").
 // Nothing here names the App Store or the TestFlight: /ios/ is where the app is got.
 function support({ tinylytics, config = {} }) {
   const mail = `<a href="mailto:${esc(SUPPORT_EMAIL)}">${esc(SUPPORT_EMAIL)}</a>`;
@@ -235,7 +237,7 @@ function support({ tinylytics, config = {} }) {
   <h3>Where are the rules?</h3>
   <p>On <a href="/rules/">How to play</a>: kubb in five short cards. Stuck on the throw? MENU has HOW TO THROW.</p>
   <h3>What does the game keep?</h3>
-  <p>Matches are recorded to help make the game better. Practice is not. Jamie keeps the records to himself. When a match on a pitch ends, anyone with its link can watch the replay for 28 days, and see how it ended for a year. Want a match taken out? Email Jamie the pitch’s link and he will remove its records. If you make an account, your email address is kept to sign you in, and no other player ever sees it. The <a href="/privacy/">privacy page</a> has the rest.</p>
+  <p>Matches are recorded to help make the game better. Practice is not. Jamie keeps the records to himself. When a match on a pitch ends, anyone with its link can watch the replay for 28 days, and see how it ended for a year. Want a match taken out? Email Jamie the pitch’s link and he will remove its records. If you make an account, your email address is kept to sign you in, and no other player ever sees it. When the game hits an error of its own, it sends Jamie a report so he can fix it; it never says who you are, and he keeps it for good, like feedback. The <a href="/privacy/">privacy page</a> has the rest.</p>
 </section>
 <section class="frame prose" aria-labelledby="more">
   <h2 class="display" id="more">More</h2>

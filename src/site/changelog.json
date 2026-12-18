@@ -1,6 +1,15 @@
 [
   {
     "part": "web",
+    "version": "3.2.14",
+    "date": "2026-12-18",
+    "engine": "3.2.0",
+    "notes": [
+      "The error reports the game sends are now kept for good, like feedback, instead of for a year. They still never say who you are. The privacy and support pages say so."
+    ]
+  },
+  {
+    "part": "web",
     "version": "3.2.13",
     "date": "2026-12-18",
     "engine": "3.2.0",

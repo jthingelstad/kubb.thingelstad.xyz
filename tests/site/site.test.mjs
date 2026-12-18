@@ -2051,11 +2051,21 @@ test("/privacy/: the game's error reports", () => {
     /Never your name, a pitch’s link, the page’s address or anything you type/,
   );
   assert.match(privacy, /kept for 30 days/);
-  // the reports themselves are kept a year (API.md "An error report")
+  // the reports themselves are kept for good, like feedback (API.md "An error report";
+  // Jamie, 2026-12-18: "keep them for good, like player reports"), and /support/ says so
   assert.match(
     privacy,
-    /each report is also kept privately for a year, so I can see which errors come up most and fix them\. Nothing in a report says who sent it\./,
+    /each report is also kept privately for good, like feedback, so I can see which errors come up most and fix them\. Nothing in a report says who sent it\./,
   );
-  assert.match(privacy, /are kept privately for a year in the same way/);
-  assert.match(privacy, /the error reports below for a year/);
+  assert.match(privacy, /are kept privately for good in the same way/);
+  assert.match(privacy, /keeps the error reports below for good/);
+  assert.doesNotMatch(privacy, /for a year, so I can see which errors/);
+  const support = PAGES.find((p) => p.path === "/support/").render({
+    tinylytics: false,
+    config: {},
+  });
+  assert.match(
+    support,
+    /it sends Jamie a report so he can fix it; it never says who you are, and he keeps it for good, like feedback/,
+  );
 });
