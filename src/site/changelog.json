@@ -1,6 +1,15 @@
 [
   {
     "part": "web",
+    "version": "3.2.5",
+    "date": "2026-12-17",
+    "engine": "3.2.0",
+    "notes": [
+      "You can now download the Android 3.2 preview from the home page. Try a Backyard game or practice offline."
+    ]
+  },
+  {
+    "part": "web",
     "version": "3.2.4",
     "date": "2026-12-17",
     "engine": "3.2.0",

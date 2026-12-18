@@ -998,6 +998,7 @@ test("the landing site: / is the game and its web game, each nav entry a page", 
     footNav().map((n) => n.label),
     [
       "iPhone, iPad, TV and Vision Pro",
+      "Android 3.2 PREVIEW",
       "Playdate",
       "What is kubb",
       "Rules",
@@ -1950,17 +1951,48 @@ test("/: chips, emotes and badges, numbers from the game's own files", async () 
   assert.match(home, /Signed in, you can send one back/);
 });
 
-test("/: six platforms; Apple TV and Vision Pro say In beta until each is in the store", () => {
+test("/: the Android preview links to the published APK and its install steps", () => {
+  const home = PAGES.find((p) => p.path === "/").render({ config: {} });
+  const hero = home.slice(0, home.indexOf("</section>"));
+  assert.match(hero, /href="#on-android">Android <span>3\.2 PREVIEW<\/span>/);
+  const android = home.match(/id="on-android">([\s\S]+?)<\/li>/)[1];
+  assert.match(android, /Android <span class="platform__tag">3\.2 PREVIEW</);
+  assert.match(android, /64-bit device running Android 10 or newer/);
+  const releases =
+    "https://github.com/jthingelstad/throwingwood-android/releases";
+  assert.ok(
+    android.includes(
+      `href="${releases}/download/v3.2.0-preview.1/Throwing-Wood-3.2.0-preview.1.apk"`,
+    ),
+  );
+  assert.ok(android.includes(`href="${releases}/tag/v3.2.0-preview.1"`));
+  assert.match(android, /Download APK \(35 MB\)/);
+  assert.ok(footer().includes('href="/#on-android"'));
+});
+
+test("/: seven platforms; Apple TV and Vision Pro say In beta until each is in the store", () => {
   const beta = platforms({}, { tv: false, vision: false });
   const ids = [...beta.matchAll(/id="on-([a-z]+)"/g)].map((m) => m[1]);
-  assert.deepEqual(ids, ["web", "iphone", "ipad", "tv", "vision", "playdate"]);
-  assert.equal(beta.split("platform__tag").length - 1, 2, "two in beta");
+  assert.deepEqual(ids, [
+    "android",
+    "web",
+    "iphone",
+    "ipad",
+    "tv",
+    "vision",
+    "playdate",
+  ]);
+  assert.equal(
+    beta.split('class="platform__tag">In beta').length - 1,
+    2,
+    "two in beta",
+  );
   assert.ok(beta.includes('href="/ios/#tv"'));
   assert.ok(beta.includes('href="/ios/#vision"'));
   // the TestFlight link stays on /ios/ alone
   assert.ok(!beta.includes("testflight"), "no TestFlight link on /");
   const live = platforms({}, { tv: true, vision: true });
-  assert.ok(!live.includes("platform__tag"), "no beta tag once released");
+  assert.ok(!live.includes("In beta"), "no beta tag once released");
   assert.equal(live.split('data-test="app-store"').length - 1, 4);
   // and /ios/ has the sections the cards point at
   const ios = PAGES.find((p) => p.path === "/ios/").render({ config: {} });

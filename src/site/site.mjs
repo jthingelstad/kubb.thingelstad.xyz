@@ -109,7 +109,18 @@ export const ref = (url, placement) =>
 export const ENGINE_REPO = "https://github.com/jthingelstad/kubb-engine";
 export const WEB_REPO = "https://github.com/jthingelstad/kubb.thingelstad.xyz";
 export const IOS_REPO = "https://github.com/jthingelstad/throwingwood-ios";
+export const ANDROID_REPO =
+  "https://github.com/jthingelstad/throwingwood-android";
 export const PLAYDATE_REPO = "https://github.com/jthingelstad/playdate-kubb";
+
+// Pin the APK and its installation instructions to the same GitHub prerelease.
+const androidBuild = "3.2.0-preview.1";
+export const ANDROID_PREVIEW = {
+  label: `${androidBuild.split(".").slice(0, 2).join(".")} PREVIEW`,
+  apk: `${ANDROID_REPO}/releases/download/v${androidBuild}/Throwing-Wood-${androidBuild}.apk`,
+  instructions: `${ANDROID_REPO}/releases/tag/v${androidBuild}`,
+  size: "35 MB",
+};
 
 // The iPhone app's public TestFlight link (Jamie, 2026-11-20). With the app in
 // the App Store it is the second way in: /ios/ has a section for testing new

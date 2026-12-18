@@ -3,6 +3,7 @@
 // reading page already makes; change them together. The rules in brief are /rules/'s
 // own cards (RULES), so the two can never disagree. Announce nothing that is not live.
 import {
+  ANDROID_PREVIEW,
   APP_STORE_URL,
   APPLE_TV_IN_STORE,
   VISION_IN_STORE,
@@ -29,7 +30,7 @@ export function llmsTxt({ gameOrigin = ORIGIN } = {}) {
   ).join("\n");
   return `# ${SITE_TITLE}
 
-> Kubb is the lawn game where you throw wooden batons at the other team's kubbs. Knock them all down, then topple the king. Kubb: Throwing Wood plays by the U.S. National Kubb Championship rules, with real physics deciding where the wood goes. You can play it in your browser, on iPhone and iPad (${APP_STORE_URL ? "free on the App Store" : "in beta"}), on Apple TV (${APPLE_TV_IN_STORE ? "free on the App Store" : "in beta"}), on Apple Vision Pro (${VISION_IN_STORE ? "free on the App Store" : "in beta"}) and on Playdate (a free test build). All of them run one engine, the Kubb Engine. ${GAME_READY ? "You can play as a guest or sign in to keep your games and make a lasting pitch. There are no ads and nothing to download on the web." : "The game is still being built. The pages are up, but a pitch does not play yet."}
+> Kubb is the lawn game where you throw wooden batons at the other team's kubbs. Knock them all down, then topple the king. Kubb: Throwing Wood plays by the U.S. National Kubb Championship rules, with real physics deciding where the wood goes. You can play it in your browser, on iPhone and iPad (${APP_STORE_URL ? "free on the App Store" : "in beta"}), on Android (preview), on Apple TV (${APPLE_TV_IN_STORE ? "free on the App Store" : "in beta"}), on Apple Vision Pro (${VISION_IN_STORE ? "free on the App Store" : "in beta"}) and on Playdate (a free test build). All of them run one engine, the Kubb Engine. ${GAME_READY ? "You can play as a guest or sign in to keep your games and make a lasting pitch. There are no ads and nothing to download on the web." : "The game is still being built. The pages are up, but a pitch does not play yet."}
 
 ${
   GAME_READY
@@ -56,6 +57,7 @@ ${rules}
 - [The nine scenes](${ORIGIN}/scenes/): Park, Beach, Camping, Tournament, Court, Snow, Black & White, Techno and Mars, and how each ground changes the wood.
 - [Questions](${ORIGIN}/faq/): is it free, which rules, phones and browsers together, the bots' levels, who makes it.
 - [iPhone and iPad](${ORIGIN}/ios/): the app, ${store}. A phone and a browser can share one match. New versions can be tested early on TestFlight.
+- [Android ${ANDROID_PREVIEW.label}](${ORIGIN}/#on-android): free APK for 64-bit devices running Android 10 or newer, with [installation instructions](${ANDROID_PREVIEW.instructions}).
 - [Playdate](${ORIGIN}/playdate/): the Playdate game, where it began, thrown with the crank. A free test build, not in a store.
 - [The Kubb Engine](${ORIGIN}/engine/): the one engine every game runs, and how it was checked against 150 scored tournament games, video of real play and a second physics program.
 - [What's new](${ORIGIN}/changelog/): every release of the web game, the apps and the engine.

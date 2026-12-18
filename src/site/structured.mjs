@@ -53,6 +53,7 @@ export function homeData(gameBase = "") {
         gamePlatform: [
           "Web browser",
           ...(app ? ["iPhone", "iPad"] : []),
+          "Android",
           "Playdate",
         ],
         playMode: ["SinglePlayer", "MultiPlayer"],

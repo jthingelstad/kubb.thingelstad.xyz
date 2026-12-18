@@ -2,13 +2,13 @@
 path: /press/
 tab: Press kit
 title: Press kit
-description: Facts, descriptions and pictures of Kubb: Throwing Wood, the kubb game for the browser, iPhone, iPad, Apple Vision Pro and Playdate, for anyone writing about it.
+description: Facts, descriptions and pictures of Kubb: Throwing Wood, the kubb game for the browser, iPhone, iPad, Android (preview), Apple TV, Apple Vision Pro and Playdate, for anyone writing about it.
 lede: Facts, words and pictures for anyone writing about the game. Use them freely.
 ---
 
 ## In one line
 
-Kubb: Throwing Wood is the lawn game kubb with real physics, free in your browser, on iPhone, iPad and Apple Vision Pro, and on Playdate.
+Kubb: Throwing Wood is the lawn game kubb with real physics, free in your browser, on iPhone, iPad, Apple TV, Apple Vision Pro and Playdate, and now in [preview on Android](/#on-android).
 
 ## In a paragraph
 
@@ -20,7 +20,7 @@ Kubb is the lawn game from Sweden where two teams throw wooden batons at each ot
 | ---------- | -------------------------------------------------------------------------------- |
 | Name       | Kubb: Throwing Wood                                                              |
 | Made by    | Jamie Thingelstad                                                                |
-| Plays on   | the web, iPhone and iPad, Apple TV, Apple Vision Pro and Playdate                |
+| Plays on   | web, iPhone, iPad, Android (preview), Apple TV, Apple Vision Pro and Playdate    |
 | Price      | Free; an account is optional; no ads                                             |
 | Rules      | U.S. National Kubb Championship, 2-4-6 opening                                   |
 | Players    | One player against a bot, or up to six a side online                             |

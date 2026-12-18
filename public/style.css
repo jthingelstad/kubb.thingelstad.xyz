@@ -1215,6 +1215,27 @@ main > section.intro + section {
 }
 .hero__text {
   min-width: 0;
+  container-type: inline-size;
+}
+.hero__android {
+  flex-direction: column;
+  width: 144px;
+}
+.hero__android span {
+  font-size: var(--jt-size-label);
+  letter-spacing: var(--jt-tracking-label);
+}
+@container (max-width: 510px) {
+  .hero--park .actions__row {
+    width: 100%;
+    justify-content: center;
+  }
+  .hero--park .button--start {
+    flex-basis: 100%;
+  }
+  .hero__android {
+    width: min(144px, 100% - 144px - 1.25rem);
+  }
 }
 .hero__new {
   margin: 0 0 1.2rem;
@@ -1505,7 +1526,8 @@ h2.throw__title {
 }
 .rewards__badge {
   width: 112px;
-  height: 112px;
+  min-width: 0;
+  height: auto;
   margin-left: -1.75rem;
 }
 .rewards__one h3 {
@@ -1569,6 +1591,29 @@ h2.scenes__title {
 .platform .platform__go {
   margin-top: auto;
   padding-top: 0.8rem;
+}
+.platform--preview {
+  grid-column: 1 / -1;
+  scroll-margin-top: 1.5rem;
+  padding-bottom: 2rem;
+  border-bottom: 2px solid var(--ink);
+}
+@media (min-width: 760px) {
+  .platform--preview {
+    display: grid;
+    grid-template-columns: auto 1fr auto;
+    column-gap: 1.5rem;
+  }
+  .platform--preview .platform__icon {
+    grid-row: 1 / 3;
+  }
+  .platform--preview .platform__go {
+    grid-column: 3;
+    grid-row: 1 / 3;
+    align-self: center;
+    margin: 0;
+    padding: 0;
+  }
 }
 .platform__tag {
   font-size: var(--jt-size-label);
@@ -1700,7 +1745,15 @@ h2.ways__title {
     gap: 4rem;
   }
 }
+@media (min-width: 860px) and (max-width: 1200px) {
+  .hero__sticker {
+    right: -0.5rem;
+  }
+}
 @media (max-width: 859px) {
+  .hero--park .hero__split {
+    row-gap: 4rem;
+  }
   .hero__phone {
     width: min(70%, 260px);
   }

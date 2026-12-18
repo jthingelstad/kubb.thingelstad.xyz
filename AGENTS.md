@@ -173,7 +173,7 @@ sentences in player words, no people's names, internal names, Gym numbers or pro
 players and bring back the ones who played before (the marketing design, 2026-12-15: PLAY
 NOW and the store badge over the Park; the facts; game night in three taps; the throw and
 the bots; chips, emotes and badges, their numbers read from `src/chips/chips.json` and the
-emote catalog; the nine scenes; `#platforms`, the six screens, Apple TV and Vision Pro "In
+emote catalog; the nine scenes; `#platforms`, the seven screens including the Android preview, Apple TV and Vision Pro "In
 beta" until `APPLE_TV_IN_STORE` and `VISION_IN_STORE` say otherwise; `#new`, what changed;
 `#play`: Play a bot, Start a pitch, Practice, Watch the bots, Settings, open games,
 Pitchside; the newsletter, which is on every page about the game). PLAY NOW is its one
