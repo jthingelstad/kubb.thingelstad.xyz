@@ -138,7 +138,7 @@ credentials; any answer, `429 too-many` included, is final.
 
 `g`: `mode` (`solo` or `watch`), `start` (the first snapshot), `actions` (at most 4000),
 optional `hashes` (one an action), `file`, `client`, `engine`, and `final`, the match's
-last snapshot once it is over (web 3.2.8 on; a signed-in match that has it is paid at once
+last snapshot once it is over (web 3.2.9 on; a signed-in match that has it is paid at once
 and checked after, "Badges"). At most 256 KB; the web drops `final` first when a match
 is over it. Answer
 `{ "ok": true }` (and `tag`, the match's, when a signed-in match was kept for badges: "Tags"). Kept under `games/browser/<yyyy-mm-dd>/`. At most `GamesPerDay`
