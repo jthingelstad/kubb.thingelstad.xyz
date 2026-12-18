@@ -46,7 +46,7 @@ export const GIFT_LIMITS = Object.freeze({
   chipsMax: 100_000, // one gift's chips
   titleMax: 60, // characters
   messageMax: 280,
-  windowDaysMax: 31, // a config gift's window, `from` to `until`
+  windowDaysMax: 62, // a config gift's window, `from` to `until`
   newsMax: 20, // news items one answer carries
   seenMax: 50, // ids one `seen` takes
 });

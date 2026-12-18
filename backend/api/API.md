@@ -1000,7 +1000,7 @@ switch says.
 
 - **A gift for everyone** is an entry in `gifts` in `src/chips/chips.json`, merged and
   deployed like any change (`tests/api/gifts.test.mjs` holds the list: ids once, the
-  fields below, known emotes, a window of at most 31 days). The file ships with
+  fields below, known emotes, a window of at most 62 days). The file ships with
   `"gifts": []`. An entry:
 
   ```json
@@ -1010,16 +1010,17 @@ switch says.
     "title": "Merry Christmas",
     "message": "A thousand chips from us. Pick yourself an emote.",
     "from": "2026-12-25T06:00:00Z",
-    "until": "2027-01-08T06:00:00Z",
-    "who": "existing"
+    "until": "2027-02-01T06:00:00Z",
+    "who": "all"
   }
   ```
 
   `id` a slug (`a-z`, `0-9`, `-`, at most 24; it is the log's `gift`, so never a
   person's name); `chips` a whole number from 0 to 100,000; `emote` optional, one catalog
   id; `title` at most 60 characters and `message` at most 280, the player's words; `from`
-  and `until` ISO times with their zone (the example opens at midnight on Christmas Day
-  in US Central). The window is when an account can receive it, not when it was meant
+  and `until` ISO times with their zone (the example is Christmas 2026, Jamie's
+  choice: midnight Central on December 25 to midnight Central on February 1, every
+  account, new ones too; the words are placeholders). The window is when an account can receive it, not when it was meant
   for: an account that does not open the game (or play) before `until` never does, so a
   window of one day reaches only that day's players;
   `who` `"existing"` (accounts made before `from`, by the email row's `created`) or
@@ -1087,7 +1088,7 @@ KUBB_DEV_GIFTS=/tmp/tw-gifts.json npm run dev
 
 Sign in on the stand-in (the code is in its log) and `GET /api/account/news` answers
 the gift. Use `"who": "all"` (an account made on the stand-in is made after any `from`)
-and a window around today, at most 31 days. A gift is received once an account: to see
+and a window around today, at most 62 days. A gift is received once an account: to see
 the screen again, change the `id` in the file (no restart) or sign in with another
 address; the stand-in's accounts are in memory and go when it stops.
 
