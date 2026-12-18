@@ -51,7 +51,15 @@ const SNAP = JSON.stringify({ save: { game: { winner: "A", turn: 9 } } });
 // makes B the winner of a match played from its start (a device that said A won).
 function fakeEngine() {
   const jobs = [];
-  const rule = { low: false, facts: null, flip: false, finalWhy: null };
+  // `rule.countFail` fails the next count job; `rule.countHold` (a promise) holds it
+  const rule = {
+    low: false,
+    facts: null,
+    flip: false,
+    finalWhy: null,
+    countFail: false,
+    countHold: null,
+  };
   const runBadges = async (job) => {
     jobs.push(job);
     if (job.facts) {
@@ -99,6 +107,15 @@ function fakeEngine() {
                 seat("B", 2, { bot: true, level: "pro" }),
               ],
       };
+    }
+    if (rule.countFail) {
+      rule.countFail = false;
+      throw new Error("count failed");
+    }
+    if (rule.countHold) {
+      const hold = rule.countHold;
+      rule.countHold = null;
+      await hold;
     }
     const lvl = (n) =>
       rule.low
@@ -1533,6 +1550,46 @@ for (const kind of ["memory", "dynamo"]) {
       deviceCheck: "had",
     });
     assert.equal(await balance(), had);
+  });
+
+  test(`${kind}: a check whose recount failed counts again when it is asked again`, async () => {
+    const { s, a, send } = await fastSetup();
+    assert.equal((await send()).status, 200);
+    s.engine.rule.countFail = true;
+    await assert.rejects(s.api.deviceCheck(s.asked[0]), /count failed/);
+    const [row] = await rows(s.store, a.id, "match#device#");
+    assert.equal(row.unchecked, undefined, "swapped before the count failed");
+    // Lambda's next try: checked already, and counted this time
+    assert.deepEqual(await s.api.deviceCheck(s.asked[0]), {
+      deviceCheck: "had",
+    });
+    const played = await s.store.get(`acct#${a.id}`, "badge#played");
+    assert.equal(played.count, 1);
+  });
+
+  test(`${kind}: a recount begun before a check cannot write over the one after it`, async () => {
+    const { s, a, send } = await fastSetup();
+    assert.equal((await send()).status, 200);
+    // another match, played again in the request, its count held while the first is
+    // checked: that count began without the first match
+    let release;
+    s.engine.rule.countHold = new Promise((r) => (release = r));
+    s.advance(1000);
+    const jobs = s.engine.jobs.length;
+    const second = send({ final: null, start: '{"n":2}' });
+    while (!s.engine.jobs.slice(jobs).some((j) => j.count))
+      await new Promise((r) => setTimeout(r, 1));
+    assert.deepEqual(await s.api.deviceCheck(s.asked[0]), {
+      deviceCheck: "ok",
+    });
+    assert.equal((await s.store.get(`acct#${a.id}`, "badge#played")).count, 2);
+    release();
+    assert.equal((await second).status, 200);
+    assert.equal(
+      (await s.store.get(`acct#${a.id}`, "badge#played")).count,
+      2,
+      "the older count wrote nothing over the newer",
+    );
   });
 
   test(`${kind}: a device match the check refuses gives back its row, its pay and its season`, async () => {

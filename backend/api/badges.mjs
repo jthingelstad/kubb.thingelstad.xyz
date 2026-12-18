@@ -822,7 +822,8 @@ export function createBadges({
   //   it differs on any of them: taken back, then kept and paid from the checked record
   //     ("differs"; an honest device never sees this)
   //   no row (the fast keep never landed): kept and paid as deviceGame keeps ("kept")
-  //   the row checked already (a check sent twice): nothing ("had")
+  //   the row checked already (a check sent twice, a retry after a failed recount): the
+  //     account counted again ("had")
   // A check that cannot run (the reel function busy, an engine it does not carry, its own
   // error) throws, a ShareBusy or a CheckUnavailable, and takes nothing back.
   async function deviceCheck({ acct, g, beta = false, t = now() }) {
@@ -864,13 +865,20 @@ export function createBadges({
       await recount([acct]);
       return { check: "kept" };
     }
-    if (row.unchecked !== true) return { check: "had" };
+    // checked already (a check sent twice, or Lambda's next try after a recount that
+    // failed): counted again, so a recount that failed once is never left undone
+    if (row.unchecked !== true) {
+      await recount([acct]);
+      return { check: "had" };
+    }
     if (samePay(row.rec, rec)) {
       // the checked record in place of the unchecked one, only over the version read
       const { key: _key, ...checked } = rec;
       const { unchecked: _u, ...rest } = row;
+      // a new generation, so a recount begun before this match counted cannot write over
+      // one that counts it (as keep and chips.reverse do)
       const swapped = await store.atomic([
-        openGate(acct),
+        { ...openGate(acct), add: { generation: 1 } },
         {
           put: { ...rest, rec: checked },
           equals: { at: row.at, unchecked: true },
