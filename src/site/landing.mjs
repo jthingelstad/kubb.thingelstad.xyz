@@ -720,15 +720,15 @@ ${signup()}`;
 // is read from the file's own name (`make release` in playdate-kubb names it
 // from the game's pdxinfo), so the page never names another.
 export const PLAYDATE_MEDIA = "https://playdate.thingelstad.xyz/throwing-wood";
-export const PLAYDATE_REEL = `${PLAYDATE_MEDIA}/reel/throwing-wood-0.9.5`;
+export const PLAYDATE_REEL = `${PLAYDATE_MEDIA}/reel/throwing-wood-3.2.0`;
 export const PLAYDATE_BUILD = {
-  url: "https://files.thingelstad.com/playdate/throwing-wood/ThrowingWood-1.7.1.pdx.zip",
-  size: "837 KB", // its Content-Length, 856,943 bytes
+  url: "https://playdate.thingelstad.xyz/throwing-wood/downloads/ThrowingWood-3.2.0.pdx.zip",
+  size: "999 KB", // 1,023,101 bytes
   notes: [
-    "The timed throw, the same one as on the web and the iPhone: wind the crank back for distance, press to start the swing, and press again on the mark.",
-    "Against the Playdate, you watch its throws from the side, like a match on TV, and whose turn it is shows in the flag.",
-    "The bot's batons rarely spin flat like a helicopter.",
-    "One pitch, grass, with wind if you want it.",
+    "The new Throwing Wood logo puts the crowned king and two kubbs on the title screen and launcher.",
+    "Easy slows the forward swing. Look for POWER ON when you wind the crank the right distance and ON TIME when you release on the mark.",
+    "In pass and play, the handoff shows who throws next and how many throws they have. You can also see how many are left when you resume a match.",
+    "When kubbs land close together, the Playdate keeps responding while it looks for room to stand them up.",
   ],
 };
 export const playdateBuildFile = (url = PLAYDATE_BUILD.url) =>
@@ -736,28 +736,25 @@ export const playdateBuildFile = (url = PLAYDATE_BUILD.url) =>
 export const playdateBuildVersion = (url = PLAYDATE_BUILD.url) =>
   playdateBuildFile(url).match(/^ThrowingWood-(\d+\.\d+\.\d+)\.pdx\.zip$/)[1];
 
-// Simulator captures from the Playdate site (800 x 480). They are from before
-// the timed throw, so the page says the meter looks different now.
+// Simulator captures from the Playdate site (800 x 480).
 const PLAYDATE_SCREENS = [
   [
-    "flight",
-    "A baton in the air over the pitch, flying toward the far baseline and its kubbs.",
+    "wind-up",
+    "Aiming at the middle kubb with the prompt PRESS ON THE MARK beside the timing bar.",
   ],
+  ["flight", "A baton turns in the air on its way to the far baseline."],
+  ["hit", "A burst reading TOK! marks the instant a baton hits a kubb."],
   [
-    "hit",
-    "A baton strikes a kubb, which starts to tip. Its shadow is on the ground.",
-  ],
-  [
-    "three-kubbs",
-    "A low baton heads into three kubbs standing close together.",
+    "result",
+    "One kubb down. The throw reads POWER ON, ON TIME, STEADY and STRAIGHT.",
   ],
   [
     "hand-off",
-    "A black card between turns: pass the Playdate to Team A, with a small map of the pitch.",
+    "Team B takes the Playdate to throw two kubbs followed by four batons.",
   ],
   [
     "winner",
-    "A black card at the end: Team A wins, with the turns, the hit rate and a broken king.",
+    "Team B wins by toppling the king in eight turns with a 71% baton hit rate.",
   ],
 ];
 
@@ -775,18 +772,18 @@ function playdate({ tinylytics, config = {} }) {
       <p class="actions"><a class="button button--start" href="#get">Get the test build</a></p>
     </div>
     <figure class="hero__shot reel">
-      <video class="shot shot--pixel reel__video" data-reel src="${PLAYDATE_REEL}.mp4" poster="${PLAYDATE_REEL}-poster.png" width="800" height="480" controls playsinline preload="metadata" aria-label="Kubb: Throwing Wood on Playdate, 26 seconds with no sound" aria-describedby="reel-about">
-        <a href="${PLAYDATE_REEL}.mp4" rel="noopener">Watch the game in play (MP4, 26 seconds)</a>
+      <video class="shot shot--pixel reel__video" data-reel src="${PLAYDATE_REEL}.mp4" poster="${PLAYDATE_REEL}-poster.png" width="800" height="480" controls playsinline preload="metadata" aria-label="Kubb: Throwing Wood on Playdate, 21 seconds with no sound" aria-describedby="reel-about">
+        <a href="${PLAYDATE_REEL}.mp4" rel="noopener">Watch the game in play (MP4, 21 seconds)</a>
       </video>
-      <p id="reel-about" hidden>The title screen, the first HOW TO PLAY card, the Playdate passed to the next team, a first baton, two field kubbs down with one baton, a kubb thrown in with a little spin, a shot at the king and the winner card.</p>
-      <figcaption>The game in the Playdate Simulator. 26 seconds, no sound.</figcaption>
+      <p id="reel-about" hidden>Team A takes the Playdate, throws two batons and passes it to Team B.</p>
+      <figcaption>The game in the Playdate Simulator. 21 seconds, no sound.</figcaption>
     </figure>
   </div>
 </section>
 <section class="frame prose" aria-labelledby="what">
   <h2 class="display" id="what">What it is</h2>
   <p>Kubb is a lawn game from Sweden. You throw batons at the other side’s kubbs. Knock them all down, then topple the king to win.</p>
-  <p>Here it plays on the Playdate’s tiny black and white screen. The pitch is 5 meters by 8, seen from behind the thrower. Every baton and kubb is its real size, and real physics decides what falls. A baton can tumble, skid, or knock one kubb into the next. Throw it sideways like a helicopter and it does not count.</p>
+  <p>On Playdate you play offline, against the computer or by passing one handheld between teams. The game fits on the Playdate’s tiny black and white screen. The pitch is 5 meters by 8, seen from behind the thrower. Every baton and kubb is its real size, and real physics decides what falls. A baton can tumble, skid, or knock one kubb into the next. Throw it sideways like a helicopter and it does not count.</p>
   <p>You play by the U.S. National Kubb Championship rules, with a 2-4-6 start. Every finished match is written down in Planet Kubb Notation, and you can read it back as a score sheet.</p>
 </section>
 <section class="frame prose" aria-labelledby="crank">
@@ -795,7 +792,7 @@ function playdate({ tinylytics, config = {} }) {
   <ol class="steps">
     <li><strong>Wind it back.</strong> Turn the crank back. The further back, the further the throw, and the arm stays where you leave it.</li>
     <li><strong>Start the swing.</strong> Press the d-pad, A or B, and the arm swings forward by itself.</li>
-    <li><strong>Let it fly.</strong> Press again as it crosses the solid mark. TOK! Too early or too late and nothing is thrown, and the game says which.</li>
+    <li><strong>Let it fly.</strong> Press again as it crosses the solid mark. An early release flies low and a late one flies high. If you miss the timing window, try again.</li>
   </ol>
   <p>Just want to throw? The aim circle starts on a kubb and the arc is picked for you. All you do is wind and time the swing. HOW TO PLAY teaches the rules on six short cards, and HOW TO THROW walks you through a throw with the real crank.</p>
   <table class="controls">
@@ -813,9 +810,9 @@ function playdate({ tinylytics, config = {} }) {
 <section class="frame" aria-labelledby="modes">
   <h2 class="display" id="modes">What you can play</h2>
   <ul class="features">
-    <li><h3>Play the Playdate</h3><p>A whole match against a bot. It throws like you do, and you watch its throws from the side.</p></li>
+    <li><h3>Play the Playdate</h3><p>Choose Beginner, Club or Pro. Watch the computer’s throws from the side.</p></li>
     <li><h3>Pass and play</h3><p>Pass the Playdate around. One to six can play on each side.</p></li>
-    <li><h3>Saved players</h3><p>Each player keeps their own throw (Easy, Standard or Hard), their games and their drill records.</p></li>
+    <li><h3>Saved players</h3><p>Each player keeps their own throw level, games and drill records. Easy slows the swing. Hard narrows the mark.</p></li>
     <li><h3>Seven drills</h3><p>8 Meters, The House, King Shots, Blast, The Wall, Around the Pitch and Doubles. Or just throw on an open pitch.</p></li>
     <li><h3>Wind</h3><p>Play on grass, and add wind if you dare.</p></li>
     <li><h3>Real wood sounds</h3><p>The knock of wood on wood, recorded from a real set.</p></li>
@@ -825,11 +822,11 @@ function playdate({ tinylytics, config = {} }) {
 </section>
 <section class="frame" aria-labelledby="screens">
   <h2 class="display" id="screens">Screens</h2>
-  <p class="section__lede">From an earlier build, at twice the Playdate’s size. The throwing meter looks different now.</p>
+  <p class="section__lede">Captured in the Playdate Simulator from build ${esc(version)} at twice the Playdate’s size.</p>
   <ul class="pd-screens">
     ${PLAYDATE_SCREENS.map(
       ([name, alt]) =>
-        `<li><img class="shot shot--pixel" src="${PLAYDATE_MEDIA}/screens/${name}.png" width="800" height="480" alt="${esc(alt)}" loading="lazy" decoding="async"></li>`,
+        `<li><img class="shot shot--pixel" src="${PLAYDATE_MEDIA}/screens/${version}/${name}.png" width="800" height="480" alt="${esc(alt)}" loading="lazy" decoding="async"></li>`,
     ).join("\n    ")}
   </ul>
 </section>
@@ -837,6 +834,7 @@ function playdate({ tinylytics, config = {} }) {
   <div class="frame prose">
     <h2 class="display" id="get">Put it on your Playdate</h2>
     <p class="section__lede">This is test build ${esc(version)}. It is free. It may still change, and a thing or two may break.</p>
+    <p><strong>Finish your match before updating.</strong> You can’t resume a match started in 1.7.1. Your players, histories, finished games and drill records carry over.</p>
     <p class="actions"><a class="button button--start" href="${esc(PLAYDATE_BUILD.url)}" rel="noopener" data-test="playdate-download">Download the game</a></p>
     <p class="actions__note">${esc(playdateBuildFile())}, ${esc(PLAYDATE_BUILD.size)}. A zipped Playdate game.</p>
     <ol class="steps pd-install">

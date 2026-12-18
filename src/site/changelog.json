@@ -1,6 +1,28 @@
 [
   {
     "part": "web",
+    "version": "3.2.6",
+    "date": "2026-12-18",
+    "engine": "3.2.0",
+    "notes": [
+      "See the new logo and watch the first two throws of a pass and play match on the Playdate page. You can download the 3.2.0 test build there."
+    ]
+  },
+  {
+    "part": "playdate",
+    "version": "3.2.0",
+    "date": "2026-12-18",
+    "build": 31,
+    "engine": "3.2.0",
+    "notes": [
+      "Finish your 1.7.1 match before updating because it can’t resume on 3.2.0.",
+      "Easy slows the swing, and the game tells you how you did on power and timing.",
+      "Pass and play shows who throws next and how many throws they have.",
+      "When kubbs land close together, the Playdate keeps responding while it looks for room to stand them up."
+    ]
+  },
+  {
+    "part": "web",
     "version": "3.2.5",
     "date": "2026-12-17",
     "engine": "3.2.0",
