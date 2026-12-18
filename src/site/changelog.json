@@ -1,6 +1,15 @@
 [
   {
     "part": "web",
+    "version": "3.2.16",
+    "date": "2026-12-18",
+    "engine": "3.2.0",
+    "notes": [
+      "An error report from a match can now carry the tags of its pitch and game, never yours, so a broken match can be found and played again. The privacy page says what a tag leads to."
+    ]
+  },
+  {
+    "part": "web",
     "version": "3.2.15",
     "date": "2026-12-18",
     "engine": "3.2.0",

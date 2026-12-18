@@ -2064,8 +2064,20 @@ test("/privacy/: the game's error reports", () => {
   // Jamie, 2026-12-18: "keep them for good, like player reports"), and /support/ says so
   assert.match(
     privacy,
-    /each report is also kept privately for good, like feedback, so I can see which errors come up most and fix them\. Nothing in a report says who sent it\./,
+    /each report is also kept privately for good, like feedback, so I can see which errors come up most and fix them\./,
   );
+  // a match's tags (Jamie, 2026-12-18: "Approve match tags"; API.md "An error report"):
+  // the page says a report may carry them and where they lead, and no longer promises
+  // that nothing says who sent it
+  assert.match(
+    privacy,
+    /A report from a match can also carry the match’s tags, the pitch’s and the game’s, never yours: a tag leads to the match and the players in it/,
+  );
+  assert.match(
+    privacy,
+    /On an iPhone or iPad a report from a match can carry the match’s tags too\./,
+  );
+  assert.doesNotMatch(privacy, /Nothing in a report says who sent it/);
   assert.match(privacy, /are kept privately for good in the same way/);
   assert.match(privacy, /keeps the error reports below for good/);
   assert.doesNotMatch(privacy, /for a year, so I can see which errors/);
@@ -2075,6 +2087,6 @@ test("/privacy/: the game's error reports", () => {
   });
   assert.match(
     support,
-    /it sends Jamie a report so he can fix it; it never says who you are, and he keeps it for good, like feedback/,
+    /it sends Jamie a report so he can fix it; it never carries your name or email, only the tags of the match you were in, and he keeps it for good, like feedback/,
   );
 });
