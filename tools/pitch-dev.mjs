@@ -255,6 +255,7 @@ export async function startPitchServer({
     store,
     recordPush: records.recordPush,
     keepReport: records.keepReport,
+    keepError: records.keepError,
     recordGame: records.recordGame,
     readGame: records.readGame,
     renderSheet,

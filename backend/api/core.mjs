@@ -33,6 +33,8 @@
 //   recordPush({ key, raw }) -> "kept" | "had"   the signed push as it came, gzipped, to
 //                           the games bucket under `key`, only when nothing is there
 //   keepReport({ t, report }), recordGame({ t, game })   as the rooms function kept them
+//   keepError({ t, error }) -> key   an error report, its logged fields as ASCII JSON,
+//                           kept a year under errors/ (records.mjs); null: logged only
 //   backupReplay({ code, made, n, v, hash, data }) -> "kept" | "had"   a kept replay's
 //                           backup in the games bucket, a year (records.mjs)
 //   checkShare(g, { vouched }) -> { ok, why?, document, replay }  the reel function's check
@@ -138,6 +140,7 @@ export function createApi({
   routes = "all",
   recordPush = null,
   keepReport = null,
+  keepError = null,
   recordGame = null,
   backupReplay = null,
   checkShare = null,
@@ -249,7 +252,9 @@ export function createApi({
   // An error report from the web game or an Apple app (kind "error"): checked, counted
   // on the day's caps (reports#<day> | errors), and written to the log as one
   // `client-error` line (API.md "Logs"), its `front` the client that sent it (web, ios,
-  // tvos, visionos; unknown when it named none). Nothing is stored. Over a cap: 429
+  // tvos, visionos, android; unknown when it named none), then kept privately a year with
+  // exactly those fields (keepError; API.md "An error report"). A store that fails is
+  // logged and the report still answers ok: its log line is written. Over a cap: 429
   // too-many, which the clients ignore.
   async function errorReport(req, msg) {
     const e = checkErrorReport(msg, req.body.length, limits);
@@ -275,7 +280,15 @@ export function createApi({
         "Enough of these have come in today. Try again tomorrow.",
       );
     const { kind, client, ...rest } = e;
-    log({ event: "client-error", ...rest, front: client ?? "unknown" });
+    const fields = { ...rest, front: client ?? "unknown" };
+    log({ event: "client-error", ...fields });
+    if (keepError) {
+      try {
+        await keepError({ t, error: asciiJson(fields) });
+      } catch (error) {
+        failed("error keep", error);
+      }
+    }
     return json(200, { ok: true });
   }
 

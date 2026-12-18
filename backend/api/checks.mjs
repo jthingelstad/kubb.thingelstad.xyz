@@ -68,7 +68,8 @@ export const LIMITS = Object.freeze({
   verifyWaitMs: 50_000,
   paint: PAINT_LIMITS, // a report's optional `paint` (src/net/paint.js, the one source)
   // The web game's error reports (kind "error"; src/net/errors.js, the one source of
-  // their shape): a whole one, its message and its stack. Logged, never stored. The
+  // their shape): a whole one, its message and its stack. Logged, and kept a year
+  // under errors/ in the games bucket (records.mjs). The
   // day's caps are here, not the stack's parameters, so they hold from the code's deploy,
   // counted on reports#<day> | errors (a key the role's grant already covers).
   errorBytes: ERROR_LIMITS.bytes,
@@ -240,10 +241,10 @@ export function checkReport(msg, bytes, limits = LIMITS) {
 // message, stack?, version?, commit?, build?, engine?, client?, mode?, os?, browser?,
 // installed? } } and no other field (src/net/errors.js says what each is). `client`,
 // when sent, is one of ERROR_CLIENTS; an app's (ios, tvos, visionos) carries no
-// `browser`, `installed` or `commit`. Returns what is logged: the same fields,
-// the message and stack scrubbed again (no query, fragment or pitch code), and `sig`, a
-// short hash of the source, the message and the stack's first frame, so one error's
-// reports group together.
+// `browser`, `installed` or `commit`. Returns what is logged and kept: the same fields,
+// the message and stack scrubbed again (no query, fragment or pitch code), `sig`, a
+// short hash of the source, the message and the stack's first frame, and `fp`, the
+// fingerprint that groups one fault's reports across builds (errorFingerprint).
 export function checkErrorReport(msg, bytes, limits = LIMITS) {
   if (bytes > limits.errorBytes)
     fail(
@@ -297,7 +298,51 @@ export function checkErrorReport(msg, bytes, limits = LIMITS) {
     .update(`${out.source}|${out.message}|${firstFrame(out.stack)}`)
     .digest("hex")
     .slice(0, 12);
+  out.fp = errorFingerprint(out);
   return out;
+}
+
+// An error's text with what changes from one report of it to the next taken out:
+// numbers (and 0x runs) become "#", so "index 12 out of range" and "index 40 out of
+// range" are one error.
+export const errorShape = (text) =>
+  String(text ?? "")
+    .replace(/0x[0-9a-f]+/gi, "#")
+    .replace(/\d+/g, "#");
+
+// A frame of a stack with what changes from build to build taken out: the address's
+// origin (play. or the website), the bundle's content hash (esbuild's `[name]-[hash]`)
+// and every number (line and column), so one error keeps its fingerprint across
+// releases and hosts.
+export const frameShape = (frame) =>
+  errorShape(
+    String(frame ?? "")
+      .trim()
+      .replace(/\b(?:https?|blob|wss?):\/\/[^/\s'"()<>]+/gi, "")
+      .replace(/-[A-Z0-9]{8}\.(js|mjs|wasm)\b/g, ".$1"),
+  );
+
+// The first `n` lines of a stack that name a place (file:line:col), as firstFrame
+// finds the first.
+export function topFrames(stack, n = 3) {
+  const out = [];
+  for (const line of String(stack ?? "").split("\n")) {
+    if (out.length >= n) break;
+    if (/:\d+(:\d+)?\)?\s*$/.test(line)) out.push(line.trim());
+  }
+  return out;
+}
+
+// A stored error's fingerprint (API.md "An error report"): the client that sent it, its
+// message with the numbers taken out and its top three frames, shaped as above, hashed
+// to 16 hex characters. The same fault from any build, host or device of one client
+// shares it; `sig` (source, message, first frame as sent) stays as it was for the log.
+export function errorFingerprint(e) {
+  const frames = topFrames(e?.stack).map(frameShape).join("\n");
+  return createHash("sha256")
+    .update(`${e?.client ?? "unknown"}|${errorShape(e?.message)}|${frames}`)
+    .digest("hex")
+    .slice(0, 16);
 }
 
 // A recorded one-device match: { g: { mode, start, actions, hashes?, file?, final?, client?, engine?, ... } }.

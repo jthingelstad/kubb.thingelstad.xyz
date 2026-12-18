@@ -77,6 +77,7 @@ import {
   s3Games,
   s3Pushes,
   s3Replays,
+  s3Errors,
   s3Reports,
 } from "./records.mjs";
 import { errorLine, logLine } from "../log.mjs";
@@ -468,6 +469,7 @@ export function apiFromEnv(env = process.env) {
     }),
     recordPush: push && s3 ? s3Pushes({ client: s3, bucket }) : null,
     keepReport: site && s3 ? s3Reports({ client: s3, bucket }) : null,
+    keepError: site && s3 ? s3Errors({ client: s3, bucket }) : null,
     recordGame: site && s3 ? s3Games({ client: s3, bucket }) : null,
     // a game's score sheet (API.md "A game's score sheet"); the push function's device
     // checks read the recording back (API.md "Paid at once, checked after")

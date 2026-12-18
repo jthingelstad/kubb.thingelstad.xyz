@@ -14,6 +14,12 @@
 //                                                 (its key is on the account's log row
 //                                                 for a signed-in player's match: read
 //                                                 back for its score sheet)
+//   errors/<yyyy-mm-dd>/<ms>-<random>.json.gz     an error report from a client: { t, error },
+//                                                 the scrubbed fields its `client-error`
+//                                                 log line carries and nothing more (no
+//                                                 name, member id, address, pitch code or
+//                                                 user agent), a year (the bucket's
+//                                                 lifecycle rule; API.md "An error report")
 //   replays/<code>/<made>/<n>.json.gz             a backup of every kept replay, a year
 //                                                 (the bucket's lifecycle rule): a pitch's
 //                                                 match from its `keep` push, a shared
@@ -42,12 +48,16 @@ const stamp = (t) => String(t).padStart(13, "0");
 
 export const reportKey = ({ t, tail = randomTail() }) =>
   `reports/${dayOf(t)}/${stamp(t)}-${tail}.json.gz`;
+export const errorKey = ({ t, tail = randomTail() }) =>
+  `errors/${dayOf(t)}/${stamp(t)}-${tail}.json.gz`;
 export const gameKey = ({ t, tail = randomTail() }) =>
   `games/browser/${dayOf(t)}/${stamp(t)}-${tail}.json.gz`;
 
 // `report` and `game` arrive as ASCII JSON text and go in as they are.
 export const reportText = ({ t, report }) =>
   `{"t":${Number(t)},"report":${report}}`;
+export const errorText = ({ t, error }) =>
+  `{"t":${Number(t)},"error":${error}}`;
 export const gameText = ({ t, game }) => `{"t":${Number(t)},"game":${game}}`;
 // A kept replay's backup: one object a match, so a pitch's rematches each keep theirs.
 export const replayKey = ({ code, made, n }) =>
@@ -88,6 +98,14 @@ export function s3Reports({ client, bucket }) {
   return async (entry) => {
     const key = reportKey(entry);
     await put(client, bucket, key, reportText(entry));
+    return key;
+  };
+}
+
+export function s3Errors({ client, bucket }) {
+  return async (entry) => {
+    const key = errorKey(entry);
+    await put(client, bucket, key, errorText(entry));
     return key;
   };
 }
@@ -156,6 +174,11 @@ export function memoryRecords() {
     async keepReport(entry) {
       const key = reportKey(entry);
       kept.set(key, reportText(entry));
+      return key;
+    },
+    async keepError(entry) {
+      const key = errorKey(entry);
+      kept.set(key, errorText(entry));
       return key;
     },
     async recordGame(entry) {
