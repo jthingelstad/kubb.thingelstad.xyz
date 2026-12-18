@@ -503,8 +503,12 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     return i < 0 ? undefined : rest[i + 1];
   };
   const dir = flag("dir") ?? "build/errors";
+  // A switch (--no-map, --no-tags) takes no value; every other option takes the next word.
+  const SWITCHES = new Set(["--no-map", "--no-tags"]);
   const files = rest.filter(
-    (x, i) => !x.startsWith("--") && !rest[i - 1]?.startsWith("--"),
+    (x, i) =>
+      !x.startsWith("--") &&
+      !(rest[i - 1]?.startsWith("--") && !SWITCHES.has(rest[i - 1])),
   );
   const top = flag("top") ? Number(flag("top")) : undefined;
   if (mode === "pull") await pull({ since: flag("since"), dir });
