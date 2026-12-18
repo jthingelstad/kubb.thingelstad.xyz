@@ -21,7 +21,12 @@
 //                    docs/CHECKS.md); without both, shares and score sheets are
 //                    unavailable, and the push function makes no verdicts on results
 //   AWS_LAMBDA_FUNCTION_NAME   Lambda's own: the push function asks itself to verify a
-//                    finished match's result (API.md "Verified results")
+//                    finished match's result (API.md "Verified results"), and to check
+//                    a device match again while the reel function is busy
+//   CHECK_FUNCTION   the push function's name, on the site functions: a device match
+//                    that says how it ended is paid at once and checked there,
+//                    asynchronously (API.md "Badges", "Paid at once, checked after");
+//                    absent, every device match is played again in the request
 //   ORIGIN_GATE      "on": every call but push must carry CloudFront's origin key
 //                    (API.md "The origin gate"); anything else, or absent: no gate
 //   ORIGIN_KEY_ARN   the Secrets Manager secret that key is, read at run time like the
@@ -248,19 +253,21 @@ export function secretsManagerReader(secretId) {
   };
 }
 
-// Asks this function to verify a finished match's result, asynchronously ("Event"):
-// the event { verify: { pitch, made, n } }, which `handler` hands to the api's verify.
-export function lambdaVerifyStarter({ client, functionName }) {
-  return async function startVerify(job) {
+// Asks a function, asynchronously ("Event"), to do one job: { [key]: job }, which
+// `handler` hands to the api. "verify": a finished match's result (the push function asks
+// itself); "deviceCheck": a device match paid at once (the site functions ask the push
+// function, and it asks itself again while the reel function is busy).
+export function lambdaVerifyStarter({ client, functionName, key = "verify" }) {
+  return async function startJob(job) {
     const out = await client.send(
       new InvokeCommand({
         FunctionName: functionName,
         InvocationType: "Event",
-        Payload: Buffer.from(JSON.stringify({ verify: job })),
+        Payload: Buffer.from(JSON.stringify({ [key]: job })),
       }),
     );
     if (out.StatusCode !== 202)
-      throw new Error(`verify invoke answered ${out.StatusCode}`);
+      throw new Error(`${key} invoke answered ${out.StatusCode}`);
   };
 }
 
@@ -374,18 +381,34 @@ export const toResult = (res) => {
 };
 
 // A function URL's event, or (the push function's own, never from its URL, which
-// sends only HTTP events) { verify: { pitch, made, n } }, answered by the api's verify.
+// sends only HTTP events) { verify: { pitch, made, n } }, answered by the api's verify,
+// or { deviceCheck: { acct, record, beta, t, tries } }, by its deviceCheck.
 export function makeHandler(api) {
   return async (event) => {
-    if (
-      event &&
-      typeof event === "object" &&
-      !event.requestContext &&
-      "verify" in event
-    )
-      return api.verify(event.verify);
+    const own = event && typeof event === "object" && !event.requestContext;
+    if (own && "verify" in event) return api.verify(event.verify);
+    if (own && "deviceCheck" in event)
+      return api.deviceCheck(event.deviceCheck);
     return toResult(await api.handle(fromEvent(event)));
   };
+}
+
+// Who checks a device match paid at once (API.md "Badges", "Paid at once, checked
+// after"): the push function, asked by the site functions (CHECK_FUNCTION) and by itself
+// while the reel function is busy; null where neither is configured.
+export function checkStarter(env, { push, site, client } = {}) {
+  const functionName =
+    site && env.CHECK_FUNCTION
+      ? env.CHECK_FUNCTION
+      : push && env.AWS_LAMBDA_FUNCTION_NAME
+        ? env.AWS_LAMBDA_FUNCTION_NAME
+        : null;
+  if (!functionName || env.BADGES !== "on") return null;
+  return lambdaVerifyStarter({
+    client: client ?? new LambdaClient({ maxAttempts: 2 }),
+    functionName,
+    key: "deviceCheck",
+  });
 }
 
 // Starts each key's first read now (cachedSecret keeps the answer and shares a read
@@ -435,8 +458,9 @@ export function apiFromEnv(env = process.env) {
     recordPush: push && s3 ? s3Pushes({ client: s3, bucket }) : null,
     keepReport: site && s3 ? s3Reports({ client: s3, bucket }) : null,
     recordGame: site && s3 ? s3Games({ client: s3, bucket }) : null,
-    // a game's score sheet (API.md "A game's score sheet")
-    readGame: site && s3 ? s3GameReader({ client: s3, bucket }) : null,
+    // a game's score sheet (API.md "A game's score sheet"); the push function's device
+    // checks read the recording back (API.md "Paid at once, checked after")
+    readGame: s3 ? s3GameReader({ client: s3, bucket }) : null,
     renderSheet: reels
       ? lambdaShareChecker({
           client: new LambdaClient({ maxAttempts: 1 }),
@@ -457,6 +481,8 @@ export function apiFromEnv(env = process.env) {
           functionName: env.AWS_LAMBDA_FUNCTION_NAME,
         })
       : null,
+    // a device match paid at once is checked by the push function (API.md "Badges")
+    startDeviceCheck: checkStarter(env, { push, site }),
     verifyMatch: verifies
       ? lambdaShareChecker({
           client: new LambdaClient({ maxAttempts: 1 }),

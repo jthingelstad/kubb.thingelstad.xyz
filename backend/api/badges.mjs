@@ -16,7 +16,14 @@
 //                 signed-in seat's facts kept and their badges counted; the seats' facts
 //                 kept a while on the pitch for a guest's claim
 //   await b.deviceGame({ acct, g, beta }) a signed-in player's match on one device (the
-//                 `game` call): Throws and Matches only (the engine's `where`)
+//                 `game` call): Throws and Matches only (the engine's `where`), its
+//                 facts from the match played again, then kept, paid and counted
+//   await b.deviceFast({ acct, g, beta })  the same match paid at once from the facts of
+//                 its final snapshot (`g.final`), kept unchecked; nothing counted
+//   await b.deviceCheck({ acct, g, beta, t }) that match played again and checked: its
+//                 record made the checked one and counted, or taken back with its pay
+//                 when the engine refuses it (API.md "Badges", "Paid at once, checked
+//                 after"); a check that cannot run throws CheckUnavailable
 //   await b.mine(acct)                  GET account/badges's answer
 //   await b.claim(acct, msg)            POST account/claim's answer
 //   await b.cardBadges(acct)            { adorn, b } for the signed card, or null
@@ -192,6 +199,32 @@ function seasonAdd(rec) {
   };
 }
 
+const negated = (add) =>
+  Object.fromEntries(Object.entries(add).map(([k, v]) => [k, -v]));
+
+// What a match's pay is read from (chips.mjs matchChips): two records that agree on these
+// pay the same.
+const PAY_FIELDS = ["result", "resigned", "opponent", "standing", "beta"];
+export const samePay = (a, b) =>
+  PAY_FIELDS.every((f) => (a?.[f] ?? null) === (b?.[f] ?? null));
+
+// The match rows badges are counted from: a device match paid before its check
+// (`unchecked`, API.md "Paid at once, checked after") counts once it is checked.
+export const checkedOnly = (rows) =>
+  rows.filter((r) => !(r.unchecked === true && r.sk?.startsWith("match#")));
+
+// A facts job that could not run, as against one the engine refused: the reel function's
+// own error, an engine it does not carry, a job it could not read. A device match's check
+// that ends here is asked again and never takes anything back.
+const COULD_NOT_RUN = new Set(["engine-error", "engine", "shape"]);
+export class CheckUnavailable extends Error {
+  constructor(why) {
+    super(`the check could not run: ${why}`);
+    this.name = "CheckUnavailable";
+    this.why = why;
+  }
+}
+
 // An account's match rows in the order they were kept (`at`, ms), oldest first: the
 // order the engine counts them in (a streak, engine 2.1.2's winStreak, runs in it).
 // store.query gives them by sort key (match#<code>#..., match#device#...), which is
@@ -256,7 +289,8 @@ export function createBadges({
     for (const id of list) {
       const state = await store.get(gate(id).pk, "state");
       generations.set(id, state?.generation);
-      const rows = await store.query(`acct#${id}`, "match#");
+      // a device match paid before its check is counted once checked (deviceCheck)
+      const rows = checkedOnly(await store.query(`acct#${id}`, "match#"));
       matches.push(rows);
       recs.push(keptOrder(rows).map((r) => r.rec));
     }
@@ -424,6 +458,7 @@ export function createBadges({
     );
     // During recount the engine already read the complete match history.
     if (matches) rows = rows.concat(matches);
+    else rows = checkedOnly(rows);
     const t = now();
 
     for (const def of SERVED) {
@@ -514,14 +549,23 @@ export function createBadges({
   // One seat's record kept for an account, once (a verdict asked again keeps nothing
   // twice), with its season's counts added the first time.
   // `t`: when the match ended (ms), for an event badge's days (servedCount).
-  async function keep(id, sk, full, t = null) {
+  // `extra`: more fields on the match's row (a device match paid before its check:
+  // `unchecked: true`).
+  async function keep(id, sk, full, t = null, extra = {}) {
     // the seat's member id (the setup's `key`) is the pitch's, never kept here
     const { key: _key, ...rec } = full;
     const pk = `acct#${id}`;
     const ops = [
       { ...openGate(id), add: { generation: 1 } },
       {
-        put: { pk, sk, rec, at: now(), ...(Number.isFinite(t) ? { t } : {}) },
+        put: {
+          pk,
+          sk,
+          rec,
+          at: now(),
+          ...(Number.isFinite(t) ? { t } : {}),
+          ...extra,
+        },
         absent: true,
       },
       ...(typeof rec.season === "string"
@@ -697,43 +741,150 @@ export function createBadges({
 
   // ---------- a match on one device ----------
 
-  // `beta`: the match came from a TestFlight build (API.md "Chips", the beta bonus)
-  async function deviceGame({ acct, g, beta = false }) {
+  // Why a device match earns nothing, or null when it may.
+  function deviceSkip(acct, g) {
     if (!ACCOUNT.test(acct ?? "")) return "none";
     if (g?.mode !== "solo") return "none";
     if (g?.options?.rules === "kid") return "kid";
     const mm = majorMinor(g?.engine);
     if (!mm || !hasBadges(mm)) return "engine";
     if (typeof g.start !== "string" || !Array.isArray(g.actions)) return "none";
-    const t = now();
-    const out = await ask({
-      facts: {
-        game: {
-          engine: g.engine,
-          start: g.start,
-          actions: g.actions,
-          hashes: g.hashes ?? null,
-        },
-        date: dayOf(t),
-        where: "device",
-      },
-    });
-    if (out.ok !== true) return `facts-${out.why ?? "refused"}`;
-    // the person's seat: a match on one device is one person against the bot
+    return null;
+  }
+  const playedAgain = (g) => ({
+    engine: g.engine,
+    start: g.start,
+    actions: g.actions,
+    hashes: g.hashes ?? null,
+  });
+  // the person's seat's record from a facts answer: a match on one device is one person
+  // against the bot
+  function deviceRec(out, beta) {
     const seat = (out.seats ?? []).find(
       (s) => isObject(s) && s.bot !== true && s.kid !== true,
     );
-    if (!seat) return "none";
-    const rec = {
+    if (!seat) return null;
+    return {
       ...seat,
       ...chipsFields(out.match, seat),
       ...(beta === true ? { beta: true } : {}),
     };
+  }
+
+  // `beta`: the match came from a TestFlight build (API.md "Chips", the beta bonus)
+  async function deviceGame({ acct, g, beta = false }) {
+    const skip = deviceSkip(acct, g);
+    if (skip) return skip;
+    const t = now();
+    const out = await ask({
+      facts: { game: playedAgain(g), date: dayOf(t), where: "device" },
+    });
+    if (out.ok !== true) return `facts-${out.why ?? "refused"}`;
+    const rec = deviceRec(out, beta);
+    if (!rec) return "none";
     // keyed by the match itself, not the time it came in, so the same match sent again
     // (a retry, a replayed request) is kept once and earns once (keep is ifAbsent)
     await keep(acct, deviceMatchKey(g), rec, t);
     await recount([acct]);
     return "kept";
+  }
+
+  // The same match paid at once (API.md "Badges", "Paid at once, checked after"): its
+  // facts from its final snapshot, as the device says it ended (`g.final`; the reel
+  // function in milliseconds, nothing played again), kept `unchecked` and paid in the
+  // same write. Nothing is counted toward badges until deviceCheck has played it again.
+  // "kept" (or kept before), else why not: the caller then keeps it the long way.
+  async function deviceFast({ acct, g, beta = false }) {
+    const skip = deviceSkip(acct, g);
+    if (skip) return skip;
+    if (typeof g.final !== "string" || !g.final) return "no-final";
+    const t = now();
+    const out = await ask({
+      facts: {
+        final: { engine: g.engine, snap: g.final },
+        date: dayOf(t),
+        where: "device",
+      },
+    });
+    if (out.ok !== true) return `final-${out.why ?? "refused"}`;
+    const rec = deviceRec(out, beta);
+    if (!rec) return "none";
+    await keep(acct, deviceMatchKey(g), rec, t, { unchecked: true });
+    return "kept";
+  }
+
+  // That match played again from its start on its own engine, every check made (the
+  // `facts` job deviceGame asks). `t`: when it came in (its day for the facts).
+  //   the engine refuses it: its row and its pay taken back ("refused")
+  //   it agrees on what the pay is read from (result, resigned, opponent, standing, the
+  //     beta bonus): the checked record in place of the unchecked one, the pay as it was,
+  //     and the account counted ("ok")
+  //   it differs on any of them: taken back, then kept and paid from the checked record
+  //     ("differs"; an honest device never sees this)
+  //   no row (the fast keep never landed): kept and paid as deviceGame keeps ("kept")
+  //   the row checked already (a check sent twice): nothing ("had")
+  // A check that cannot run (the reel function busy, an engine it does not carry, its own
+  // error) throws, a ShareBusy or a CheckUnavailable, and takes nothing back.
+  async function deviceCheck({ acct, g, beta = false, t = now() }) {
+    const skip = deviceSkip(acct, g);
+    if (skip) return { check: "skip", why: skip };
+    const sk = deviceMatchKey(g);
+    const out = await ask({
+      facts: { game: playedAgain(g), date: dayOf(t), where: "device" },
+    });
+    if (out.ok !== true && COULD_NOT_RUN.has(out.why))
+      throw new CheckUnavailable(out.why);
+    const pk = `acct#${acct}`;
+    // the row and its pay, and the season's counts it added
+    const takeBack = () =>
+      chips.reverse(acct, sk, (row) =>
+        typeof row.rec?.season === "string"
+          ? [
+              {
+                pk,
+                sk: `season#${row.rec.season}`,
+                add: negated(seasonAdd(row.rec)),
+              },
+            ]
+          : [],
+      );
+    const rec = out.ok === true ? deviceRec(out, beta) : null;
+    if (!rec) {
+      const back = await takeBack();
+      return {
+        check: "refused",
+        why: out.ok === true ? "no-seat" : String(out.why ?? "refused"),
+        reversed: back.reversed,
+        amount: back.amount,
+      };
+    }
+    const row = await store.get(pk, sk);
+    if (!row) {
+      await keep(acct, sk, rec, t);
+      await recount([acct]);
+      return { check: "kept" };
+    }
+    if (row.unchecked !== true) return { check: "had" };
+    if (samePay(row.rec, rec)) {
+      // the checked record in place of the unchecked one, only over the version read
+      const { key: _key, ...checked } = rec;
+      const { unchecked: _u, ...rest } = row;
+      const swapped = await store.atomic([
+        openGate(acct),
+        {
+          put: { ...rest, rec: checked },
+          equals: { at: row.at, unchecked: true },
+        },
+      ]);
+      // changed meanwhile (taken back, or a check sent twice): Lambda's next try reads again
+      if (!swapped) throw new Error("a device match changed during its check");
+      await recount([acct]);
+      return { check: "ok" };
+    }
+    const back = await takeBack();
+    await keep(acct, sk, rec, t);
+    await recount([acct]);
+    return { check: "differs", reversed: back.reversed, amount: back.amount };
   }
 
   // ---------- the account's calls ----------
@@ -881,6 +1032,8 @@ export function createBadges({
     factsFor,
     matchKept,
     deviceGame,
+    deviceFast,
+    deviceCheck,
     mine,
     claim,
     cardBadges,

@@ -300,7 +300,7 @@ export function checkErrorReport(msg, bytes, limits = LIMITS) {
   return out;
 }
 
-// A recorded one-device match: { g: { mode, start, actions, hashes?, file?, client?, engine?, ... } }.
+// A recorded one-device match: { g: { mode, start, actions, hashes?, file?, final?, client?, engine?, ... } }.
 export function checkGame(msg, bytes, limits = LIMITS) {
   if (bytes > limits.gameBytes)
     fail(
@@ -333,6 +333,10 @@ export function checkGame(msg, bytes, limits = LIMITS) {
   }
   if (g.file !== undefined && g.file !== null && typeof g.file !== "string")
     fail("bad-message", "`file` must be text.");
+  // the match's last snapshot, sent by a client that pays its badges at once (API.md
+  // "Badges"); the whole message is held to gameBytes above
+  if (g.final !== undefined && g.final !== null && typeof g.final !== "string")
+    fail("bad-message", "`final` must be the match's last snapshot.");
   checkTags(g);
   return g;
 }

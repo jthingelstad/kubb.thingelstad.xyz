@@ -137,7 +137,10 @@ credentials; any answer, `429 too-many` included, is final.
 ### game
 
 `g`: `mode` (`solo` or `watch`), `start` (the first snapshot), `actions` (at most 4000),
-optional `hashes` (one an action), `file`, `client`, `engine`. At most 256 KB. Answer
+optional `hashes` (one an action), `file`, `client`, `engine`, and `final`, the match's
+last snapshot once it is over (web 3.2.8 on; a signed-in match that has it is paid at once
+and checked after, "Badges"). At most 256 KB; the web drops `final` first when a match
+is over it. Answer
 `{ "ok": true }` (and `tag`, the match's, when a signed-in match was kept for badges: "Tags"). Kept under `games/browser/<yyyy-mm-dd>/`. At most `GamesPerDay`
 matches and `GameBytesPerDay` bytes a UTC day ("The day's caps"); past them
 `429 too-many`, which the web takes as any failed send (the match waits on the device
@@ -793,13 +796,44 @@ the engine says what they are worth.
   `match#device#<id>`, the engine run with `where: "device"`: such a match earns
   Throws and Matches only. `<id>` is the first 32 hex of the SHA-256 of the engine, the
   start and the actions, so the same match sent twice is kept, and earns, once.
-  The `game` call answers only after the `facts` job, then the `count` job: the match
-  played again on the reel function is about 85 ms an action (measured 2026-12-18: 31
-  actions 1.8 s, 102 actions 4.8 s, 158 actions 13.7 s; the checks, `checkCpu` and
-  `checkThrows`, are about a twentieth of it, the engine's creation 0.1 s, a cold start
-  0.15 s), and `count` about 0.15 s. The device's `reward` and its end card's badge row
-  wait for that answer. A match whose replay outlasts the request (the site api's 30
-  seconds, near 350 actions) is not kept: each send of it waits as long again.
+  Without `final` (below), the `game` call answers only after the `facts` job, then the
+  `count` job: the match played again on the reel function is about 85 ms an action
+  (measured 2026-12-18: 31 actions 1.8 s, 102 actions 4.8 s, 158 actions 13.7 s; the
+  checks, `checkCpu` and `checkThrows`, are about a twentieth of it, the engine's creation
+  0.1 s, a cold start 0.15 s), and `count` about 0.15 s. The device's `reward` and its end
+  card's badge row wait for that answer. A match whose replay outlasts the request (the
+  site api's 30 seconds, near 350 actions) is not kept: each send of it waits as long
+  again.
+- **Paid at once, checked after** (Jamie, 2026-12-18: "Go ahead with the fast-pay,
+  background-check approach"). Playing a device match again from its start takes about 85
+  ms an action, as above, and the end card waited on it. A `game` that carries `final`
+  (its last snapshot) is instead kept from that snapshot alone: a `facts` job with `final:
+{ engine, snap }` (`badges.facts` from the snapshot with an empty log, about 10 ms; the
+  same match and seat facts as the whole replay but `behind`, which no pay reads). The row
+  is kept and paid at once, marked `unchecked: true`, and the answer (`tag`, `reward`)
+  goes back without waiting. An unchecked row counts toward no badge: `count` jobs and the
+  served badges read checked rows alone. The site function then asks the push function
+  (`CHECK_FUNCTION`, an asynchronous invoke of `{ deviceCheck: { acct, record, beta, t,
+tries } }`) to check it: the push function reads the recording back from `record`,
+  plays it from its start with every check (`badges.deviceCheck`), and
+  - agrees on what the pay reads (`result`, `resigned`, `opponent`, `standing`, the beta
+    bonus): the checked record goes in place of the unchecked one, the pay as it was, and
+    the account is counted (`ok`);
+  - differs on any of them: the row and its pay are taken back, then kept and paid from
+    the checked record (`differs`; an honest device never sees it);
+  - refuses the match (it does not replay, or names no person's seat): the row, its
+    ledger entry, its pay (the balance may go below zero), the run of wins, its place in
+    the day's five and its season's counts are taken back (`refused`). Only a refusal
+    takes anything back. The match's tag and its line in "Your games" stay.
+  - cannot run (the reel function busy, an engine it does not carry, its own error, the
+    recording not there yet): asked again in a fresh invocation, `VERIFY_TRIES` (10) in
+    all, then given up with the pay as it was (`gave-up`). Anything else throws, and
+    Lambda tries the invocation twice more.
+  - An ask that fails makes the check in the request instead. A `game` without `final`
+    (the 3.2 apps, a `final` the reel function cannot read) is played again in the request
+    as before. Every step is logged ("Logs": `badges` `device-fast`, `device-check`,
+    `chips` `reversed`). Since nothing waits on the replay any more, a match long enough to
+    pass the site function's 30 s is paid too, where before it could not be kept.
 - **Never taken away.** A badge's level is kept in `badge#<id>` and only ever goes up: a
   count that comes out lower (a rule changed, a match taken out) leaves a level shown
   where it was.
@@ -884,7 +918,10 @@ every badge level an account holds is, those reached before it too (Jamie, 2026-
 
 - **A match.** Paid in the same transaction that keeps the seat's record ("Badges": a
   pitch match once verified or claimed, a device match when sent), so a match kept once is
-  paid once. Bots, Kid matches and a seat with no win or loss earn nothing; a side that
+  paid once. A device match paid at once and refused by its check is taken back in one
+  transaction: its row, its ledger entry and its pay (the row keeps its ledger key,
+  `ledger`, for that), the run of wins, and its place in the day's five when it is the
+  same day ("Paid at once, checked after"). Bots, Kid matches and a seat with no win or loss earn nothing; a side that
   resigned earns nothing and its run of wins ends. A match pays 10 for playing; a win adds
   5 against a Beginner Bot, 10 against a Club Bot and 20 against a Pro Bot or a person
   (a person on the other team makes it a person's match; a device bot win counts like any
@@ -2012,17 +2049,25 @@ environment started, `record.metrics.totalDurationMs`), `platform.invokeSummary`
 minute an environment runs (`record.requests`, `record.concurrentRequests`,
 `record.instanceId`) and `platform.spinDownStart`/`Report`; there is no `platform.report`
 per request. A panel built on `platform.report` covers the Lambda functions only.
-`node tools/api-latency.mjs` reads both kinds. Seven kinds, told apart by `event`:
+`node tools/api-latency.mjs` reads both kinds. Ten kinds, told apart by `event`:
 
-| `event`        | When                                                                  | Fields                                                                                                                                                                                                                                                                                                                                                                                                                                                |
-| -------------- | --------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `request`      | every call, once, as it is answered                                   | `route` (the call's name, or `other`: a path that is no call is never written), `method` (`GET`, `POST`, `PUT`, `DELETE`, `OPTIONS` or `other`), `status`, `ms`, `code` when it was refused, and for an app's call (not `push`) `edge`, whether it carried the origin header ("The origin gate")                                                                                                                                                      |
-| `push`         | every push that was signed and read                                   | `push` (its key), `topic`, `pitch`, `made`, `lag`, `wait`, `recorded` (`kept`, `had`), `scope` (`production`); a `lobby` push `kept` and the counts `watchers`, `pushed`, `devices`, `gone`, or `why: "off"`; a `tally` push `kept`, `senders` (the accounts whose counts it wrote) and `place` (whether it wrote the pitch's), or `why: "off"`                                                                                                       |
-| `product`      | a thing a player did that we count                                    | `action` and that action's few fields: below                                                                                                                                                                                                                                                                                                                                                                                                          |
-| `verify`       | a finished match's result checked ("Verified results")                | `pitch`, `made`, `n`, `verify` (`ok`, `does-not-replay`, `engine`, `had`, `busy`, `sealed`, `not-whole`, `bad-job`, `unavailable`), `step` when refused, `tries` when busy, `engine`, `ms`                                                                                                                                                                                                                                                            |
-| `name-check`   | a typed name was judged ("Typed names")                               | `kind` (`player`, `pitch`), `name` (the clean text), `verdict` (`ok`, `refused`, `words`, `error`), `reason` (Haiku's few words, the word the list found, or the error's name). Never who asked                                                                                                                                                                                                                                                       |
-| `error`        | something of ours failed (level ERROR)                                | `error` (where), `name`, `message`                                                                                                                                                                                                                                                                                                                                                                                                                    |
-| `client-error` | the web game or an Apple app hit an error (an error report, "report") | `source`, `message`, `stack`, `sig` (12 hex: a hash of the source, the message and the stack's first frame, the same for every report of one error), `version`, `commit` (the web), `build` (an app), `engine` (the full version), `front` (`web`, `ios`, `tvos`, `visionos`, or `unknown` when none was named), `mode`, `os`, `browser`, `installed`; any of the optional ones may be absent. Level INFO: it is the game's error, not the function's |
+| `event`        | When                                                                    | Fields                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| -------------- | ----------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `request`      | every call, once, as it is answered                                     | `route` (the call's name, or `other`: a path that is no call is never written), `method` (`GET`, `POST`, `PUT`, `DELETE`, `OPTIONS` or `other`), `status`, `ms`, `code` when it was refused, and for an app's call (not `push`) `edge`, whether it carried the origin header ("The origin gate")                                                                                                                                                      |
+| `push`         | every push that was signed and read                                     | `push` (its key), `topic`, `pitch`, `made`, `lag`, `wait`, `recorded` (`kept`, `had`), `scope` (`production`); a `lobby` push `kept` and the counts `watchers`, `pushed`, `devices`, `gone`, or `why: "off"`; a `tally` push `kept`, `senders` (the accounts whose counts it wrote) and `place` (whether it wrote the pitch's), or `why: "off"`                                                                                                       |
+| `product`      | a thing a player did that we count                                      | `action` and that action's few fields: below                                                                                                                                                                                                                                                                                                                                                                                                          |
+| `verify`       | a finished match's result checked ("Verified results")                  | `pitch`, `made`, `n`, `verify` (`ok`, `does-not-replay`, `engine`, `had`, `busy`, `sealed`, `not-whole`, `bad-job`, `unavailable`), `step` when refused, `tries` when busy, `engine`, `ms`                                                                                                                                                                                                                                                            |
+| `badges`       | an account's badges kept something ("Badges")                           | `badges` (what: `kept`, `none`, `kid`, `engine`, `facts-<why>`, `failed`, `first-won`, `first-closed`, `claimed`, `claim-pending`), `kind` for a match: `pitch`, `device` (played again in the request) or `device-fast` (paid from `final`, with `ms`, the keep's time; `final-<why>` when the reel function could not read it, and the match is then played again: a `device` line follows)                                                         |
+| `device-check` | a device match paid at once was checked ("Paid at once, checked after") | `check` (`ok`, `differs`, `refused`, `kept`, `had`, `busy`: asked again, `gave-up`, `failed`, `bad-job`, `skip`), `why` (the refusal or what could not run: `does-not-replay`, `engine-error`, `engine`, `shape`, `busy`, `no-record`, ...), `reversed` and `amount` (the chips taken back) when it took anything back, `engine`, `actions`, `tries`, `inline` when it ran in the request, `ms`                                                       |
+| `chips`        | chips moved                                                             | `chips` (`match`, `match-unpaid`, `badges` with `levels`, `emote`, `reversed` with `amount`)                                                                                                                                                                                                                                                                                                                                                          |
+| `name-check`   | a typed name was judged ("Typed names")                                 | `kind` (`player`, `pitch`), `name` (the clean text), `verdict` (`ok`, `refused`, `words`, `error`), `reason` (Haiku's few words, the word the list found, or the error's name). Never who asked                                                                                                                                                                                                                                                       |
+| `error`        | something of ours failed (level ERROR)                                  | `error` (where), `name`, `message`                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| `client-error` | the web game or an Apple app hit an error (an error report, "report")   | `source`, `message`, `stack`, `sig` (12 hex: a hash of the source, the message and the stack's first frame, the same for every report of one error), `version`, `commit` (the web), `build` (an app), `engine` (the full version), `front` (`web`, `ios`, `tvos`, `visionos`, or `unknown` when none was named), `mode`, `os`, `browser`, `installed`; any of the optional ones may be absent. Level INFO: it is the game's error, not the function's |
+
+None of the `badges`, `device-check` or `chips` lines names the account, a pitch or a
+player. A `device-check` of `refused` or `differs` is a device that sent a match the
+engine does not agree with; `gave-up` is a check that never ran, with the pay standing:
+both are worth a panel.
 
 A push's `lag` is the milliseconds from the pitch server's send to this function (the
 network, and a cold start), and `wait` from the thing itself (the action's `ts`, the

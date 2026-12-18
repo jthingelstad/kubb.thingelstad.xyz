@@ -10,6 +10,9 @@
 //   await c.keep(id, ops, rec, t, sk)  the match's own writes (badges.mjs keep: the gate,
 //            the record put where absent, its season) with its pay: false when the match
 //            was kept already (nothing paid twice)
+//   await c.reverse(id, sk, extra)    a kept match taken back (its check refused it,
+//            API.md "Badges"): its row, its payment's ledger row and its pay off the
+//            balance in one write with `extra(row)`'s ops; { reversed, amount }
 //   await c.payBadges(id)              each badge level held and not yet paid, paid,
 //            those reached before `start` too (badges.mjs settle runs it)
 //   await c.noteZone(id, zone)         the player's time zone (an IANA name), kept when it
@@ -33,6 +36,8 @@ const OPPONENTS = ["beginner", "club", "pro", "person"];
 const LEVELS = ["beginner", "club", "pro"];
 export const LEDGER = "chips#";
 const RECENT = 20;
+// a day of chips is at most this long (a day that daylight saving lengthens)
+const DAY_MS = 25 * 3600 * 1000;
 
 // An IANA time zone name the runtime knows, or null.
 export function zoneOf(text) {
@@ -200,12 +205,13 @@ export function createChips({
         badges: had?.badges ?? [],
         ...(had?.tz ? { tz: had.tz } : {}),
       };
+      const ledgerSk = `${LEDGER}${pad13(at)}#m#${sk.slice("match#".length)}`;
       const ledger = paid
         ? [
             {
               put: {
                 pk: pk(id),
-                sk: `${LEDGER}${pad13(at)}#m#${sk.slice("match#".length)}`,
+                sk: ledgerSk,
                 at,
                 kind: "match",
                 amount: paid,
@@ -220,8 +226,15 @@ export function createChips({
         : [];
       // Keep the actual payment (including zero) on this match. Recompute it
       // on each contested write and never infer it from neighboring ledger rows.
+      // The ledger row's key rides on the match's row, so a match taken back takes its
+      // payment back with it (reverse).
       const writes = ops.map((op) =>
-        record && op.put === record ? { ...op, put: { ...record, paid } } : op,
+        record && op.put === record
+          ? {
+              ...op,
+              put: { ...record, paid, ...(paid ? { ledger: ledgerSk } : {}) },
+            }
+          : op,
       );
       if (await store.atomic([...writes, rowOp(id, had, next), ...ledger])) {
         log({ event: "chips", chips: paid ? "match" : "match-unpaid" });
@@ -233,6 +246,55 @@ export function createChips({
       if (await closed(store, id)) return false;
     }
     throw new Error("chips changed during a match's keep");
+  }
+
+  // A kept match taken back, with what it paid (API.md "Badges", "Paid at once, checked
+  // after"): only a check that refused the match does this. In one write: the match's
+  // row deleted (only the version read), its ledger row deleted, its pay taken off the
+  // balance (which may go below none: chips spent from a refused match are owed), the
+  // day's count given back while that day runs, and the run of wins ended. `extra(row)`:
+  // more ops in the same write (badges.mjs: the season's counts taken back).
+  async function reverse(id, sk, extra = () => []) {
+    for (let attempt = 0; attempt < 6; attempt++) {
+      if (await closed(store, id)) return { reversed: false, amount: 0 };
+      const row = await store.get(pk(id), sk);
+      if (!row) return { reversed: false, amount: 0 };
+      const paid =
+        Number.isSafeInteger(row.paid) && row.paid > 0 ? row.paid : 0;
+      // the account's generation moves, as a keep moves it (a recount meanwhile reads again)
+      const ops = [
+        { ...openGate(id), add: { generation: 1 } },
+        { pk: pk(id), sk, remove: true, equals: { at: row.at } },
+        ...extra(row),
+      ];
+      if (paid) {
+        const had = await store.get(pk(id), "chips");
+        const at = now();
+        // the day the match was paid in still running: it gives its place back
+        const sameDay =
+          Number.isFinite(had?.ends) &&
+          at < had.ends &&
+          Number.isFinite(row.at) &&
+          had.ends - row.at <= DAY_MS;
+        ops.push(
+          rowOp(id, had, {
+            balance: (had?.balance ?? 0) - paid,
+            streak: 0,
+            n: Math.max(0, (had?.n ?? 0) - (sameDay ? 1 : 0)),
+            ends: had?.ends ?? null,
+            badges: had?.badges ?? [],
+            ...(had?.tz ? { tz: had.tz } : {}),
+          }),
+        );
+        if (typeof row.ledger === "string")
+          ops.push({ pk: pk(id), sk: row.ledger, remove: true });
+      }
+      if (await store.atomic(ops)) {
+        log({ event: "chips", chips: "reversed", amount: paid });
+        return { reversed: true, amount: paid };
+      }
+    }
+    throw new Error("chips changed during a match's reversal");
   }
 
   // Each badge level the account holds and has not been paid for, paid in one write with
@@ -380,5 +442,5 @@ export function createChips({
     };
   }
 
-  return { keep, payBadges, noteZone, mine, receipt, exportOf, start };
+  return { keep, reverse, payBadges, noteZone, mine, receipt, exportOf, start };
 }

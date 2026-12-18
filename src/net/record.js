@@ -12,12 +12,13 @@
 // options as its first snapshot carries them (seed, teams, their names, opening, ...); the
 // first snapshot and every action applied since, with the engine's hash after each (start
 // + actions replay it, and the hashes say where this checkout's engine first goes another
-// way); the end (the winner, how it ended, the last hash); and the game file in Planet Kubb
-// Notation (positions included) with its file name. No user agent, no member id (these
+// way); the end (the winner, how it ended, the last hash); the last snapshot, once it is
+// over; and the game file in Planet Kubb Notation (positions included) with its file name. No user agent, no member id (these
 // matches have none), no address. Practice is not a match and is not recorded.
 //
 // The whole message is held to GAME_LIMITS.bytes as ASCII JSON. Over it, the parts that
-// only help are dropped in this order (listed in `g.dropped`): the hashes, the game file,
+// only help are dropped in this order (listed in `g.dropped`): the last snapshot (the
+// badges then wait for the full check), the hashes, the game file,
 // then the first snapshot and the actions (the options, with the seed, stay).
 import { apiCall, asciiJson } from "./api.js";
 import { CLIENT } from "./sync.js";
@@ -55,6 +56,16 @@ export function matchRecord({ game, mode, config = {}, now = Date.now }) {
     hash = null;
   }
   const need = game.need || {};
+  // the last snapshot, once the match is over: the api pays its badges and chips from it at
+  // once and plays start + actions through after (backend/api/API.md "Badges")
+  let final = null;
+  if (need.kind === "over") {
+    try {
+      final = engine.snapshot();
+    } catch {
+      final = null;
+    }
+  }
   return structuredClone({
     mode,
     client: CLIENT,
@@ -78,6 +89,7 @@ export function matchRecord({ game, mode, config = {}, now = Date.now }) {
     },
     file: typeof sheet?.text === "string" ? sheet.text : null,
     name: typeof sheet?.name === "string" ? sheet.name : null,
+    final: typeof final === "string" ? final : null,
   });
 }
 
@@ -92,6 +104,7 @@ export function gameMessage(record, { id = 1, limits = GAME_LIMITS } = {}) {
   const msg = { t: "game", id, g };
   const size = () => asciiJson(msg).length;
   const drops = [
+    ...(g.final ? [["final", () => (g.final = null)]] : []),
     ["hashes", () => (g.hashes = null)],
     ["file", () => (g.file = null)],
     [

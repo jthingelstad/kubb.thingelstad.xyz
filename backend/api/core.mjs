@@ -47,6 +47,10 @@
 //               putChecked(code, { made, n, v, ok }) -> "listed" | "unlisted" | "gone"
 //                           the verdict on the match's game item, the pitch's replay and
 //                           its line in the list of games (store, above)
+//   startDeviceCheck({ acct, record, beta, t, tries })   asks the push function to check
+//                           a device match paid at once (API.md "Badges", "Paid at once,
+//                           checked after"), asynchronously; null: matches are paid
+//                           only once played again, in the request
 //   readGame(key) -> text | null   a one-device match's recording, as recordGame kept
 //                           it (recordGame answers its key), for its score sheet
 //   renderSheet(input) -> { ok, name, text } | { ok: false, why }   the reel function's score
@@ -96,7 +100,7 @@ import {
 } from "./checks.mjs";
 import { accountRoute, createAccounts, isBetaBuild } from "./accounts.mjs";
 import { createWatch } from "./social.mjs";
-import { createBadges, deviceMatchKey } from "./badges.mjs";
+import { CheckUnavailable, createBadges, deviceMatchKey } from "./badges.mjs";
 import { matchInfo } from "./push.mjs";
 import { createPushReceiver } from "./push-receiver.mjs";
 import { engineOf, frontOf, gameFacts, productLine } from "./product.mjs";
@@ -138,6 +142,7 @@ export function createApi({
   backupReplay = null,
   checkShare = null,
   startVerify = null,
+  startDeviceCheck = null,
   verifyMatch = null,
   readGame = null,
   renderSheet = null,
@@ -327,6 +332,9 @@ export function createApi({
     // a signed-in player's match on one device earns badges (API.md "Badges"): only
     // with the session's cookie, never a Kid match; a failure is logged and the match
     // is kept all the same. A match the account keeps gets its tag (API.md "Tags").
+    // A match that says how it ended (`final`) is paid at once and checked after, by
+    // the push function; any other is played again here first ("Paid at once, checked
+    // after").
     let tag = null;
     let logged = null;
     let reward = null;
@@ -335,12 +343,37 @@ export function createApi({
         const acct = owner ?? (await account.sessionAccount(req));
         if (acct) {
           // a match from a TestFlight build earns the beta bonus (API.md "Chips")
-          const kept = await badger.deviceGame({
+          const beta = isBetaBuild(req);
+          const job = {
             acct,
-            g,
-            beta: isBetaBuild(req),
-          });
-          log({ event: "badges", kind: "device", badges: kept });
+            record: typeof record === "string" ? record : null,
+            beta,
+            t,
+          };
+          let kept = null;
+          if (typeof g.final === "string" && job.record) {
+            const t0 = now();
+            try {
+              kept = await badger.deviceFast({ acct, g, beta });
+            } catch (error) {
+              // the reel function busy, or failing: the long way, below
+              failed("badges fast", error);
+              kept = "failed";
+            }
+            log({
+              event: "badges",
+              kind: "device-fast",
+              badges: kept,
+              ms: Math.max(0, now() - t0),
+            });
+            // paid unchecked: the check is asked for now, or made here when it cannot be
+            if (kept === "kept") await askCheck(job, g);
+            else kept = null;
+          }
+          if (kept === null) {
+            kept = await badger.deviceGame({ acct, g, beta });
+            log({ event: "badges", kind: "device", badges: kept });
+          }
           if (kept === "kept") {
             const mk = deviceMatchKey(g).slice("match#device#".length);
             tag = await account.tags.assign(deviceGameTarget(acct, mk));
@@ -528,6 +561,96 @@ export function createApi({
     return say(out ? (ok ? "ok" : (out?.why ?? "does-not-replay")) : "had", {
       ...(out && !ok && out.step ? { step: out.step } : {}),
       engine,
+    });
+  }
+
+  // ---------- a device match paid at once, checked after (API.md "Badges") ----------
+
+  // The check of a match `game` paid at once, asked of the push function (an
+  // asynchronous invoke). An ask that fails is no unchecked pay: the check is made here,
+  // in the request, instead.
+  async function askCheck(job, g) {
+    try {
+      if (!startDeviceCheck) throw new Error("no device checks here");
+      await startDeviceCheck({ ...job, tries: 1 });
+      return;
+    } catch (error) {
+      failed("device check ask", error);
+    }
+    await checkDevice(job, g, { tries: 1, inline: true });
+  }
+
+  // The push function's job { acct, record, beta, t, tries }: the recording read back from
+  // the games bucket and checked (badges.deviceCheck). Every end is one `device-check`
+  // line. A check that cannot run (the reel function busy, an engine it does not carry,
+  // its error, the recording not there yet) is asked again in a fresh invocation, ten in
+  // all, then given up with the pay as it was: only a refusal takes pay back. Anything
+  // else throws, and Lambda tries the invocation twice more.
+  async function deviceCheck(job) {
+    const tries = Number.isSafeInteger(job?.tries) ? job.tries : 1;
+    const record =
+      typeof job?.record === "string" && job.record.startsWith("games/browser/")
+        ? job.record
+        : null;
+    let g = null;
+    if (record && readGame) {
+      const text = await readGame(record);
+      try {
+        g = text ? JSON.parse(text)?.game : null;
+      } catch {
+        g = null;
+      }
+    }
+    return checkDevice(job, g, { tries });
+  }
+
+  async function checkDevice(job, g, { tries = 1, inline = false } = {}) {
+    const t0 = now();
+    const say = (check, fields = {}) => {
+      log({
+        event: "device-check",
+        check,
+        ...fields,
+        engine: engineOf(g?.engine),
+        actions: Array.isArray(g?.actions) ? g.actions.length : null,
+        tries,
+        ...(inline ? { inline: true } : {}),
+        ms: Math.max(0, now() - t0),
+      });
+      return { deviceCheck: check };
+    };
+    const acct = typeof job?.acct === "string" ? job.acct : null;
+    if (!acct) return say("bad-job");
+    // asked again later, a fresh invocation each time, VERIFY_TRIES in all; then given
+    // up, the pay as it was
+    const again = async (why) => {
+      if (!inline && startDeviceCheck && tries < VERIFY_TRIES) {
+        await startDeviceCheck({ ...job, tries: tries + 1 });
+        return say("busy", { why });
+      }
+      return say("gave-up", { why });
+    };
+    if (!badger) return say("gave-up", { why: "badges-off" });
+    if (!g) return again("no-record");
+    let out;
+    try {
+      out = await badger.deviceCheck({
+        acct,
+        g,
+        beta: job.beta === true,
+        t: Number.isFinite(job.t) ? job.t : now(),
+      });
+    } catch (error) {
+      if (error instanceof ShareBusy) return again("busy");
+      if (error instanceof CheckUnavailable) return again(error.why);
+      say("failed", { why: String(error?.message ?? error).slice(0, 120) });
+      throw error;
+    }
+    return say(out.check, {
+      ...(out.why ? { why: String(out.why).slice(0, 120) } : {}),
+      ...(out.reversed !== undefined
+        ? { reversed: out.reversed, amount: out.amount ?? 0 }
+        : {}),
     });
   }
 
@@ -880,7 +1003,7 @@ export function createApi({
     }
   }
 
-  return { handle, verify };
+  return { handle, verify, deviceCheck };
 }
 
 const HEADERS = {

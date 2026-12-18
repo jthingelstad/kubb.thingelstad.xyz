@@ -151,8 +151,15 @@ test("the push function answers pushes alone and can only archive what pushes ke
   const f = R.ApiFunction.Properties;
   assert.equal(f.Environment.Variables.API_ROUTES, "push");
   const policy = R.ApiRole.Properties.Policies[0].PolicyDocument.Statement;
+  // a one-device match's recording, read for its background check (API.md "Badges"):
+  // read only, and nothing else of the client's
+  const check = policy.find((s) => s.Sid === "CheckDeviceGames");
+  assert.equal(check.Action, "s3:GetObject");
+  assert.deepEqual(check.Resource, {
+    "Fn::Sub": "${GamesBucket.Arn}/games/browser/*",
+  });
   assert.doesNotMatch(
-    JSON.stringify(policy),
+    JSON.stringify(policy.filter((s) => s !== check)),
     /games\/browser|reports\/|OriginKey/,
   );
   assert.deepEqual(policy.find((s) => s.Sid === "RecordGames").Resource, [
@@ -206,12 +213,26 @@ test("the client function runs behind the edge and can only archive client recor
     R.SiteApiUrlInvokePermission.Properties.InvokedViaFunctionUrl,
     true,
   );
+  // a device match's check runs on the push function (API.md "Badges"): both client
+  // functions may start it, and name it
+  for (const role of ["SiteApiRole", "WebApiRole"]) {
+    const ask = R[role].Properties.Policies[0].PolicyDocument.Statement.map(
+      (s) => s["Fn::If"]?.[1] ?? s,
+    ).find((s) => s.Sid === "DeviceChecks");
+    assert.equal(ask.Action, "lambda:InvokeFunction", role);
+    assert.deepEqual(ask.Resource, {
+      "Fn::Sub":
+        "arn:${AWS::Partition}:lambda:${AWS::Region}:${AWS::AccountId}:function:throwing-wood-api",
+    });
+  }
+  assert.equal(env.CHECK_FUNCTION, R.ApiFunction.Properties.FunctionName);
 });
 
 test("the api role: exactly its grants, no wildcard resource", () => {
   const st = R.ApiRole.Properties.Policies[0].PolicyDocument.Statement;
   const by = Object.fromEntries(st.filter((s) => s.Sid).map((s) => [s.Sid, s]));
   assert.deepEqual(Object.keys(by).sort(), [
+    "CheckDeviceGames",
     "Logs",
     "PitchItems",
     "PushSecret",
@@ -384,8 +405,9 @@ test("the accounts table and the client function's grants for it", () => {
   assert.deepEqual(
     pby.WatchItems.Condition["ForAllValues:StringLike"]["dynamodb:LeadingKeys"],
     // tag#: a kept game's tag (API.md "Tags"); list#: a kept game refreshes its pitch's
-    // row on the list of pitches
-    ["pitch#*", "acct#*", "device#*", "tag#*", "list#*"],
+    // row on the list of pitches; first#: a recount may take a first badge's place in
+    // line (a device match's background check, API.md "Badges")
+    ["pitch#*", "acct#*", "device#*", "tag#*", "list#*", "first#*"],
   );
   assert.deepEqual(pby.RuntimeSecret.Resource, by.RuntimeSecret.Resource);
   const pushEnv = R.ApiFunction.Properties.Environment.Variables;

@@ -218,6 +218,25 @@ export async function startPitchServer({
         : {}),
     };
   }
+  // a device match paid at once, checked after (backend/api/API.md "Badges"): the push
+  // function's asynchronous check, here after the game is answered, one at a time,
+  // tried twice more when it throws, as Lambda does
+  let checking = Promise.resolve();
+  const startDeviceCheck = badgeOptions
+    ? async (job) => {
+        checking = checking.then(async () => {
+          await new Promise((r) => setTimeout(r, 0));
+          for (let i = 0; i < 3; i++) {
+            try {
+              await api.deviceCheck(job);
+              return;
+            } catch (error) {
+              log("device check failed", String(error?.message || error));
+            }
+          }
+        });
+      }
+    : null;
   const api = createApi({
     accounts: accountOptions,
     badges: badgeOptions,
@@ -241,6 +260,7 @@ export async function startPitchServer({
     renderSheet,
     checkShare,
     startVerify,
+    startDeviceCheck,
     verifyMatch,
     reelEngines,
     secret: async () => LOCAL_PUSH_KEY,

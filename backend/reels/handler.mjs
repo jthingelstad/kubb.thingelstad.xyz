@@ -146,7 +146,14 @@ export async function badgesHandler(
   });
   logLine({
     event: "badges",
-    kind: event.badges?.facts ? "facts" : event.badges?.count ? "count" : null,
+    // "final": a device match's facts from its final snapshot, nothing played again
+    kind: event.badges?.facts
+      ? event.badges.facts.final && !event.badges.facts.game
+        ? "final"
+        : "facts"
+      : event.badges?.count
+        ? "count"
+        : null,
     badges: out.ok ? "ok" : out.why,
     engine: out.engine ?? null,
     ms: Date.now() - t0,

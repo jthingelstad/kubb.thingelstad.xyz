@@ -9,6 +9,11 @@
 //               start snapshot that is exactly a new match's (as verify.mjs holds it)
 //       game:   a match played on one device, as `game` keeps it: { engine, start, actions,
 //               hashes? } (the start snapshot held to checkStart the same way)
+//       final:  { engine, snap }, a match on one device read from its final snapshot, as
+//               the device says it ended: the engine's own facts with nothing played again
+//               (milliseconds, where a replay takes seconds) and nothing checked, for the
+//               api's payment at once (API.md "Badges", "Paid at once, checked after");
+//               the facts that need a replay (`behind`, `comeback`) read none
 //       -> { ok: true, engine, match, seats } | { ok: false, why }
 //     job { count: { players: [[record, ...], ...], season? } }
 //       -> { ok: true, engine, counts: [badges.count's answer, ...], adornments }
@@ -56,7 +61,8 @@ async function facts(job, lookup, engines) {
     }
   }
   const g = job.game ?? null;
-  const from = r ?? g;
+  const fin = job.final ?? null;
+  const from = r ?? g ?? fin;
   if (!from || typeof from !== "object") return no("shape");
   const played = majorMinor(from.engine);
   if (!played || !hasBadges(played) || !engines.includes(played))
@@ -78,6 +84,9 @@ async function facts(job, lookup, engines) {
       log: r.log.map((x) => ({ a: x?.a, h: x?.h ?? undefined })),
       players: r.players ?? undefined,
     };
+  } else if (fin && !g) {
+    if (typeof fin.snap !== "string" || !fin.snap) return no("shape");
+    inputs = { start: fin.snap, log: [] };
   } else {
     if (typeof g.start !== "string" || !Array.isArray(g.actions))
       return no("shape");
@@ -89,8 +98,11 @@ async function facts(job, lookup, engines) {
   }
   return withEngine(own, (e) => {
     // a start snapshot only when it is exactly a new match's: a made-up position would
-    // earn what its maker liked (as verify.mjs and the share check hold it)
-    if (typeof inputs.start === "string") {
+    // earn what its maker liked (as verify.mjs and the share check hold it). A final
+    // snapshot is no new match: what it earns is paid at once and checked after, by the
+    // match played again from its start (the api's device check)
+    const finalOnly = !!fin && !r && !g;
+    if (typeof inputs.start === "string" && !finalOnly) {
       let ok = false;
       try {
         ok = e.call("checkStart", { start: inputs.start })?.ok === true;
@@ -104,8 +116,8 @@ async function facts(job, lookup, engines) {
       out = e.call("badges.facts", {
         ...inputs,
         names: "check",
-        checkCpu: true,
-        checkThrows: true,
+        checkCpu: !finalOnly,
+        checkThrows: !finalOnly,
         date: job.date,
         where: job.where,
         ...(job.series ? { series: job.series } : {}),
