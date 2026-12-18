@@ -338,7 +338,9 @@ export function createChips({
         }
       : row.kind === "emote"
         ? { emote: row.emote }
-        : { badge: row.badge, level: row.level }),
+        : row.kind === "gift"
+          ? { gift: row.gift, emote: row.emote ?? null }
+          : { badge: row.badge, level: row.level }),
   });
 
   // GET account/chips: the balance, today's matches paid, the run of wins, the newest

@@ -182,6 +182,7 @@ export function createApi({
         runBadges: badges.runBadges,
         now,
         log,
+        ...(badges.gifts ? { gifts: badges.gifts } : {}),
       })
     : null;
   // accounts: createAccounts's options (accounts.mjs) less the log, or null: closed
