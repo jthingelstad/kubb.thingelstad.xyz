@@ -927,8 +927,19 @@ every badge level an account holds is, those reached before it too (Jamie, 2026-
   (a person on the other team makes it a person's match; a device bot win counts like any
   other); a win by the king adds each of the winner's baseline kubbs still standing (five
   less those the other side knocked down) at 1, 2 or 4 by the same opponents; and each win
-  in a row after the first adds 5, at most 25. Example: a third win in a row against a Club
-  Bot with three baseline kubbs standing is 10 + 10 + 6 + 10 = 36.
+  in a row after the first adds 5 more, never more than that win's own bonus (5 against a
+  Beginner Bot, 10 a Club Bot, 20 a Pro Bot or a person; `streak.capAtWin`, Jamie,
+  2026-12-18) and never more than 25 (`streak.cap`). Example: a third win in a row against
+  a Club Bot with three baseline kubbs standing is 10 + 10 + 6 + 10 = 36; a fifth win in a
+  row against a Beginner Bot with none standing is 10 + 5 + 0 + 5 = 20.
+- **A win the other side gave up early** (Jamie, 2026-12-18). When the other side
+  resigned before the match's fourth turn (`resign.minTurns`), the win pays only the 10
+  for playing (and its beta bonus), and the run of wins stays where it was: neither one
+  more nor broken. The rule means "the side that resigned threw at least two turns of its
+  own", but the engine's facts give the turn the match ended in (`turns`), not each side's
+  turns, so the match's turn count stands in for it. `chipsFields` marks such a seat
+  record `earlyResign: true` when it is kept, and the fast pay and its check compare it
+  (`PAY_FIELDS`). Matches kept before 2026-12-18 are not paid again.
 - **The beta bonus** (Jamie, 2026-12-14: "I would like to give a 20% "bonus" chips for
   games that players play on the test flight or beta builds."). A match played on a
   TestFlight build of an app pays `betaPercent` (20) of its whole payment more, rounded up

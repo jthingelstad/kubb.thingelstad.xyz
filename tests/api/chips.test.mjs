@@ -48,6 +48,7 @@ function setup({ kind = "memory" } = {}) {
     level: "club",
     person: false,
     resigned: false,
+    turns: 12,
   };
   const runBadges = async (job) => {
     if (job.facts) {
@@ -79,6 +80,7 @@ function setup({ kind = "memory" } = {}) {
         match: {
           winner: won ? "A" : "B",
           how: next.how,
+          turns: next.turns,
           people: { A: 1, B: next.person ? 1 : 0 },
           // the base kubbs each side knocked down: B knocked `knocked` of A's
           score: {
@@ -159,7 +161,8 @@ test("a match's chips: played, the win by opponent, kubbs standing, the run", ()
     parts: { played: 10, won: 0, standing: 0, streak: 0 },
     streak: 0,
   });
-  // the third win in a row: +10, and the run's extra stops at 25
+  // the third win in a row: +10, and the run's extra stops at the win's own (Jamie,
+  // 2026-12-18): 5 against a Beginner Bot, 10 a Club Bot, 20 a Pro Bot or a person
   const third = matchChips(rec({ standing: 3 }), 2);
   assert.deepEqual(third.parts, {
     played: 10,
@@ -168,12 +171,58 @@ test("a match's chips: played, the win by opponent, kubbs standing, the run", ()
     streak: 10,
   });
   assert.equal(third.streak, 3);
-  assert.equal(matchChips(rec({}), 20).parts.streak, 25);
+  assert.equal(matchChips(rec({}), 20).parts.streak, 10);
+  assert.equal(matchChips(rec({ opponent: "beginner" }), 20).parts.streak, 5);
+  assert.equal(matchChips(rec({ opponent: "beginner" }), 1).parts.streak, 5);
+  assert.equal(matchChips(rec({ opponent: "pro" }), 20).parts.streak, 20);
+  assert.equal(matchChips(rec({ opponent: "person" }), 3).parts.streak, 15);
+  // `streak.cap` stays the ceiling over all, and without `capAtWin` the run is as before
+  const old = {
+    ...CHIPS_RULES,
+    streak: { step: 5, cap: 25 },
+  };
+  assert.equal(matchChips(rec({}), 20, old).parts.streak, 25);
+  assert.equal(
+    matchChips(rec({ opponent: "pro" }), 20, {
+      ...CHIPS_RULES,
+      streak: { step: 5, cap: 15, capAtWin: true },
+    }).parts.streak,
+    15,
+  );
   // a side that resigned earns nothing
   assert.equal(
     matchChips({ result: "lost", resigned: true, opponent: "pro" }).amount,
     0,
   );
+});
+
+test("a win the other side gave up early pays for playing, and leaves the run where it was", () => {
+  const early = matchChips(
+    { result: "won", opponent: "pro", earlyResign: true },
+    3,
+  );
+  assert.deepEqual(early, {
+    amount: 10,
+    parts: { played: 10, won: 0, standing: 0, streak: 0 },
+    streak: 3,
+  });
+  // from TestFlight, a fifth of the 10
+  assert.equal(
+    matchChips(
+      { result: "won", opponent: "pro", earlyResign: true, beta: true },
+      0,
+    ).amount,
+    12,
+  );
+  // a resignation from the fourth turn on pays the win and keeps the run going
+  const late = matchChips({ result: "won", opponent: "pro" }, 3);
+  assert.deepEqual(late.parts, {
+    played: 10,
+    won: 20,
+    standing: 0,
+    streak: 15,
+  });
+  assert.equal(late.streak, 4);
 });
 
 test("a match from a TestFlight build adds a fifth, rounded up, as its own part", () => {
@@ -193,12 +242,12 @@ test("a match from a TestFlight build adds a fifth, rounded up, as its own part"
     beta: 6,
   });
   assert.equal(won.amount, 32);
-  // the whole payment, the run included: 10 + 10 + 0 + 25 = 45, and 9 more exactly
-  assert.equal(matchChips(rec({}), 20).parts.beta, 9);
-  // 10 + 5 + 0 + 15 is 30: 6 more
+  // the whole payment, the run included: 10 + 20 + 0 + 20 = 50, and 10 more exactly
+  assert.equal(matchChips(rec({ opponent: "pro" }), 20).parts.beta, 10);
+  // 10 + 5 + 0 + 5 is 20: 4 more
   assert.equal(
     matchChips(rec({ opponent: "beginner", standing: 0 }), 3).parts.beta,
-    6,
+    4,
   );
   // integer arithmetic: 10 + 20 + 0 + 5 is 35, 7 more and never 8
   assert.equal(
@@ -234,11 +283,36 @@ test("chipsFields: a person when the other team has one, kubbs standing on a kin
     ),
     { opponent: "person", standing: 3 },
   );
-  // no margin for a resignation or a king toppled early
+  // no margin for a resignation or a king toppled early; a resignation before the
+  // fourth turn is marked early (Jamie, 2026-12-18)
+  assert.deepEqual(
+    chipsFields(
+      { ...match, how: "resigned", turns: 4 },
+      { side: "A", result: "won", vsBot: "club" },
+    ),
+    { opponent: "club", standing: null },
+  );
+  for (const turns of [1, 3, undefined])
+    assert.deepEqual(
+      chipsFields(
+        { ...match, how: "resigned", turns },
+        { side: "A", result: "won", vsBot: "club" },
+      ),
+      { opponent: "club", standing: null, earlyResign: true },
+    );
+  // the side that resigned is not marked: it earns nothing anyway
+  assert.deepEqual(
+    chipsFields(
+      { ...match, how: "resigned", turns: 2 },
+      { side: "B", result: "lost", vsBot: undefined },
+    ),
+    { opponent: "person", standing: null },
+  );
+  // the seat's own `turns` when the match's is missing
   assert.deepEqual(
     chipsFields(
       { ...match, how: "resigned" },
-      { side: "A", result: "won", vsBot: "club" },
+      { side: "A", result: "won", vsBot: "club", turns: 9 },
     ),
     { opponent: "club", standing: null },
   );
@@ -346,19 +420,20 @@ test("the first five matches of the day pay; the run goes on past them", async (
   const s = setup();
   for (let i = 0; i < 7; i++) await s.play({ knocked: 5 });
   let mine = await s.chips.mine(ID);
-  // five club wins with none standing: 20, 25, 30, 35, 40 with the run
-  const matches = 20 + 25 + 30 + 35 + 40;
+  // five club wins with none standing: 20, 25, 30, 30, 30 with the run (at most the
+  // win's 10)
+  const matches = 20 + 25 + 30 + 30 + 30;
   // Played reached Beginner (1) and Club (3): 25 + 50
   assert.equal(mine.balance, matches + 75);
   assert.equal(mine.today.paid, 5);
   assert.equal(mine.streak, 7);
   assert.equal(mine.recent.filter((r) => r.kind === "match").length, 5);
-  // past midnight the kubbs come back, and the run's extra is capped at 25
+  // past midnight the kubbs come back, and the run's extra is still the win's 10
   s.setTime(Date.UTC(2026, 11, 15, 6, 0, 1));
   await s.play({ knocked: 5 });
   mine = await s.chips.mine(ID);
   assert.equal(mine.today.paid, 1);
-  assert.equal(mine.balance, matches + 75 + 10 + 10 + 25);
+  assert.equal(mine.balance, matches + 75 + 10 + 10 + 10);
   // a loss pays 10 and ends the run
   await s.play({ result: "lost" });
   mine = await s.chips.mine(ID);
@@ -506,4 +581,29 @@ test("export carries the balance and every payment", async () => {
   const out = await s.chips.exportOf(ID);
   assert.equal(out.balance, 45);
   assert.equal(out.payments.length, 2);
+});
+
+test("a device match the bot resigned early: played only, the run held; later, the win", async () => {
+  const s = setup();
+  await s.play({ knocked: 5 }); // a club win: 20, the run 1
+  await s.play({ how: "resigned", turns: 3 });
+  let mine = await s.chips.mine(ID);
+  assert.equal(mine.recent[0].amount, 10);
+  assert.equal(mine.streak, 1);
+  const row = (await s.store.query(`acct#${ID}`, "match#")).find(
+    (r) => r.rec.how === "resigned",
+  );
+  assert.equal(row.rec.earlyResign, true);
+  await s.play({ how: "resigned", turns: 4 });
+  mine = await s.chips.mine(ID);
+  // 10 + 10 and the run's 5
+  assert.equal(mine.recent[0].amount, 25);
+  assert.equal(mine.streak, 2);
+});
+
+test("the fast pay and its check agree on an early resignation, or pay again", async () => {
+  const { samePay } = await import("../../backend/api/badges.mjs");
+  const rec = { result: "won", opponent: "club", standing: null };
+  assert.equal(samePay(rec, { ...rec }), true);
+  assert.equal(samePay(rec, { ...rec, earlyResign: true }), false);
 });

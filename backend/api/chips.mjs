@@ -96,8 +96,12 @@ export function nextMidnight(ms, zone = DEFAULT_ZONE) {
 // What the api keeps beside a seat's record for its chips, from the match's facts
 // (badges.facts `match`): who it played (a person when the other team has one, else the
 // strongest bot there) and, for a win by the king, the winner's baseline kubbs still
-// standing (five less those the other side knocked down).
-export function chipsFields(match, rec) {
+// standing (five less those the other side knocked down); and, for a win because the
+// other side resigned, `earlyResign` when it resigned before the match's fourth turn
+// (`resign.minTurns`; Jamie, 2026-12-18). The facts say how many turns the match ran
+// (`turns`, the turn it ended in), not how many each side threw: a match that ended in
+// its fourth turn or later had two turns from the side that resigned, or very nearly.
+export function chipsFields(match, rec, rules = RULES) {
   if (!match || typeof match !== "object" || !rec) return {};
   const other = rec.side === "A" ? "B" : "A";
   const people = Number(match.people?.[other] ?? 0);
@@ -109,13 +113,21 @@ export function chipsFields(match, rec) {
     if (Number.isFinite(knocked))
       standing = Math.max(0, Math.min(5, 5 - knocked));
   }
-  return { opponent, standing };
+  const turns = Number(match.turns ?? rec.turns);
+  const early =
+    rec.result === "won" &&
+    match.how === "resigned" &&
+    !(Number.isFinite(turns) && turns >= (rules.resign?.minTurns ?? 0));
+  return { opponent, standing, ...(early ? { earlyResign: true } : {}) };
 }
 
 // One match's chips for a seat record (pure): `streak` the wins in a row before it.
 // -> { amount, parts: { played, won, standing, streak, beta? }, streak } (the streak
 // after it). A seat played from a TestFlight build (`rec.beta`, API.md "Chips") adds
-// `betaPercent` of the rest, rounded up, as `parts.beta`.
+// `betaPercent` of the rest, rounded up, as `parts.beta`. The run's part is at most the
+// win's own (`streak.cap` the ceiling over all), and a win the other side gave up
+// early (`rec.earlyResign`) pays only for playing and leaves the run where it was
+// (Jamie, 2026-12-18).
 export function matchChips(rec, streak = 0, rules = RULES) {
   const opp = OPPONENTS.includes(rec?.opponent) ? rec.opponent : "beginner";
   const won = rec?.result === "won";
@@ -124,20 +136,33 @@ export function matchChips(rec, streak = 0, rules = RULES) {
   if (rec?.resigned === true && !won) return { amount: 0, parts, streak: 0 };
   parts.played = rules.played;
   let next = 0;
+  if (won && rec.earlyResign === true)
+    return {
+      amount: applyBeta(rec, parts, parts.played, rules),
+      parts,
+      streak,
+    };
   if (won) {
     next = streak + 1;
     parts.won = rules.win[opp] ?? 0;
     if (Number.isInteger(rec.standing))
       parts.standing = (rules.standing[opp] ?? 0) * rec.standing;
-    parts.streak = Math.min(rules.streak.cap, rules.streak.step * (next - 1));
+    parts.streak = Math.min(
+      rules.streak.cap,
+      rules.streak.step * (next - 1),
+      rules.streak.capAtWin === true ? parts.won : Infinity,
+    );
   }
-  let amount = parts.played + parts.won + parts.standing + parts.streak;
-  if (rec?.beta === true && amount > 0) {
-    // integer arithmetic, so 20% of 35 is 7 and never 7.000000000000001 rounded to 8
-    parts.beta = Math.ceil((amount * (rules.betaPercent ?? 0)) / 100);
-    amount += parts.beta;
-  }
-  return { amount, parts, streak: next };
+  const amount = parts.played + parts.won + parts.standing + parts.streak;
+  return { amount: applyBeta(rec, parts, amount, rules), parts, streak: next };
+}
+
+// The beta bonus added to `amount` (and kept as `parts.beta`): the whole payment.
+function applyBeta(rec, parts, amount, rules) {
+  if (rec?.beta !== true || amount <= 0) return amount;
+  // integer arithmetic, so 20% of 35 is 7 and never 7.000000000000001 rounded to 8
+  parts.beta = Math.ceil((amount * (rules.betaPercent ?? 0)) / 100);
+  return amount + parts.beta;
 }
 
 // The levels a badge row holds: every level up to its `level` (a level once reached

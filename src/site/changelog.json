@@ -1,6 +1,16 @@
 [
   {
     "part": "web",
+    "version": "3.2.11",
+    "date": "2026-12-18",
+    "engine": "3.2.0",
+    "notes": [
+      "A run of wins now adds at most as many chips as the win itself: 5 against a Beginner Bot, 10 against a Club Bot, 20 against a Pro Bot or a person.",
+      "A win because the other side gave up in the first three turns pays the chips for playing, and your run of wins waits for the next one."
+    ]
+  },
+  {
+    "part": "web",
     "version": "3.2.10",
     "date": "2026-12-18",
     "engine": "3.2.0",
