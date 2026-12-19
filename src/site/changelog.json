@@ -1,6 +1,29 @@
 [
   {
     "part": "web",
+    "version": "3.2.18",
+    "date": "2026-12-18",
+    "engine": "3.2.0",
+    "notes": [
+      "Throwing Wood 3.2 is in the App Store for iPhone, iPad and Apple TV. Older versions show an update card, and online play with the web works again once you update."
+    ]
+  },
+  {
+    "part": "iphone",
+    "version": "3.2.0",
+    "channel": "app-store",
+    "date": "2026-12-18",
+    "build": 908,
+    "engine": "3.2.0",
+    "notes": [
+      "Make a free account to keep your name, earn badges and chips, and spend chips on emotes to send during a match.",
+      "Pick a pitch from one list, follow the ones you like, and play your friends there again and again.",
+      "New throws: tap THROW, set the arc, and the release tells you if you let go early, on time or late.",
+      "The Apple TV gets 3.2 too."
+    ]
+  },
+  {
+    "part": "web",
     "version": "3.2.17",
     "date": "2026-12-18",
     "engine": "3.2.0",
