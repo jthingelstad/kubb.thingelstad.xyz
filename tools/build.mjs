@@ -151,20 +151,33 @@ export async function writeAssociation(root, team) {
   );
 }
 
-export function androidLinks(fingerprint) {
-  if (!fingerprint) return [];
+// The GitHub Preview APK's signing certificate (throwingwood-android
+// docs/PREVIEW.md; every Preview release names it). Public, like any APK's.
+export const ANDROID_PREVIEW_CERT =
+  "D1:63:D9:5D:CF:3B:9C:B2:25:48:2C:19:A8:75:6A:FB:5E:10:49:55:FD:28:43:13:73:EF:AE:CF:6B:AE:74:67";
+
+function androidTarget(pkg, fingerprint) {
   if (!/^([A-F0-9]{2}:){31}[A-F0-9]{2}$/.test(fingerprint))
     throw new Error("Invalid Android signing fingerprint");
-  return [
-    {
-      relation: ["delegate_permission/common.handle_all_urls"],
-      target: {
-        namespace: "android_app",
-        package_name: "com.throwingwood.app",
-        sha256_cert_fingerprints: [fingerprint],
-      },
+  return {
+    relation: ["delegate_permission/common.handle_all_urls"],
+    target: {
+      namespace: "android_app",
+      package_name: pkg,
+      sha256_cert_fingerprints: [fingerprint],
     },
-  ];
+  };
+}
+
+// The Play app's entry waits for its signing fingerprint
+// (ANDROID_CERT_SHA256); the Preview's is always published.
+export function androidLinks(fingerprint, preview = ANDROID_PREVIEW_CERT) {
+  const links = [];
+  if (fingerprint)
+    links.push(androidTarget("com.throwingwood.app", fingerprint));
+  if (preview)
+    links.push(androidTarget("com.throwingwood.app.preview", preview));
+  return links;
 }
 export async function buildSite({
   production = process.env.KUBB_PRODUCTION === "true",

@@ -3,15 +3,30 @@ import test from "node:test";
 import { generateKeyPairSync } from "node:crypto";
 import { buildChannel, isBetaBuild } from "../../backend/api/accounts.mjs";
 import { fcmSender } from "../../backend/api/fcm.mjs";
-import { androidLinks } from "../../tools/build.mjs";
+import { ANDROID_PREVIEW_CERT, androidLinks } from "../../tools/build.mjs";
 
-test("links require the release fingerprint and never authorize debug", () => {
-  assert.deepEqual(androidLinks(""), []);
+test("links name the Play app only with its fingerprint and never authorize debug", () => {
+  assert.deepEqual(androidLinks("", ""), []);
   assert.throws(() => androidLinks("debug"));
   const hash = Array(32).fill("AB").join(":");
-  const [{ target }] = androidLinks(hash);
+  const [{ target }] = androidLinks(hash, "");
   assert.equal(target.package_name, "com.throwingwood.app");
   assert.deepEqual(target.sha256_cert_fingerprints, [hash]);
+});
+
+test("the Preview APK's links verify without the Play fingerprint", () => {
+  const links = androidLinks("");
+  assert.equal(links.length, 1);
+  assert.equal(links[0].target.package_name, "com.throwingwood.app.preview");
+  assert.deepEqual(links[0].target.sha256_cert_fingerprints, [
+    ANDROID_PREVIEW_CERT,
+  ]);
+  const both = androidLinks(Array(32).fill("AB").join(":"));
+  assert.deepEqual(
+    both.map((l) => l.target.package_name),
+    ["com.throwingwood.app", "com.throwingwood.app.preview"],
+  );
+  assert.ok(both.every((l) => !l.target.package_name.endsWith(".debug")));
 });
 
 test("Play test track is an app beta only", () => {
