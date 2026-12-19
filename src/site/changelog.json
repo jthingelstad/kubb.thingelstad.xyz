@@ -1,6 +1,15 @@
 [
   {
     "part": "web",
+    "version": "3.2.19",
+    "date": "2026-12-19",
+    "engine": "3.2.0",
+    "notes": [
+      "The Android preview download is now Preview 3. Pitch links you're sent open the app instead of the browser. Install it over Preview 2 and your saved game stays."
+    ]
+  },
+  {
+    "part": "web",
     "version": "3.2.18",
     "date": "2026-12-18",
     "engine": "3.2.0",
