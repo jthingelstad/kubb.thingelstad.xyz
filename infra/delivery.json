@@ -101,9 +101,14 @@
                   {
                     "StringEquals": {
                       "token.actions.githubusercontent.com:aud": "sts.amazonaws.com",
-                      "token.actions.githubusercontent.com:sub": {
-                        "Fn::Sub": "repo:jthingelstad@5351/kubb.thingelstad.xyz@${RepositoryId}:ref:refs/heads/main"
-                      }
+                      "token.actions.githubusercontent.com:sub": [
+                        {
+                          "Fn::Sub": "repo:jthingelstad@5351/kubb.thingelstad.xyz@${RepositoryId}:ref:refs/heads/main"
+                        },
+                        {
+                          "Fn::Sub": "repo:jthingelstad@5351/throwingwood-web@${RepositoryId}:ref:refs/heads/main"
+                        }
+                      ]
                     }
                   },
                   {
@@ -111,7 +116,10 @@
                       "token.actions.githubusercontent.com:aud": "sts.amazonaws.com"
                     },
                     "StringLike": {
-                      "token.actions.githubusercontent.com:sub": "repo:jthingelstad@5351/kubb.thingelstad.xyz@*:ref:refs/heads/main"
+                      "token.actions.githubusercontent.com:sub": [
+                        "repo:jthingelstad@5351/kubb.thingelstad.xyz@*:ref:refs/heads/main",
+                        "repo:jthingelstad@5351/throwingwood-web@*:ref:refs/heads/main"
+                      ]
                     }
                   }
                 ]
