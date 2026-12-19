@@ -797,8 +797,11 @@ test("the delivery role trusts only main of this repository", async () => {
   const trust = JSON.stringify(
     delivery.Resources.DeploymentRole.Properties.AssumeRolePolicyDocument,
   );
+  // Both names while the repository is renamed to throwingwood-web; the old
+  // one goes once the rename is done.
   assert.ok(trust.includes("repo:jthingelstad@5351/kubb.thingelstad.xyz@"));
-  assert.equal(trust.match(/ref:refs\/heads\/main/g).length, 2);
+  assert.ok(trust.includes("repo:jthingelstad@5351/throwingwood-web@"));
+  assert.equal(trust.match(/ref:refs\/heads\/main/g).length, 4);
   assert.doesNotMatch(trust, /pull_request|environment:/);
   const deployment = await json("infra/deployment.json");
   assert.equal(deployment.stackTags.Project, "kubb-xyz");
