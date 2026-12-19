@@ -5,8 +5,8 @@
 // game."). The web game's own page, /web/, is part of / since the 1.0 design.
 //
 // Every picture is a real capture: the web game in Playwright, the iPhone app's
-// App Store screenshots (throwingwood-ios docs/store), the Playdate game's
-// launcher card (playdate-kubb source/launcher/card.png) and a frame of a
+// App Store screenshots (throwingwood-apple docs/store), the Playdate game's
+// launcher card (throwingwood-playdate source/launcher/card.png) and a frame of a
 // gameplay clip (public/landing/video/, fixed files made before web 3.0.24). They live in
 // public/landing/ as WebP; img() reads each one's size from the file, so the
 // page holds its place before it loads.
@@ -367,7 +367,7 @@ const icon = (name) =>
 // of showing the different 'platforms' (Web, iPhone, iPad, TV, Vision Pro, Playdate)"),
 // led by what matters to a group: one match across any mix of them. Each item says what
 // is true of the build people can get today: the TV's and the headset's words are their
-// App Store listings' (throwingwood-ios docs/store/LISTING.md), and until App Review
+// App Store listings' (throwingwood-apple docs/store/LISTING.md), and until App Review
 // releases them they say "In beta" and point at /ios/, where the TestFlight is (the
 // TestFlight link itself stays on /ios/ alone). A plain list, no cards (2026-12-15).
 export function platforms(config = {}, inStore = {}) {
@@ -624,7 +624,7 @@ export function storeSections() {
 }
 
 // /ios/'s Apple TV and Apple Vision Pro, the same App Store record as the iPhone app.
-// Their words are their App Store listings' (throwingwood-ios docs/store/LISTING.md,
+// Their words are their App Store listings' (throwingwood-apple docs/store/LISTING.md,
 // tvOS and visionOS 1.9.0). Until App Review releases one (APPLE_TV_IN_STORE,
 // VISION_IN_STORE) its section says it is in beta and points at the TestFlight
 // section below; once released, at the App Store.
@@ -717,7 +717,7 @@ ${signup()}`;
 // by their URLs there: one copy of each. The CSP allows that one origin for
 // images and media (src/site/csp.mjs). When the Playdate site moves to a new
 // build, change PLAYDATE_BUILD to its URL, size and notes. The version shown
-// is read from the file's own name (`make release` in playdate-kubb names it
+// is read from the file's own name (`make release` in throwingwood-playdate names it
 // from the game's pdxinfo), so the page never names another.
 export const PLAYDATE_MEDIA = "https://playdate.thingelstad.xyz/throwing-wood";
 export const PLAYDATE_REEL = `${PLAYDATE_MEDIA}/reel/throwing-wood-3.2.0`;
@@ -872,7 +872,7 @@ ${signup()}`;
 // (tools/pieces.mjs) drawn by public/js/pieces.js. Its words are kubb-engine's
 // docs/SESSION.md "Wood": one block of wood each, the chamfer, the rounded baton ends,
 // the carved crown, the paint a picture on the wood; the Vision Pro draws these models
-// (throwingwood-ios docs/VISIONOS.md). Without a build's file there is no section.
+// (throwingwood-apple docs/VISIONOS.md). Without a build's file there is no section.
 function piecesSection(pieces) {
   if (!pieces?.url || !pieces.sets?.length) return "";
   const sets = pieces.sets
@@ -900,7 +900,7 @@ function piecesSection(pieces) {
 // Kubb engine is"). Every claim is from kubb-engine's docs or the clients':
 // docs/notes/real-games.md, docs/reference (REALCLIPS) and reference-engine.md for
 // the checks, DETERMINISM.md and VERSIONING.md for the hashes and versions,
-// throwingwood-ios docs/ROOMS-CLIENT.md for the cross-play matches.
+// throwingwood-apple docs/ROOMS-CLIENT.md for the cross-play matches.
 function engine({ tinylytics, config = {} }) {
   const body = `<section class="hero">
   <div class="frame hero__inner">

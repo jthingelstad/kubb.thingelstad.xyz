@@ -1,6 +1,6 @@
 // The Black & White scene (engine id `bw`; docs/SCENES.md): the Playdate game's own
 // look, opened to every game (the owner: "This IS the Playdate"). Pure black and white,
-// 1-bit, as playdate-kubb's render/world.lua draws it: white ground and sky, black
+// 1-bit, as throwingwood-playdate's render/world.lua draws it: white ground and sky, black
 // lines, a sparse dithered rough past the pitch (its own pattern for each surface),
 // pieces white with black faces where they turn from the light, black ink and solid
 // black shadows. Every grey is a dither pattern, never a tint: Team A's band is a 50%

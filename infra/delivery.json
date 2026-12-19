@@ -1,6 +1,6 @@
 {
   "AWSTemplateFormatVersion": "2010-09-09",
-  "Description": "kubb.thingelstad.xyz GitHub OIDC publication from main only: the site files and the api function code",
+  "Description": "throwingwood-web GitHub OIDC publication from main only: the site files and the api function code",
   "Parameters": {
     "SiteBucket": {
       "Type": "String",
@@ -19,7 +19,7 @@
       "Type": "String",
       "Default": "",
       "AllowedPattern": "^$|^[0-9]+$",
-      "Description": "GitHub's numeric id of jthingelstad/kubb.thingelstad.xyz. Empty until the repository exists: then the trust matches the repository by name with any id."
+      "Description": "GitHub's numeric id of jthingelstad/throwingwood-web. Empty until the repository exists: then the trust matches the repository by name with any id."
     },
     "ApiFunctionName": {
       "Type": "String",
@@ -82,7 +82,7 @@
         "cfn-lint": { "config": { "ignore_checks": ["W3037"] } }
       },
       "Properties": {
-        "Description": "Publishes the verified main build of kubb.thingelstad.xyz and its api function code",
+        "Description": "Publishes the verified main build of throwingwood-web and its api function code",
         "MaxSessionDuration": 3600,
         "AssumeRolePolicyDocument": {
           "Version": "2012-10-17",
@@ -101,14 +101,9 @@
                   {
                     "StringEquals": {
                       "token.actions.githubusercontent.com:aud": "sts.amazonaws.com",
-                      "token.actions.githubusercontent.com:sub": [
-                        {
-                          "Fn::Sub": "repo:jthingelstad@5351/kubb.thingelstad.xyz@${RepositoryId}:ref:refs/heads/main"
-                        },
-                        {
-                          "Fn::Sub": "repo:jthingelstad@5351/throwingwood-web@${RepositoryId}:ref:refs/heads/main"
-                        }
-                      ]
+                      "token.actions.githubusercontent.com:sub": {
+                        "Fn::Sub": "repo:jthingelstad@5351/throwingwood-web@${RepositoryId}:ref:refs/heads/main"
+                      }
                     }
                   },
                   {
@@ -116,10 +111,7 @@
                       "token.actions.githubusercontent.com:aud": "sts.amazonaws.com"
                     },
                     "StringLike": {
-                      "token.actions.githubusercontent.com:sub": [
-                        "repo:jthingelstad@5351/kubb.thingelstad.xyz@*:ref:refs/heads/main",
-                        "repo:jthingelstad@5351/throwingwood-web@*:ref:refs/heads/main"
-                      ]
+                      "token.actions.githubusercontent.com:sub": "repo:jthingelstad@5351/throwingwood-web@*:ref:refs/heads/main"
                     }
                   }
                 ]

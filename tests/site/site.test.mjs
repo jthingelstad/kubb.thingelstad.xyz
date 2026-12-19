@@ -797,17 +797,15 @@ test("the delivery role trusts only main of this repository", async () => {
   const trust = JSON.stringify(
     delivery.Resources.DeploymentRole.Properties.AssumeRolePolicyDocument,
   );
-  // Both names while the repository is renamed to throwingwood-web; the old
-  // one goes once the rename is done.
-  assert.ok(trust.includes("repo:jthingelstad@5351/kubb.thingelstad.xyz@"));
   assert.ok(trust.includes("repo:jthingelstad@5351/throwingwood-web@"));
-  assert.equal(trust.match(/ref:refs\/heads\/main/g).length, 4);
+  assert.doesNotMatch(trust, /kubb\.thingelstad\.xyz@/);
+  assert.equal(trust.match(/ref:refs\/heads\/main/g).length, 2);
   assert.doesNotMatch(trust, /pull_request|environment:/);
   const deployment = await json("infra/deployment.json");
   assert.equal(deployment.stackTags.Project, "kubb-xyz");
   assert.equal(
     deployment.stackTags.Repository,
-    "jthingelstad/kubb.thingelstad.xyz",
+    "jthingelstad/throwingwood-web",
   );
 });
 
@@ -1143,7 +1141,7 @@ test("/privacy/ and /support/: accounts, optional, no age question", () => {
   );
   assert.match(support, /<h3>How do I delete my account\?<\/h3>/);
   assert.match(support, /Press DELETE ACCOUNT and confirm/);
-  // the 2.1 apps make accounts too (throwingwood-ios docs/DISTRIBUTION.md "From 2.1")
+  // the 2.1 apps make accounts too (throwingwood-apple docs/DISTRIBUTION.md "From 2.1")
   assert.match(support, /on the web or in the iPhone and iPad app/);
   assert.match(privacy, /on the website or in the iPhone and iPad app/);
   assert.match(
@@ -1881,7 +1879,7 @@ test("while the App Store's app cannot play the web online, /ios/ says so", () =
   else assert.doesNotMatch(html, /data-test="online-note"/);
 });
 
-// The apps' anonymous counts (throwingwood-ios docs/ANALYTICS.md, 2026-12-02): /privacy/
+// The apps' anonymous counts (throwingwood-apple docs/ANALYTICS.md, 2026-12-02): /privacy/
 // says what they send and never again that the iPhone app counts nothing.
 test("/privacy/: the apps' anonymous counts", () => {
   const privacy = PAGES.find((p) => p.path === "/privacy/").render({
@@ -1965,7 +1963,7 @@ test("/: the Android preview links to the published APK and its install steps", 
   assert.match(android, /Android <span class="platform__tag">3\.2 PREVIEW</);
   assert.match(android, /64-bit device running Android 10 or newer/);
   const releases =
-    "https://github.com/jthingelstad/throwingwood-android/releases";
+    "https://github.com/jthingelstad/throwingwood-kotlin/releases";
   assert.ok(
     android.includes(
       `href="${releases}/download/v3.2.0-preview.3/Throwing-Wood-3.2.0-preview.3.apk"`,

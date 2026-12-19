@@ -199,7 +199,7 @@ Web (done in step 4): `src/net/pitch-client.js` (the pitch client, replacing
 HTTPS calls (replacing `src/net/ask.js`). docs/MULTIPLAYER.md "What the iPhone app
 mirrors" is the list for the iPhone.
 
-iPhone (`throwingwood-ios`): `RoomsClient.swift`, `Transport.swift` (its
+iPhone (`throwingwood-apple`): `RoomsClient.swift`, `Transport.swift` (its
 `maximumMessageSize = 32 * 1024` had to be raised, a join with the full state being
 larger: it is `256 * 1024` since 2026-11-21),
 `PitchController.swift`, `OnlinePitch.swift`.
@@ -308,7 +308,7 @@ Each step is its own pull request.
    records.
 4. The web client: `tools/pitch-dev.mjs` and `wrangler dev` for local play. Merged and
    live on 2026-11-21 (web 0.9.0): the cutover.
-5. The iPhone client: on `main` of `throwingwood-ios`.
+5. The iPhone client: on `main` of `throwingwood-apple`.
 6. Cutover, then delete the whole old rooms stack: done on 2026-11-21 (section 12,
    "What cutover deleted"), with the old stored games, on the owner's approval.
 

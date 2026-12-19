@@ -4,7 +4,7 @@
 // scene's file; tests/render/scenery-list.test.mjs writes them to
 // tests/fixtures/scenery.json and fails when the two disagree, and the iPhone app
 // copies that file into its own test fixtures and holds its Swift tables to it
-// (throwingwood-ios docs/RENDER.md "Scenery"). A place is metres in Team A's frame
+// (throwingwood-apple docs/RENDER.md "Scenery"). A place is metres in Team A's frame
 // (x across, y up the pitch from Team A's baseline); sizes are metres; angles degrees.
 // Drawing only: none of it is in the engine or the physics.
 import { tune as park, THINGS as parkThings, BLANKET } from "./park.js";

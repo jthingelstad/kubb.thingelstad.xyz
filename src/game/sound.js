@@ -1,4 +1,4 @@
-// The knocks and the king's chord (playdate-kubb AGENTS.md "Knocks"): nine
+// The knocks and the king's chord (throwingwood-playdate AGENTS.md "Knocks"): nine
 // recorded takes of a baton on a kubb, played through Web Audio at each
 // piece's first touch. A random take, never the last one and, when it can,
 // not one still sounding, at a rate of 1 +- rateSpread, so knocks that come

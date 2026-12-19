@@ -1100,7 +1100,7 @@ null`), so the teams hold only who is on and the computer seats, and a PLAY AGAI
 
 ## What the iPhone app mirrors
 
-The iPhone app (`../throwingwood-ios`, its docs/ONLINE.md) speaks the same wire and must
+The iPhone app (`../throwingwood-apple`, its docs/ONLINE.md) speaks the same wire and must
 keep these the same, or the two disagree on screen:
 
 - A scene's picture (web 3.0.5, docs/SCENES.md "A scene's picture"): one picture per

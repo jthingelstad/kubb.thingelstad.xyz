@@ -45,7 +45,7 @@ import { deployWebApi } from "./web-api-deploy.mjs";
 import { deliveries as emoteDeliveries, refuseUnpublished } from "./emotes.mjs";
 import { bundlePages } from "./pages-bundle.mjs";
 
-const REPOSITORY = "jthingelstad/kubb.thingelstad.xyz";
+const REPOSITORY = "jthingelstad/throwingwood-web";
 const LOCAL_ROLE = ":assumed-role/ProjectsCloudEngineer/";
 const ci = process.env.GITHUB_ACTIONS === "true";
 const config = JSON.parse(await fs.readFile("infra/deployment.json", "utf8"));

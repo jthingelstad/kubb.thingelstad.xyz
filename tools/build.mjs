@@ -151,7 +151,7 @@ export async function writeAssociation(root, team) {
   );
 }
 
-// The GitHub Preview APK's signing certificate (throwingwood-android
+// The GitHub Preview APK's signing certificate (throwingwood-kotlin
 // docs/PREVIEW.md; every Preview release names it). Public, like any APK's.
 export const ANDROID_PREVIEW_CERT =
   "D1:63:D9:5D:CF:3B:9C:B2:25:48:2C:19:A8:75:6A:FB:5E:10:49:55:FD:28:43:13:73:EF:AE:CF:6B:AE:74:67";

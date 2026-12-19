@@ -7,7 +7,7 @@
 //
 // art/app-icon.png is the iPhone app's default icon, Park (Jamie, 2026-12-17: "make
 // the icon for the PWA for play. The same as the default icon for the iOS app."): a
-// byte-for-byte copy of throwingwood-ios
+// byte-for-byte copy of throwingwood-apple
 // ThrowingWood/Assets.xcassets/AppIcon.appiconset/AppIcon.png, 1024 x 1024, which its
 // make-app-icons draws. Copy it again when that icon changes. It is full bleed, so the
 // maskable icon is the same picture: a launcher's mask trims the edges as the iPhone's

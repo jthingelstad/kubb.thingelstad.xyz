@@ -107,11 +107,12 @@ export const ref = (url, placement) =>
 
 // The other places the game lives (the /ios/ and /playdate/ pages).
 export const ENGINE_REPO = "https://github.com/jthingelstad/kubb-engine";
-export const WEB_REPO = "https://github.com/jthingelstad/kubb.thingelstad.xyz";
-export const IOS_REPO = "https://github.com/jthingelstad/throwingwood-ios";
+export const WEB_REPO = "https://github.com/jthingelstad/throwingwood-web";
+export const IOS_REPO = "https://github.com/jthingelstad/throwingwood-apple";
 export const ANDROID_REPO =
-  "https://github.com/jthingelstad/throwingwood-android";
-export const PLAYDATE_REPO = "https://github.com/jthingelstad/playdate-kubb";
+  "https://github.com/jthingelstad/throwingwood-kotlin";
+export const PLAYDATE_REPO =
+  "https://github.com/jthingelstad/throwingwood-playdate";
 
 // Pin the APK and its installation instructions to the same GitHub prerelease.
 const androidBuild = "3.2.0-preview.3";

@@ -227,7 +227,7 @@ const longestFirst = (swaps) =>
 // for the log): a whole string under one of these keys, or in a list under one; and the
 // keys of these objects, which are player ids. Anywhere else a string that equals an id is
 // the engine's own word (a player typed "Turn" has the id `turn`, and the snapshot a `turn`
-// of its own: Codex on throwingwood-ios#339), so it is never swapped there; the leak check
+// of its own: Codex on throwingwood-apple#339), so it is never swapped there; the leak check
 // then cuts that part rather than send one that no longer restores.
 const IDENTITY_VALUES = new Set([
   "id",

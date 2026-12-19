@@ -302,7 +302,7 @@ test("no build is shut out for a version the store lacks; online play may wait o
 });
 
 test("it stays tiny", () => {
-  // the apps read at most 16 KB (throwingwood-ios AppVersions.maxBytes)
+  // the apps read at most 16 KB (throwingwood-apple AppVersions.maxBytes)
   const text = JSON.stringify(versionsFile(release)) + "\n";
   assert.ok(text.length < 2048, `${text.length} bytes`);
 });

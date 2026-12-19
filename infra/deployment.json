@@ -23,7 +23,7 @@
   "stackTags": {
     "Application": "Thingelstad",
     "Project": "kubb-xyz",
-    "Repository": "jthingelstad/kubb.thingelstad.xyz",
+    "Repository": "jthingelstad/throwingwood-web",
     "ManagedBy": "cloudformation",
     "Environment": "production"
   },
