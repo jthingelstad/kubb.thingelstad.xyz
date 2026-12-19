@@ -65,7 +65,7 @@ browser tab's freshness, never cached.
 }
 ```
 
-The fields are a contract with the Apple apps (throwingwood-ios docs/ONLINE.md "Telling
+The fields are a contract with the Apple apps (throwingwood-apple docs/ONLINE.md "Telling
 a player to update"). A reader ignores fields it does not know, and treats a file it
 cannot read, or whose `schema` is not one it knows, as no file at all: nothing changes.
 Everything after `ios` was added on 2026-12-08 beside the first file's fields, so the

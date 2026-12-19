@@ -1,12 +1,12 @@
 # Kubb: Throwing Wood on the web: design
 
-The Playdate game (`playdate-kubb`) brought to the browser at
+The Playdate game (`throwingwood-playdate`) brought to the browser at
 https://kubb.thingelstad.xyz (https://throwingwood.com since 2026-11-17), with one thing the Playdate cannot do: friends on one
 pitch, each in their own browser. Written 2026-11-15, before any code. Decisions marked
 (Jamie) were Jamie's on 2026-11-15; the rest are the builder's.
 
 Read the Playdate game's `docs/DESIGN.md` first (sibling checkout
-`../playdate-kubb/`): dimensions, camera, the clock throw, physics, rules, notation.
+`../throwingwood-playdate/`): dimensions, camera, the clock throw, physics, rules, notation.
 This document only says what is different on the web.
 
 ## 1. What it is

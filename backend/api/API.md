@@ -113,7 +113,7 @@ The match's tags (`context.pitchTag`, `context.gameTag`, Jamie 2026-12-18: "matc
 tags that can be used to attach") are accepted, and no client sends them yet. A game's
 tag looks up (`tag/<TAG>`) to its players' names and tags, so a report with one is
 linked to an account: the clients send them once Jamie has decided the privacy page and
-the stores' answers (throwingwood-ios `docs/DISTRIBUTION.md`, "Error reports and match
+the stores' answers (throwingwood-apple `docs/DISTRIBUTION.md`, "Error reports and match
 tags").
 
 | Part      | What it holds                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
@@ -190,13 +190,13 @@ from a release build, and only while `features.errorReports` in `/versions.json`
 credentials; any answer, `429 too-many` included, is final.
 
 **Symbolicating an app's stack.** A `<binary> +0x<offset>` frame names its build by the
-report's `version` and `build`. `scripts/testflight.sh` in throwingwood-ios archives each
+report's `version` and `build`. `scripts/testflight.sh` in throwingwood-apple archives each
 upload under `build/testflight/<version>-<build>/` (the Apple TV's and Vision Pro's under
 `tvOS/` and `visionOS/`) and keeps it, its dSYMs in the `.xcarchive`'s `dSYMs/`, and uploads
 them to App Store Connect too. On the Mac that made the upload (Otto): `dwarfdump --uuid`
 on the dSYM shows the binary's UUID, and `atos -arch arm64 -o <Binary>.dSYM/Contents/Resources/DWARF/<Binary> -l <text> <text + offset>`,
 `<text>` the binary's `__TEXT` address (`0x100000000` for an app's executable, `0` for a
-framework; `otool -l` shows it), names the function, file and line (throwingwood-ios `docs/DISTRIBUTION.md` "Error
+framework; `otool -l` shows it), names the function, file and line (throwingwood-apple `docs/DISTRIBUTION.md` "Error
 reports"). Android's frames need nothing: its release is not minified (`isMinifyEnabled =
 false`), so there is no R8 mapping to keep; one is kept with the build if that changes.
 

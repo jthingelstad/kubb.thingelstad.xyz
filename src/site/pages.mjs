@@ -13,7 +13,7 @@ import { CHANGELOG_PAGES } from "./changelog.mjs";
 import { MARKDOWN_PAGES, fragment } from "./markdown.mjs";
 import { signup } from "./newsletter.mjs";
 
-// HOW TO PLAY, the Playdate game's six cards (playdate-kubb
+// HOW TO PLAY, the Playdate game's six cards (throwingwood-playdate
 // source/core/howtoplay.lua), in sentence case. The sixth card (the score
 // sheet and the Playdate's games list) is left out: the web game keeps no
 // games list yet.
@@ -104,9 +104,9 @@ ${signup()}`;
 // project where there is no company, it's just me"). The iPhone app's App Store
 // listing links here, so it covers both the website and the app. Keep it in step
 // with what the game keeps: AGENTS.md "Recorded games", "Reports", "Replays",
-// "Analytics", "The site" (the newsletter) and throwingwood-ios
+// "Analytics", "The site" (the newsletter) and throwingwood-apple
 // docs/DISTRIBUTION.md and docs/ANALYTICS.md (the apps' anonymous counts, 2026-12-02); the match against the computer kept on the device
-// (src/game/solo-save.js, throwingwood-ios docs/MATCH.md), and the footer's photo,
+// (src/game/solo-save.js, throwingwood-apple docs/MATCH.md), and the footer's photo,
 // the shared owner's avatar from avatars.micro.blog (src/site/layout.mjs footer, the
 // CSP's img-src), shown on every page but the game's own. Accounts (on for everyone on
 // the web, Jamie, 2026-12-09): docs/CLIENT.md "Accounts" and backend/api/API.md
@@ -115,7 +115,7 @@ ${signup()}`;
 // A pitch's place and Pitches near me use a point to 0.01 degree (API.md "Pitch places",
 // src/net/where.js). The apps (2.1): sign-in by the code with no Turnstile token, the
 // session in the Keychain, error reports and the iPhone's MetricKit crashes
-// (throwingwood-ios docs/DISTRIBUTION.md "From 2.1", API.md "An error report from an app").
+// (throwingwood-apple docs/DISTRIBUTION.md "From 2.1", API.md "An error report from an app").
 function privacy({ tinylytics, config = {} }) {
   const body = `<section class="frame intro">
   <h1 class="display">Privacy</h1>
@@ -199,7 +199,7 @@ function privacy({ tinylytics, config = {} }) {
 // game and to the privacy page; when one of them changes, change it here too:
 // - MENU, FEEDBACK opens the "Send feedback" card in a match and in practice, on
 //   the web (src/ui/menu.js, AGENTS.md "Reports") and in the iPhone app
-//   (throwingwood-ios MatchCards.swift MenuGrid and PracticeMenu, ThrowReport.swift).
+//   (throwingwood-apple MatchCards.swift MenuGrid and PracticeMenu, ThrowReport.swift).
 //   A report has no contact field (src/net/report.js), so nothing can be answered.
 // - Start a pitch and SHARE THE LINK are the web's words (src/site/landing.mjs,
 //   src/ui/lobby.js); PLAY ONLINE, START A PITCH and SHARE the iPhone's
@@ -209,7 +209,7 @@ function privacy({ tinylytics, config = {} }) {
 // - What is kept says no more than /privacy/ does ("Playing a match", "If you make an
 //   account", "Questions, or taking a match out"). SIGN IN, DELETE ACCOUNT and
 //   DOWNLOAD MY DATA are the web's words (src/ui/account.js) and the iPhone's
-//   (throwingwood-ios Account.swift: SIGN IN on home's masthead, the account card).
+//   (throwingwood-apple Account.swift: SIGN IN on home's masthead, the account card).
 // - The game's error reports: AGENTS.md "Reports", kept for good as /privacy/ says
 //   ("Visiting the website").
 // Nothing here names the App Store or the TestFlight: /ios/ is where the app is got.

@@ -1,4 +1,4 @@
-# AGENTS.md: kubb.thingelstad.xyz (throwingwood.com)
+# AGENTS.md: throwingwood-web (throwingwood.com)
 
 `CLAUDE.md` is a symlink to this file. The workstream guide is [`../AGENTS.md`](../AGENTS.md)
 (the private `throwingwood` repo, whose `STATE.md` says where everything stands); the
@@ -24,7 +24,7 @@ follow. This file is the working rules; how things work lives in `docs/` (map be
 - **`vendor/engine/` is never edited.** It is kubb-engine at the tag in
   `vendor/engine.json`, byte for byte. Change how the game plays in kubb-engine, tag it,
   then `npm run vendor:sync -- --tag vX.Y.Z --keep` (`vendor:check` holds it to the
-  engine's manifest). Never write in the kubb-engine or playdate-kubb checkouts from here.
+  engine's manifest). Never write in the kubb-engine or throwingwood-playdate checkouts from here.
 - **Engines overlap: play on the newest and the live, replays for 28 days** (the owner,
   2026-12-08: "we need to bring back overlap for engine versions... The web for sure
   needs to support multiple versions"). A new minor is synced with `--keep`, and the

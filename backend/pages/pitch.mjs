@@ -651,7 +651,7 @@ export function embedState(s, code) {
 // Banners"): the app's id, and as its argument the pitch's own link, nothing else (no
 // query: the cache key has none, and the app joins from the plain link as from the
 // kiosk's QR code). Safari hands the argument to the app when the banner's Open is
-// tapped (the app's onOpenURL, which takes a pitch's link: throwingwood-ios PitchLink).
+// tapped (the app's onOpenURL, which takes a pitch's link: throwingwood-apple PitchLink).
 // The argument stays https://throwingwood.com/p/<code>, which every released app takes
 // (a browser is sent on to the game's host); move it to PLAY_ORIGIN once the apps in
 // people's hands read play.throwingwood.com links.

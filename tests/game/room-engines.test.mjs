@@ -179,7 +179,7 @@ async function inStep(pages, ms = 20000) {
   throw new Error(`not in step: ${JSON.stringify(last)}`);
 }
 
-// The iPhone app on engine 0.9, carrying 0.8 and 0.7 beside it (throwingwood-ios
+// The iPhone app on engine 0.9, carrying 0.8 and 0.7 beside it (throwingwood-apple
 // scripts/vendor-engine.sh: TAG v0.9.0, OLDER v0.8.2 v0.7.4).
 const IPHONE_09 = { engine: "0.9+engines", engines: ["0.9", "0.8", "0.7"] };
 

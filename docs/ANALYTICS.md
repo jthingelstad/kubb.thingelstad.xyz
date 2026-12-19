@@ -2,10 +2,10 @@
 
 Two Tinylytics sites, one for each thing measured (the owner, 2026-12-04):
 
-| Site                              | Uid                    | What counts there                                                                                                                            | How                                                                                                                                                                                                                                                                                                         |
-| --------------------------------- | ---------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Throwing Wood (website analytics) | `gXy1ayRzgXUVfn_G3nvb` | The marketing site, throwingwood.com: its reading pages.                                                                                     | Tinylytics' `script.js` through `public/js/analytics.js`, on the host throwingwood.com only (`TINYLYTICS_SITE`, `src/site/layout.mjs` `analytics`).                                                                                                                                                         |
-| Throwing Wood App (App analytics) | `kBzN1rZU3w1qyYHdjiFm` | The game, on every client: the web game at play.throwingwood.com, the iPhone, iPad, Apple TV and Apple Vision Pro apps, and the Android app. | The collector, `POST https://tinylytics.app/collector/app/kBzN1rZU3w1qyYHdjiFm`, with the platform told apart in each request. The web: `src/net/counts.js` (the game's pages, its home included). The apps: throwingwood-ios `AppCounter` (its docs/ANALYTICS.md); Android: throwingwood-android `Counts`. |
+| Site                              | Uid                    | What counts there                                                                                                                            | How                                                                                                                                                                                                                                                                                                          |
+| --------------------------------- | ---------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Throwing Wood (website analytics) | `gXy1ayRzgXUVfn_G3nvb` | The marketing site, throwingwood.com: its reading pages.                                                                                     | Tinylytics' `script.js` through `public/js/analytics.js`, on the host throwingwood.com only (`TINYLYTICS_SITE`, `src/site/layout.mjs` `analytics`).                                                                                                                                                          |
+| Throwing Wood App (App analytics) | `kBzN1rZU3w1qyYHdjiFm` | The game, on every client: the web game at play.throwingwood.com, the iPhone, iPad, Apple TV and Apple Vision Pro apps, and the Android app. | The collector, `POST https://tinylytics.app/collector/app/kBzN1rZU3w1qyYHdjiFm`, with the platform told apart in each request. The web: `src/net/counts.js` (the game's pages, its home included). The apps: throwingwood-apple `AppCounter` (its docs/ANALYTICS.md); Android: throwingwood-kotlin `Counts`. |
 
 A page has one or the other, never both (`validate:site` and the site tests hold it):
 the reading pages the website's counter; the game's pages (`/practice/`, `/p/<code>`,
@@ -62,7 +62,7 @@ that device in its name (`/tv/...`, `/display/...`, `/vision/...`).
 | `/online/match`                                                                                                | yes | yes          |          |            | yes     | A match on a pitch is shown, played or watched.                   |
 | `/replay`                                                                                                      | yes | yes          |          |            | yes     | A finished match is shown from its replay.                        |
 | `/settings`                                                                                                    | yes | yes          |          |            | yes     | Settings is shown (the web: `/settings/`).                        |
-| `/tv/start`, `/tv/lobby`, `/tv/match`                                                                          |     |              | yes      |            |         | The TV's own screens (throwingwood-ios docs/ANALYTICS.md).        |
+| `/tv/start`, `/tv/lobby`, `/tv/match`                                                                          |     |              | yes      |            |         | The TV's own screens (throwingwood-apple docs/ANALYTICS.md).      |
 | `/display/start`, `/display/lobby`, `/display/match`                                                           |     | iPad         |          |            |         | An iPad as the pitch display.                                     |
 | `/vision/home`, `/vision/life-size`, `/vision/tabletop`, `/vision/set-inspector`, `/vision/position-inspector` |     |              |          | yes        |         | The headset's own windows.                                        |
 
@@ -97,7 +97,7 @@ that device in its name (`/tv/...`, `/display/...`, `/vision/...`).
 Retired names (counts already in the dashboard keep them): `throw_clock`, `throw_linear`,
 `throw_direct` (with their Settings choice, 2026-12-03); `throw_timed`, `tv_match_started`,
 `tv_match_finished`, `display_match_started`, `display_match_finished` (app 1.11,
-throwingwood-ios PR 154).
+throwingwood-apple PR 154).
 
 ## Changing the list
 

@@ -4,7 +4,7 @@
 // apps take days through App Review and the web and the cloud ship any time). It says
 // which versions are current on each Apple platform, where the pitch server is, which
 // risky features are on, and one line the apps may show. The contract is
-// docs/VERSIONS.md; the Apple apps read it (throwingwood-ios docs/ONLINE.md "Telling a
+// docs/VERSIONS.md; the Apple apps read it (throwingwood-apple docs/ONLINE.md "Telling a
 // player to update").
 //
 // Everything a person sets is in this first part of the file, and nowhere else: IOS,
@@ -38,7 +38,7 @@
 // engine 1.13 alone, the App Store's 1.4.0 carries engine 1.8, and the first iPhone
 // version on 1.13 is 1.9.0, in TestFlight within the hour of this release). While it is, ONLINE_NOTE says so, plainly, where the web
 // tells someone about the iPhone app: a pitch's update line and /ios/'s TestFlight
-// section. The iPhone app's own reader (throwingwood-ios docs/ONLINE.md "Telling a
+// section. The iPhone app's own reader (throwingwood-apple docs/ONLINE.md "Telling a
 // player to update") takes a floor newer than the App Store's as a file it cannot read,
 // so its builds change nothing and send nobody to a store that cannot help them. Set
 // appStore to 1.9.0 (or later) the day Apple releases it, and the note goes. Apple

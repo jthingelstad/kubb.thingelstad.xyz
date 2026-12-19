@@ -1,6 +1,6 @@
 // Anonymous counts of the web game's screens and actions, sent to Tinylytics App
 // analytics: the same app, the same collector and the same names as the iPhone, iPad,
-// Apple TV and Apple Vision Pro apps (throwingwood-ios AppCounts.swift), told apart by
+// Apple TV and Apple Vision Pro apps (throwingwood-apple AppCounts.swift), told apart by
 // `platform`, "Web" here (the owner, 2026-12-04: play.throwingwood.com counts with
 // the apps). docs/ANALYTICS.md is the one list and the rules; the collector's contract
 // is https://tinylytics.app/docs/analytics/app-analytics.
